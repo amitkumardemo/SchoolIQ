@@ -150,12 +150,8 @@ export default function ExamBrandingSettingsView() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
           <h1 className="text-2xl font-bold text-slate-900">
-            Exam Branding &amp; Result Card Settings
+            Exam Branding
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Configure your school&apos;s Olympiad Logo and Exam Co-ordinator signature once.
-            They will be automatically embedded in every Official OMR Result Card PDF.
-          </p>
         </div>
         <div className="flex items-center gap-2">
           <button

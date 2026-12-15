@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { setActiveAuthSession } from "@/services/masterAdminStore";
 import { AuthSession, ModuleKey, SchoolTenant } from "@/types/masterAdmin";
+import { DynamicTabBranding } from "@/components/layout/DynamicTabBranding";
 import { RoboticsBackdrop } from "./RoboticsBackdrop";
 
 const RESERVED_PLATFORM_SUBDOMAINS = new Set([
@@ -304,6 +305,13 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-[#F0F7FF] via-[#FFFFFF] to-[#ECFDFB] relative flex items-center justify-center p-4 sm:p-8 lg:p-12 overflow-hidden font-sans select-none">
+      <DynamicTabBranding
+        schoolName={tenantBranding?.name}
+        logoUrl={tenantBranding?.logoUrl}
+        crestUrl={tenantBranding?.crestUrl}
+        primaryColor={tenantBranding?.primaryColor}
+        fallbackPageTitle="Portal"
+      />
       {/* Subtle Blueprint Dot Grid */}
       <div
         className="absolute inset-0 opacity-[0.5] pointer-events-none"

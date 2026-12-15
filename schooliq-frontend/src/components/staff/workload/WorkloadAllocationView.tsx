@@ -101,11 +101,11 @@ export const WorkloadAllocationView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Allocate Subject / Class"
             onClick={() => setIsModalOpen(true)}
             leftIcon={<Plus className="h-4 w-4" />}
-          >
-            Allocate Subject / Class
-          </Button>
+          />
         }
       />
 

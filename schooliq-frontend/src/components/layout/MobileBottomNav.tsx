@@ -35,7 +35,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMenu }) 
   }, []);
 
   useEffect(() => {
-    setMenuActive(false);
+    const t = setTimeout(() => setMenuActive(false), 0);
+    return () => clearTimeout(t);
   }, [pathname]);
 
   const items = isTeacher
@@ -75,11 +76,11 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMenu }) 
         aria-label="Mobile App Navigation"
         className="pointer-events-auto relative mx-auto max-w-md h-[68px] select-none"
       >
-        {/* Sliding Curved-Notch White Background */}
-        <div className="absolute inset-0 flex items-end drop-shadow-[0_8px_24px_rgba(15,23,42,0.12)] pointer-events-none">
-          {/* Left solid white bar */}
+        {/* Sliding Curved-Notch Background */}
+        <div className="absolute inset-0 flex items-end drop-shadow-[0_8px_24px_rgba(15,23,42,0.12)] dark:drop-shadow-[0_8px_24px_rgba(0,0,0,0.5)] pointer-events-none">
+          {/* Left solid bar */}
           <div
-            className="h-[64px] bg-white rounded-l-[24px] transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
+            className="h-[64px] bg-white dark:bg-slate-900 rounded-l-[24px] transition-all duration-500 ease-[cubic-bezier(0.34,1.56,0.64,1)]"
             style={{ width: `calc(${centerPercent}% - 44px)` }}
           />
           {/* Fixed-width SVG curved cutout notch with flowing water-wave highlight */}
@@ -102,7 +103,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMenu }) 
             </defs>
             <path
               d="M0 0 C14 0 18 28 44 28 C70 28 74 0 88 0 L88 64 L0 64 Z"
-              fill="#ffffff"
+              className="fill-white dark:fill-slate-900"
             />
             <path
               d="M0 1 C14 1 18 29 44 29 C70 29 74 1 88 1"
@@ -112,8 +113,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMenu }) 
               fill="none"
             />
           </svg>
-          {/* Right solid white bar */}
-          <div className="h-[64px] flex-1 bg-white rounded-r-[24px]" />
+          {/* Right solid bar */}
+          <div className="h-[64px] flex-1 bg-white dark:bg-slate-900 rounded-r-[24px]" />
         </div>
 
         {/* Navigation Items */}
@@ -146,7 +147,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMenu }) 
                   className={cn(
                     "text-[10.5px] leading-none transition-colors duration-200",
                     isActive
-                      ? "-mt-2 font-bold text-slate-900"
+                      ? "-mt-2 font-bold text-slate-900 dark:text-white"
                       : "mt-1 font-medium text-slate-400"
                   )}
                 >
@@ -185,7 +186,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({ onOpenMenu }) 
         </div>
 
         {/* Bottom Home Indicator Pill */}
-        <div className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 z-10 h-1 w-24 rounded-full bg-slate-300/80" />
+        <div className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 z-10 h-1 w-24 rounded-full bg-slate-300/80 dark:bg-slate-700" />
       </nav>
     </div>
   );

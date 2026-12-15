@@ -52,19 +52,19 @@ export const FinanceReportsView: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
+              iconOnly
+              tooltip="Export Excel"
               onClick={() => handleExport("Excel")}
-              leftIcon={<FileSpreadsheet className="w-4 h-4 text-emerald-600" />}
-            >
-              Export Excel
-            </Button>
+              leftIcon={<FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
+            />
             <Button
               variant="outline"
               size="sm"
+              iconOnly
+              tooltip="Print Report"
               onClick={() => handleExport("PDF")}
-              leftIcon={<Printer className="w-4 h-4 text-slate-600" />}
-            >
-              Print Report
-            </Button>
+              leftIcon={<Printer className="w-4 h-4 text-slate-600 dark:text-slate-300" />}
+            />
           </div>
         }
       />

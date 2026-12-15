@@ -24,6 +24,7 @@ import { SIDEBAR_NAVIGATION, MASTER_ADMIN_NAVIGATION } from "@/data/navigation";
 import { NavigationGroup } from "@/types/dashboard";
 import { cn } from "@/lib/utils";
 import { getActiveAuthSession } from "@/services/masterAdminStore";
+import { resolveMediaSrc } from "@/lib/studentMappers";
 import { ModuleKey } from "@/types/masterAdmin";
 import {
   GROUP_MODULE_REQUIREMENTS,
@@ -52,34 +53,69 @@ const GROUP_MODULE_MAP: Record<string, ModuleKey[]> = {
 interface DashboardSidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  onToggle?: () => void;
   isMobileOpen?: boolean;
   onCloseMobile?: () => void;
+}
+
+function findActiveGroupId(pathname: string): string | null {
+  if (!pathname || pathname === "/") return null;
+  if (
+    pathname.startsWith("/attendance/settings") ||
+    pathname.startsWith("/attendance/devices") ||
+    pathname.startsWith("/academics/configuration") ||
+    pathname.startsWith("/settings")
+  ) {
+    return "settings";
+  }
+  if (pathname === "/academics/attendance" || pathname.startsWith("/attendance")) {
+    return "attendance";
+  }
+  if (pathname.startsWith("/admissions")) return "admissions";
+  if (pathname.startsWith("/academics")) return "academics";
+  if (pathname.startsWith("/staff")) return "staff-hr";
+  if (pathname.startsWith("/examination")) return "examination";
+  if (pathname.startsWith("/finance")) return "finance";
+  if (pathname.startsWith("/transport")) return "transport";
+  if (pathname.startsWith("/communication")) return "communication";
+  if (pathname.startsWith("/ai")) return "ai-intelligence";
+  if (pathname.startsWith("/operations")) return "operations";
+  if (pathname.startsWith("/reports")) return "reports";
+  if (pathname.startsWith("/settings")) return "settings";
+  return null;
 }
 
 export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
   isOpen,
   onClose,
+  onToggle,
   isMobileOpen = false,
   onCloseMobile,
 }) => {
   const pathname = usePathname();
   const [searchQuery, setSearchQuery] = useState("");
 
-  // Manage open/closed state for each group accordion
-  // Default open ADMISSIONS CRM & ACADEMICS
-  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>({
-    overview: true,
-    admissions: true,
-    academics: true,
-    examination: false,
-    finance: false,
-    transport: false,
-    communication: false,
-    "ai-intelligence": false,
-    operations: false,
-    reports: false,
-    settings: false,
-  });
+  // Single-active-group accordion: only the active/selected module stays expanded
+  const activeRouteGroupId = useMemo(() => findActiveGroupId(pathname), [pathname]);
+  const [openGroupId, setOpenGroupId] = useState<string | null>(() =>
+    findActiveGroupId(pathname)
+  );
+  const activeGroupRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    const raf = requestAnimationFrame(() => {
+      setOpenGroupId(activeRouteGroupId);
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [activeRouteGroupId]);
+
+  React.useEffect(() => {
+    if (!activeRouteGroupId) return;
+    const t = setTimeout(() => {
+      activeGroupRef.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 120);
+    return () => clearTimeout(t);
+  }, [activeRouteGroupId]);
 
   // Manage open/closed state for Master Admin dropdown items (Module Management default open)
   const [openMasterSubItems, setOpenMasterSubItems] = useState<
@@ -166,12 +202,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     }));
   };
 
-  // Toggle group open/close
+  // Toggle group open/close (single-accordion: opening one closes all others)
   const toggleGroup = (groupId: string, currentlyOpen?: boolean) => {
-    setOpenGroups((prev) => ({
-      ...prev,
-      [groupId]: currentlyOpen !== undefined ? !currentlyOpen : !prev[groupId],
-    }));
+    setOpenGroupId((prev) => {
+      const isOpenNow = currentlyOpen !== undefined ? currentlyOpen : prev === groupId;
+      return isOpenNow ? null : groupId;
+    });
   };
 
   // Safe icon component resolver
@@ -181,7 +217,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       <IconComponent
         className={cn(
           "h-4 w-4 shrink-0 transition-colors",
-          isCutoutActive ? "text-[#083B7E]" : "text-[#7B91B0] group-hover:text-white"
+          isCutoutActive
+            ? "text-[#083B7E] dark:text-[#2DD4BF]"
+            : "text-[#7B91B0] group-hover:text-white"
         )}
       />
     );
@@ -235,17 +273,22 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         suppressHydrationWarning
         className={cn(
           "fixed top-0 bottom-0 left-0 z-40 flex flex-col",
-          "w-full sm:w-80 lg:w-64 bg-[#051336] text-white shadow-2xl lg:shadow-none pb-24 lg:pb-0",
+          "bg-[#051336] dark:bg-[#030917] text-white shadow-2xl lg:shadow-none pb-24 lg:pb-0",
           "transition-all duration-300 ease-in-out select-none",
-          // Desktop toggle: isOpen ? visible : hidden offscreen
-          isOpen ? "lg:translate-x-0" : "lg:-translate-x-full",
-          // Mobile toggle: isMobileOpen ? visible : hidden offscreen
-          isMobileOpen ? "translate-x-0" : "-translate-x-full"
+          // Desktop: expanded (w-64) or collapsed mini icon rail (w-[68px])
+          isOpen ? "w-full sm:w-80 lg:w-64" : "w-full sm:w-80 lg:w-[68px]",
+          // Mobile drawer slides offscreen when closed; desktop stays docked
+          isMobileOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
         )}
       >
-        {/* Top Header: Logo + Close/Collapse Button */}
-        <div className="flex items-center justify-between px-5 pt-5 pb-3 border-b border-white/[0.06]">
-          <Link href="/" onClick={handleLinkClick} className="block">
+        {/* Top Header: Logo + Collapse/Expand Button */}
+        <div
+          className={cn(
+            "flex items-center border-b border-white/[0.06]",
+            isOpen ? "justify-between px-5 pt-5 pb-3" : "justify-between px-5 pt-5 pb-3 lg:flex-col lg:gap-2 lg:px-2 lg:pt-3.5 lg:pb-3"
+          )}
+        >
+          <Link href="/" onClick={handleLinkClick} className={cn("block", !isOpen && "lg:hidden")}>
             <Image
               src="/anvayrobo-logo-white.png"
               alt="ANVAYROBO"
@@ -256,24 +299,71 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             />
           </Link>
 
-          {/* Close button for Mobile and Collapse button for Desktop */}
+          {!isOpen && (
+            <Link
+              href="/"
+              title="SchoolIQ Home"
+              className="hidden lg:flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 border border-white/15 text-teal-300 font-black text-xs shadow-xs hover:bg-white/15 transition-colors"
+            >
+              {activeSession?.tenant?.branding?.logoUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={
+                    resolveMediaSrc(activeSession.tenant.branding.logoUrl) ||
+                    activeSession.tenant.branding.logoUrl
+                  }
+                  alt={activeSession.tenant.name}
+                  className="h-7 w-7 rounded-lg object-contain bg-white p-0.5"
+                />
+              ) : (
+                <School className="h-4.5 w-4.5 text-teal-300" />
+              )}
+            </Link>
+          )}
+
+          {/* Close button for Mobile and Collapse/Expand button for Desktop */}
           <button
             suppressHydrationWarning
             onClick={() => {
-              if (onCloseMobile) onCloseMobile();
-              onClose();
+              if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                if (onCloseMobile) onCloseMobile();
+                onClose();
+              } else if (onToggle) {
+                onToggle();
+              } else {
+                onClose();
+              }
             }}
-            title="Close sidebar"
+            title={isOpen ? "Collapse sidebar to icons" : "Expand sidebar"}
             className="flex h-7 w-7 items-center justify-center rounded-lg text-slate-400 hover:bg-white/10 hover:text-white transition-colors cursor-pointer"
           >
-            <ChevronLeft className="h-4.5 w-4.5 hidden lg:block" />
+            {isOpen ? (
+              <ChevronLeft className="h-4.5 w-4.5 hidden lg:block" />
+            ) : (
+              <ChevronRight className="h-4.5 w-4.5 hidden lg:block" />
+            )}
             <X className="h-4.5 w-4.5 lg:hidden" />
           </button>
         </div>
 
         {/* Quick Filter Search in Sidebar */}
-        <div className="px-4 pt-3 pb-1">
-          <div className="flex items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs text-slate-300 border border-white/[0.08] focus-within:border-teal-400/50 transition-all">
+        <div className={cn("px-4 pt-3 pb-1", !isOpen && "lg:px-2 lg:flex lg:justify-center")}>
+          {!isOpen && (
+            <button
+              type="button"
+              onClick={() => onToggle?.()}
+              title="Expand sidebar to search"
+              className="hidden lg:flex h-9 w-9 items-center justify-center rounded-xl bg-white/[0.06] text-slate-300 hover:bg-white/[0.12] hover:text-white border border-white/[0.08] cursor-pointer transition-colors"
+            >
+              <Search className="h-4 w-4" />
+            </button>
+          )}
+          <div
+            className={cn(
+              "flex items-center gap-2 rounded-xl bg-white/[0.06] px-3 py-1.5 text-xs text-slate-300 border border-white/[0.08] focus-within:border-teal-400/50 transition-all",
+              !isOpen && "lg:hidden"
+            )}
+          >
             <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
             <input
               type="text"
@@ -294,14 +384,19 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         </div>
 
         {/* Scrollable Navigation Groups (Accordion Dropdowns) */}
-        <div className="navy-scrollbar flex-1 overflow-y-auto overflow-x-hidden min-h-0 pl-3.5 pr-0 pt-3 pb-8 space-y-3">
+        <div
+          className={cn(
+            "navy-scrollbar flex-1 overflow-y-auto overflow-x-hidden min-h-0 pt-3 pb-8 space-y-3",
+            isOpen ? "pl-3.5 pr-0" : "pl-3.5 pr-0 lg:px-2 lg:space-y-2"
+          )}
+        >
           {isMasterAdminRoute ? (
             /* =========================================================================
                MASTER ADMIN CONSOLE SIDEBAR (EXACT 10 APPROVED PRIMARY NAVIGATION ITEMS)
                ========================================================================= */
             <div className="space-y-1.5">
               {/* Master Admin Header Pill */}
-              <div className="mb-2.5 pr-3.5">
+              <div className={cn("mb-2.5 pr-3.5", !isOpen && "lg:hidden")}>
                 <div className="flex items-center justify-between px-3 py-1.5 rounded-xl bg-gradient-to-r from-blue-900/60 to-indigo-950/80 border border-blue-400/30 text-xs font-bold text-amber-300 shadow-xs">
                   <span className="flex items-center gap-1.5">
                     <Crown className="h-3.5 w-3.5 text-amber-400" />
@@ -333,6 +428,21 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
                   return (
                     <div key={item.id} className="space-y-0.5">
+                      {!isOpen && (
+                        <Link
+                          href={item.href}
+                          title={item.label}
+                          onClick={handleLinkClick}
+                          className={cn(
+                            "hidden lg:flex mx-auto h-10 w-10 items-center justify-center rounded-xl transition-all",
+                            isActive
+                              ? "bg-white text-[#083B7E] shadow-md"
+                              : "text-[#7B91B0] hover:bg-white/10 hover:text-white"
+                          )}
+                        >
+                          {renderIcon(item.iconName, isActive)}
+                        </Link>
+                      )}
                       <div
                         onClick={() => {
                           if (hasSubItems) {
@@ -341,6 +451,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         }}
                         className={cn(
                           "group flex items-center justify-between pl-3.5 py-2.5 text-xs transition-all duration-150 select-none cursor-pointer",
+                          !isOpen && "lg:hidden",
                           isCutoutActive
                             ? "sidebar-active-cutout pr-4 my-1.5"
                             : isActive
@@ -391,7 +502,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
                       {/* Dropdown Sub-Items (All Modules from Screenshot) */}
                       {hasSubItems && isSubOpen && (
-                        <div className="pl-3.5 pr-0 py-1 space-y-0.5 border-l border-white/10 ml-4 animate-in slide-in-from-top-1 duration-150">
+                        <div
+                          className={cn(
+                            "pl-3.5 pr-0 py-1 space-y-0.5 border-l border-white/10 ml-4 animate-in slide-in-from-top-1 duration-150",
+                            !isOpen && "lg:hidden"
+                          )}
+                        >
                           {item.subItems!.map((sub) => {
                             const hasModuleQuery = currentSearch.includes("module=");
                             const isSubActive = sub.href.includes("?module=")
@@ -439,7 +555,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               </div>
 
               {/* Bottom Multi-School ERP Card (Approved Design from Screenshot) */}
-              <div className="pt-3 pr-3.5">
+              <div className={cn("pt-3 pr-3.5", !isOpen && "lg:hidden")}>
                 <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-950/70 via-blue-950/60 to-slate-900/90 border border-indigo-500/20 shadow-lg relative overflow-hidden">
                   <div className="flex items-center gap-2.5 mb-2">
                     <div className="w-8 h-8 rounded-xl bg-gradient-to-tr from-cyan-400 via-indigo-500 to-purple-500 flex items-center justify-center text-white shadow-md shadow-indigo-500/30 shrink-0">
@@ -468,17 +584,21 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               </div>
 
               {/* Switch to School ERP View */}
-              <div className="pt-1 pr-3.5">
+              <div className={cn("pt-1 pr-3.5", !isOpen && "lg:px-0 lg:flex lg:justify-center")}>
                 <Link
                   href="/"
+                  title="Open School ERP View"
                   onClick={handleLinkClick}
-                  className="flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 hover:text-white text-[11px] font-semibold transition-colors border border-white/5"
+                  className={cn(
+                    "flex items-center justify-between px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-slate-300 hover:text-white text-[11px] font-semibold transition-colors border border-white/5",
+                    !isOpen && "lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
+                  )}
                 >
                   <span className="flex items-center gap-2">
-                    <School className="h-3.5 w-3.5 text-teal-400" />
-                    Open School ERP View
+                    <School className="h-3.5 w-3.5 text-teal-400 shrink-0" />
+                    <span className={cn(!isOpen && "lg:hidden")}>Open School ERP View</span>
                   </span>
-                  <ArrowUpRight className="h-3 w-3 text-slate-400" />
+                  <ArrowUpRight className={cn("h-3 w-3 text-slate-400", !isOpen && "lg:hidden")} />
                 </Link>
               </div>
             </div>
@@ -492,21 +612,28 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                 <div className="space-y-2">
                   <Link
                     href="/"
+                    title="School Dashboard"
                     onClick={handleLinkClick}
                     className={cn(
                       "group flex items-center gap-3 pl-3.5 py-2.5 text-xs transition-all duration-150",
                       pathname === "/"
-                        ? "sidebar-active-cutout pr-4 my-1.5"
-                        : "mr-3.5 pr-3.5 rounded-xl font-bold text-slate-300 hover:bg-white/10 hover:text-white"
+                        ? isOpen
+                          ? "sidebar-active-cutout pr-4 my-1.5"
+                          : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white dark:lg:bg-teal-500/20 dark:lg:ring-1 dark:lg:ring-teal-400/50 lg:text-[#083B7E] dark:lg:text-[#2DD4BF]"
+                        : isOpen
+                          ? "mr-3.5 pr-3.5 rounded-xl font-bold text-slate-300 hover:bg-white/10 hover:text-white"
+                          : "mr-3.5 pr-3.5 rounded-xl font-bold text-slate-300 hover:bg-white/10 hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
                     )}
                   >
                     <LayoutDashboard
                       className={cn(
                         "h-4.5 w-4.5 shrink-0",
-                        pathname === "/" ? "text-[#083B7E]" : "text-[#7B91B0] group-hover:text-white"
+                        pathname === "/"
+                          ? "text-[#083B7E] dark:text-[#2DD4BF]"
+                          : "text-[#7B91B0] group-hover:text-white"
                       )}
                     />
-                    <span>School Dashboard</span>
+                    <span className={cn(!isOpen && "lg:hidden")}>School Dashboard</span>
                   </Link>
                 </div>
               </div>
@@ -520,18 +647,37 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     isGroupAllowedForTenant(group.id)
                 )
                 .map((group: NavigationGroup) => {
-                  const hasActiveChild = group.items.some(
-                    (item) =>
-                      pathname === item.href ||
-                      (item.href === "/admissions/overview" && pathname === "/admissions")
-                  );
+                  const hasActiveChild =
+                    (group.id === "attendance" &&
+                      (pathname.startsWith("/attendance") ||
+                        pathname === "/academics/attendance") &&
+                      !pathname.startsWith("/attendance/settings") &&
+                      !pathname.startsWith("/attendance/devices")) ||
+                    (group.id === "settings" &&
+                      (pathname.startsWith("/settings") ||
+                        pathname.startsWith("/attendance/settings") ||
+                        pathname.startsWith("/attendance/devices") ||
+                        pathname.startsWith("/academics/configuration"))) ||
+                    group.items.some(
+                      (item) =>
+                        pathname === item.href ||
+                        (item.href === "/admissions/overview" && pathname === "/admissions") ||
+                        (item.href === "/attendance" && pathname === "/academics/attendance")
+                    );
                   const isGroupOpen = searchQuery
                     ? true
-                    : openGroups[group.id] ?? hasActiveChild;
+                    : openGroupId === group.id;
 
                   return (
-                    <div key={group.id} className="space-y-1">
-                      <div className="pr-3.5">
+                    <div
+                      key={group.id}
+                      ref={hasActiveChild ? activeGroupRef : undefined}
+                      className="space-y-1"
+                    >
+                      {!isOpen && (
+                        <div className="hidden lg:block border-t border-white/10 mx-2 my-1.5" />
+                      )}
+                      <div className={cn("pr-3.5", !isOpen && "lg:hidden")}>
                         <button
                           suppressHydrationWarning
                           onClick={() => toggleGroup(group.id, isGroupOpen)}
@@ -552,27 +698,41 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         </button>
                       </div>
 
-                      {isGroupOpen && (
-                        <div className="space-y-0.5 pt-0.5 pl-1 animate-in fade-in duration-150">
+                      {(isGroupOpen || !isOpen) && (
+                        <div
+                          className={cn(
+                            "space-y-0.5 pt-0.5 pl-1 animate-in fade-in duration-150",
+                            !isOpen && !isGroupOpen && "hidden lg:block",
+                            !isOpen && "lg:pl-0 lg:space-y-1"
+                          )}
+                        >
                           {group.items.map((item) => {
                             const isActive =
                               pathname === item.href ||
-                              (item.href === "/admissions/overview" && pathname === "/admissions");
+                              (item.href === "/admissions/overview" && pathname === "/admissions") ||
+                              (item.href === "/attendance" && pathname === "/academics/attendance");
 
                             return (
                               <Link
                                 key={item.href}
                                 href={item.href}
+                                title={item.label}
                                 onClick={handleLinkClick}
                                 className={cn(
                                   "group flex items-center gap-3 pl-3.5 py-2 text-xs transition-all duration-150",
                                   isActive
-                                    ? "sidebar-active-cutout pr-4 my-1.5"
-                                    : "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white"
+                                    ? isOpen
+                                      ? "sidebar-active-cutout pr-4 my-1.5"
+                                      : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white dark:lg:bg-teal-500/20 dark:lg:ring-1 dark:lg:ring-teal-400/50 lg:text-[#083B7E] dark:lg:text-[#2DD4BF] lg:shadow-md"
+                                    : isOpen
+                                      ? "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white"
+                                      : "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
                                 )}
                               >
                                 {renderIcon(item.iconName, isActive)}
-                                <span className="truncate">{item.label}</span>
+                                <span className={cn("truncate", !isOpen && "lg:hidden")}>
+                                  {item.label}
+                                </span>
                               </Link>
                             );
                           })}
@@ -583,15 +743,20 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                 })}
 
               {/* School Help & Support Desk Link (Always available to every school member) */}
-              <div className="pt-3 mt-2 border-t border-white/10">
+              <div className={cn("pt-3 mt-2 border-t border-white/10", !isOpen && "lg:pt-2")}>
                 <Link
                   href="/support"
+                  title="Help & Support Chat"
                   onClick={handleLinkClick}
                   className={cn(
                     "group flex items-center gap-3 pl-3.5 py-2.5 text-xs transition-all duration-150",
                     pathname === "/support"
-                      ? "sidebar-active-cutout pr-4 my-1.5"
-                      : "mr-3.5 pr-3 rounded-xl font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white"
+                      ? isOpen
+                        ? "sidebar-active-cutout pr-4 my-1.5"
+                        : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white lg:text-[#083B7E]"
+                      : isOpen
+                        ? "mr-3.5 pr-3 rounded-xl font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white"
+                        : "mr-3.5 pr-3 rounded-xl font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
                   )}
                 >
                   <Headphones
@@ -602,7 +767,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         : "text-cyan-400 group-hover:text-white"
                     )}
                   />
-                  <span className="truncate">Help &amp; Support Chat</span>
+                  <span className={cn("truncate", !isOpen && "lg:hidden")}>
+                    Help &amp; Support Chat
+                  </span>
                 </Link>
               </div>
             </>

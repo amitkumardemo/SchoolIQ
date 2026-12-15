@@ -130,11 +130,11 @@ export const DepartmentManagementView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Create Department"
             onClick={handleOpenCreate}
             leftIcon={<Plus className="h-4 w-4" />}
-          >
-            Create Department
-          </Button>
+          />
         }
       />
 

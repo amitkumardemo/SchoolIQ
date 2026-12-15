@@ -232,7 +232,7 @@ export const TimetableBuilderView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Timetable Management & Builder"
+        title="Timetable"
         subtitle="Automated class, teacher, and room schedule orchestration with live conflict detection and publishing engine."
         badge={
           <span

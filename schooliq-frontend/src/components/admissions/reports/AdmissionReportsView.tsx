@@ -71,7 +71,7 @@ export const AdmissionReportsView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Admission Intelligence & Performance Reports"
+        title="Admission Reports"
         subtitle="Live grade-wise seat utilization and counsellor conversion metrics from PostgreSQL"
         breadcrumbs={[
           { label: "Admissions CRM", href: "/admissions/overview" },
@@ -90,12 +90,12 @@ export const AdmissionReportsView: React.FC = () => {
             <Button
               variant="teal"
               size="sm"
+              iconOnly
+              tooltip="Export CSV Report"
               icon={<Download className="h-4 w-4" />}
               onClick={handleExportCsv}
               disabled={!data || data.classCapacity.length === 0}
-            >
-              Export CSV Report
-            </Button>
+            />
           </div>
         }
       />

@@ -184,12 +184,8 @@ export const SchoolUsersManagementView: React.FC = () => {
         <div>
           <h1 className="text-xl sm:text-2xl font-bold text-slate-900 flex items-center gap-2">
             <ShieldCheck className="h-6 w-6 text-[#00BFA6]" />
-            <span>School Staff &amp; Role Access</span>
+            <span>User Management{schoolCode ? ` (${schoolCode})` : ""}</span>
           </h1>
-          <p className="text-xs text-slate-500 mt-1">
-            Provision tenant-isolated login accounts for Teachers, Accountants, and Campus Staff
-            {schoolCode ? ` (${schoolCode})` : ""}.
-          </p>
         </div>
         <button
           type="button"

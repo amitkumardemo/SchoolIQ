@@ -438,30 +438,30 @@ export const EnquiriesManagementView: React.FC = () => {
     <div className="space-y-6">
       {/* Page Header */}
       <PageHeader
-        title="Enquiry Management"
+        title="Enquiries"
         subtitle="Intake funnel, prospective student tracking, and counsellor assignments"
         breadcrumbs={[
           { label: "Admissions CRM", href: "/admissions/overview" },
           { label: "Enquiries" },
         ]}
         actions={
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
+              iconOnly
+              tooltip="Export CSV"
               icon={<Download className="h-4 w-4" />}
               onClick={handleExportCSV}
-            >
-              Export CSV
-            </Button>
+            />
             <Button
               variant="teal"
               size="sm"
+              iconOnly
+              tooltip="Add New Enquiry"
               icon={<UserPlus className="h-4 w-4" />}
               onClick={() => setShowNewModal(true)}
-            >
-              Add New Enquiry
-            </Button>
+            />
           </div>
         }
       />
@@ -476,7 +476,7 @@ export const EnquiriesManagementView: React.FC = () => {
       )}
 
       {/* Filter & Search Bar */}
-      <div className="flex flex-col sm:flex-row items-center justify-between gap-3 bg-white p-3.5 rounded-2xl border border-slate-200/80 shadow-2xs">
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white dark:bg-[#111B30] p-3.5 rounded-2xl border border-slate-200/80 dark:border-[#253456] shadow-2xs">
         {/* Search input */}
         <div className="relative w-full sm:max-w-md">
           <Input

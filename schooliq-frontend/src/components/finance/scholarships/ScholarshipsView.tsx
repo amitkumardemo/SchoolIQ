@@ -119,11 +119,11 @@ export const ScholarshipsView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Create Scholarship Scheme"
             onClick={() => setShowCreateModal(true)}
             leftIcon={<Plus className="w-4 h-4" />}
-          >
-            Create New Scholarship Scheme
-          </Button>
+          />
         }
       />
 

@@ -190,11 +190,11 @@ export const StudentPromotionView: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
-            className="bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white text-xs"
+            iconOnly
+            tooltip="Export Promotion Roll"
+            className="bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
             leftIcon={<Download className="h-4 w-4" />}
-          >
-            Export Promotion Roll
-          </Button>
+          />
         </div>
       </div>
 

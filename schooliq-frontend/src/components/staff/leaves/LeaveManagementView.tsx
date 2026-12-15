@@ -122,11 +122,11 @@ export const LeaveManagementView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Apply for Leave"
             onClick={() => setIsApplyModalOpen(true)}
             leftIcon={<Plus className="h-4 w-4" />}
-          >
-            Apply for Leave
-          </Button>
+          />
         }
       />
 

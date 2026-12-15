@@ -145,11 +145,11 @@ export const RefundManagementView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Initiate Refund Request"
             onClick={() => setShowCreateModal(true)}
             leftIcon={<Plus className="w-4 h-4" />}
-          >
-            Initiate Refund Request
-          </Button>
+          />
         }
       />
 

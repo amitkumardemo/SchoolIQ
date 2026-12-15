@@ -151,13 +151,12 @@ export const AuditLogsView: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
+            iconOnly
+            tooltip="Export CSV"
             onClick={handleExportCsv}
             disabled={logs.length === 0}
-            className="text-xs h-8.5 font-semibold text-slate-700 hover:text-blue-700"
-          >
-            <Download className="w-3.5 h-3.5 mr-1" />
-            Export CSV
-          </Button>
+            leftIcon={<Download className="w-4 h-4" />}
+          />
         </div>
       </div>
 

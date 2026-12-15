@@ -231,7 +231,7 @@ export const ConfirmedAdmissionsView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Confirmed Admissions & Student SIS Enrollment"
+        title="Confirmed Admissions"
         subtitle="1-click promotion of approved applicants into permanent Students with rotated R2 Photo & QR Pass"
         breadcrumbs={[
           { label: "Admissions CRM", href: "/admissions/overview" },

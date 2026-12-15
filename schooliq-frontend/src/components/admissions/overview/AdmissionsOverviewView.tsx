@@ -79,13 +79,7 @@ export const AdmissionsOverviewView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Admissions Command Center"
-        subtitle="Live multi-stage intake tracking from enquiry lead to Student Master enrollment"
-        badge={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-[#00BFA6] text-xs font-bold shadow-2xs">
-            <Sparkles className="h-3.5 w-3.5" /> Live Backend CRM
-          </span>
-        }
+        title="Admissions"
         actions={
           <div className="flex items-center gap-2.5">
             <Button
@@ -96,20 +90,22 @@ export const AdmissionsOverviewView: React.FC = () => {
             >
               Refresh
             </Button>
-            <Link href="/admissions/enquiries/new">
-              <Button variant="teal" size="sm" icon={<UserPlus className="h-4 w-4" />}>
-                New Enquiry
-              </Button>
-            </Link>
-            <Link href="/admissions/applications/new">
-              <Button
-                variant="secondary"
-                size="sm"
-                icon={<FileSpreadsheet className="h-4 w-4" />}
-              >
-                New Application
-              </Button>
-            </Link>
+            <Button
+              variant="teal"
+              size="sm"
+              href="/admissions/enquiries/new"
+              iconOnly
+              tooltip="New Enquiry"
+              icon={<UserPlus className="h-4 w-4" />}
+            />
+            <Button
+              variant="secondary"
+              size="sm"
+              href="/admissions/applications/new"
+              iconOnly
+              tooltip="New Application"
+              icon={<FileSpreadsheet className="h-4 w-4" />}
+            />
           </div>
         }
       />

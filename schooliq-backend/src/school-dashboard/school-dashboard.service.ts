@@ -6,15 +6,20 @@ export class SchoolDashboardService {
   constructor(private readonly prisma: PrismaService) {}
 
   async getOverview(tenantId: string) {
-    const todayStart = new Date();
-    todayStart.setUTCHours(0, 0, 0, 0);
+    // Use IST (Asia/Kolkata) calendar day so midnight IST matches school local date
+    const istNow = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    const istToday = new Date(
+      Date.UTC(istNow.getUTCFullYear(), istNow.getUTCMonth(), istNow.getUTCDate())
+    );
+    const utcToday = new Date();
+    utcToday.setUTCHours(0, 0, 0, 0);
 
     const [
       totalStudents,
       totalTeachers,
       newEnquiries,
       applicationsCount,
-      todayAttendanceRows,
+      istAttendanceRows,
       recentEnquiries,
       recentApps,
       recentAuditLogs,
@@ -32,7 +37,7 @@ export class SchoolDashboardService {
       this.prisma.dailyAttendance.findMany({
         where: {
           tenantId,
-          date: todayStart,
+          date: istToday,
         },
         select: { status: true },
       }),
@@ -60,6 +65,14 @@ export class SchoolDashboardService {
         },
       }),
     ]);
+
+    const todayAttendanceRows =
+      istAttendanceRows.length > 0 || istToday.getTime() === utcToday.getTime()
+        ? istAttendanceRows
+        : await this.prisma.dailyAttendance.findMany({
+            where: { tenantId, date: utcToday },
+            select: { status: true },
+          });
 
     const totalAttendanceToday = todayAttendanceRows.length;
     const presentToday = todayAttendanceRows.filter(

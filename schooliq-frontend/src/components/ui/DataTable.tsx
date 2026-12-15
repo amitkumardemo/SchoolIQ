@@ -57,14 +57,14 @@ export function DataTable<T>({
   return (
     <div
       className={cn(
-        "relative w-full overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs",
+        "relative w-full overflow-hidden rounded-2xl border border-slate-200/80 dark:border-slate-800 bg-white dark:bg-[#111A2E] shadow-xs",
         className
       )}
     >
       <div className="w-full overflow-x-auto">
-        <table className="w-full text-left text-xs text-slate-700 border-collapse">
+        <table className="w-full text-left text-xs text-slate-700 dark:text-slate-200 border-collapse">
           <thead>
-            <tr className="border-b border-slate-200/90 bg-[#F8FAFC]">
+            <tr className="border-b border-slate-200/90 dark:border-slate-800 bg-[#F8FAFC] dark:bg-slate-900/80">
               {isSelectable && (
                 <th scope="col" className="w-12 px-4 py-3.5 text-center">
                   <input
@@ -125,7 +125,7 @@ export function DataTable<T>({
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {isLoading ? (
               <tr>
                 <td
@@ -162,9 +162,9 @@ export function DataTable<T>({
                     onClick={() => onRowClick && onRowClick(row)}
                     className={cn(
                       "transition-colors duration-150",
-                      onRowClick && "cursor-pointer hover:bg-slate-50/70",
-                      isSelected && "bg-teal-50/30",
-                      !onRowClick && "hover:bg-slate-50/40"
+                      onRowClick && "cursor-pointer hover:bg-slate-50/70 dark:hover:bg-slate-800/60",
+                      isSelected && "bg-teal-50/30 dark:bg-teal-950/30",
+                      !onRowClick && "hover:bg-slate-50/40 dark:hover:bg-slate-800/40"
                     )}
                   >
                     {isSelectable && (
@@ -190,7 +190,7 @@ export function DataTable<T>({
                         <td
                           key={column.key}
                           className={cn(
-                            "px-4 py-3 text-slate-700 font-medium",
+                            "px-4 py-3 text-slate-700 dark:text-slate-200 font-medium",
                             column.align === "center" && "text-center",
                             column.align === "right" && "text-right",
                             column.className

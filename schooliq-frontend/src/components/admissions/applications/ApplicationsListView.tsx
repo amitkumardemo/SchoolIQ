@@ -212,7 +212,7 @@ export const ApplicationsListView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Admission Applications Directory"
+        title="Applications"
         subtitle="Review submitted forms, uploaded photos & documents, and verify applicants"
         breadcrumbs={[
           { label: "Admissions CRM", href: "/admissions/overview" },
@@ -228,11 +228,14 @@ export const ApplicationsListView: React.FC = () => {
             >
               Refresh
             </Button>
-            <Link href="/admissions/applications/new">
-              <Button variant="teal" size="sm" icon={<Plus className="h-4 w-4" />}>
-                New Application
-              </Button>
-            </Link>
+            <Button
+              variant="teal"
+              size="sm"
+              href="/admissions/applications/new"
+              iconOnly
+              tooltip="New Application"
+              icon={<Plus className="h-4 w-4" />}
+            />
           </div>
         }
       />

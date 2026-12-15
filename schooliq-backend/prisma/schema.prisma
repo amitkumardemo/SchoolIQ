@@ -209,9 +209,19 @@ model Tenant {
   studentLeaveRequests    StudentLeaveRequest[]
   attendanceCorrections   AttendanceCorrectionRequest[]
   staffAttendances        StaffAttendance[]
-  attendancePolicy        AttendancePolicy?
-  attendanceHolidays      AttendanceHoliday[]
-  attendanceAlertAcks     AttendanceAlertAck[]
+  attendancePolicy          AttendancePolicy?
+  attendanceHolidays        AttendanceHoliday[]
+  attendanceAlertAcks       AttendanceAlertAck[]
+  timetables                Timetable[]
+  timetablePeriods          TimetablePeriod[]
+  teacherAllocations        TeacherAllocation[]
+  attendanceSessions        AttendanceSession[]
+  periodAttendances         PeriodAttendance[]
+  dailyAttendanceSessions   DailyAttendanceSession[]
+  studentMovements          StudentMovement[]
+  attendanceNotifications   AttendanceNotification[]
+  deviceSyncErrors          DeviceSyncError[]
+  attendanceJobRuns         AttendanceJobRun[]
 
   @@index([schoolCode])
   @@index([status])
@@ -307,6 +317,8 @@ model TenantMembership {
 
   staffAttendances      StaffAttendance[]
   attendanceCorrections AttendanceCorrectionRequest[]
+  teacherAllocations    TeacherAllocation[]
+  classTeacherSections  Section[]
 
   // Non-unique per email globally; unique per school
   @@unique([userId, tenantId, role])
@@ -480,17 +492,25 @@ model Class {
 }
 
 model Section {
-  id        String   @id @default(uuid())
-  tenantId  String
-  classId   String
-  name      String // e.g. "A", "B", "Rose"
-  capacity  Int      @default(40)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id                        String   @id @default(uuid())
+  tenantId                  String
+  classId                   String
+  name                      String // e.g. "A", "B", "Rose"
+  capacity                  Int      @default(40)
+  roomNumber                String?
+  classTeacherMembershipId  String?
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
 
-  class    Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
-  students Student[]
-  exams    Exam[]
+  class                   Class                    @relation(fields: [classId], references: [id], onDelete: Cascade)
+  classTeacher            TenantMembership?        @relation(fields: [classTeacherMembershipId], references: [id], onDelete: SetNull)
+  students                Student[]
+  exams                   Exam[]
+  timetablePeriods        TimetablePeriod[]
+  teacherAllocs           TeacherAllocation[]
+  attendanceSessions      AttendanceSession[]
+  periodAttendances       PeriodAttendance[]
+  dailyAttendanceSessions DailyAttendanceSession[]
 
   @@unique([classId, name])
   @@map("sections")
@@ -537,27 +557,31 @@ model Student {
   extendedProfile    Json? // Transport details, addresses, previous school, medical, siblingIds, referredBy, docs
 
   // Cryptographic Revocable QR Token Security
-  qrTokenHash     String   @unique // SHA-256 of revocable random token
-  qrTokenIssuedAt DateTime @default(now())
-  qrTokenRevoked  Boolean  @default(false)
+  qrTokenHash      String   @unique // SHA-256 of revocable random token
+  qrTokenEncrypted String? // AES-256-GCM encrypted raw token for ID/QR card print & export
+  qrTokenIssuedAt  DateTime @default(now())
+  qrTokenRevoked   Boolean  @default(false)
 
   status    String   @default("ACTIVE") // ACTIVE, ALUMNI, TRANSFERRED
   userId    String?  @unique
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  tenant                Tenant                        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  section               Section                       @relation(fields: [sectionId], references: [id], onDelete: Restrict)
-  guardians             Guardian[]
-  attendanceEvents      AttendanceEvent[]
-  dailyAttendances      DailyAttendance[]
-  leaveRequests         StudentLeaveRequest[]
-  attendanceCorrections AttendanceCorrectionRequest[]
-  application           AdmissionApplication?
-  studentExams          StudentExam[]
-  omrSheets             OmrSheet[]
-  omrScanPages          OmrScanPage[]
-  results               StudentExamResult[]
+  tenant                  Tenant                        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  section                 Section                       @relation(fields: [sectionId], references: [id], onDelete: Restrict)
+  guardians               Guardian[]
+  attendanceEvents        AttendanceEvent[]
+  dailyAttendances        DailyAttendance[]
+  periodAttendances       PeriodAttendance[]
+  movements               StudentMovement[]
+  attendanceNotifications AttendanceNotification[]
+  leaveRequests           StudentLeaveRequest[]
+  attendanceCorrections   AttendanceCorrectionRequest[]
+  application             AdmissionApplication?
+  studentExams            StudentExam[]
+  omrSheets               OmrSheet[]
+  omrScanPages            OmrScanPage[]
+  results                 StudentExamResult[]
 
   @@unique([tenantId, admissionNo])
   @@index([tenantId, recordType, status])
@@ -623,10 +647,12 @@ model AttendanceDevice {
   lastHeartbeat DateTime?
   createdAt     DateTime  @default(now())
 
-  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch   Branch            @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  events   AttendanceEvent[]
-  syncLogs DeviceSyncLog[]
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  branch     Branch            @relation(fields: [branchId], references: [id], onDelete: Cascade)
+  events     AttendanceEvent[]
+  movements  StudentMovement[]
+  syncLogs   DeviceSyncLog[]
+  syncErrors DeviceSyncError[]
 
   @@unique([tenantId, serialNumber])
   @@map("attendance_devices")
@@ -654,19 +680,27 @@ model AttendanceEvent {
 
 // Model 2: Consolidated Final Daily Status per Student
 model DailyAttendance {
-  id               String           @id @default(uuid())
-  tenantId         String
-  studentId        String
-  date             DateTime         @db.Date
-  status           AttendanceStatus @default(PRESENT)
-  firstPunchIn     DateTime?
-  lastPunchOut     DateTime?
-  punchSource      PunchSource      @default(POSIFLOW_USB_SCANNER)
-  isManuallyEdited Boolean          @default(false)
-  editedBy         String? // Principal or Teacher name
-  editReason       String?
-  createdAt        DateTime         @default(now())
-  updatedAt        DateTime         @updatedAt
+  id                 String                  @id @default(uuid())
+  tenantId           String
+  studentId          String
+  date               DateTime                @db.Date
+  status             AttendanceStatus        @default(PRESENT)
+  firstPunchIn       DateTime?
+  lastPunchOut       DateTime?
+  punchSource        PunchSource             @default(POSIFLOW_USB_SCANNER)
+  isManuallyEdited   Boolean                 @default(false)
+  editedBy           String? // Principal or Teacher name
+  editReason         String?
+  finalizationStatus AttendanceSessionStatus @default(DRAFT)
+  submittedBy        String?
+  submittedAt        DateTime?
+  finalizedBy        String?
+  finalizedAt        DateTime?
+  reopenedBy         String?
+  reopenedAt         DateTime?
+  reopenReason       String?
+  createdAt          DateTime                @default(now())
+  updatedAt          DateTime                @updatedAt
 
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
@@ -837,6 +871,32 @@ model AttendancePolicy {
   requirePrincipalApprovalForCorrections Boolean  @default(true)
   autoSmsAlertOnAbsence                  Boolean  @default(true)
   consecutiveDaysAlertTrigger            Int      @default(3)
+  autoFinalizeTime                       String   @default("18:00")
+  enablePeriodAttendance                 Boolean  @default(false)
+
+  // Student Recording Mode, Cutoffs & Auto-Absent Automation
+  studentRecordingMode                   String   @default("IN_AND_OUT")
+  studentClosingTime                     String   @default("15:00")
+  halfDayMinMinutes                      Int      @default(240)
+  minPunchGapMinutes                     Int      @default(60)
+  autoAbsentEnabled                      Boolean  @default(false)
+  autoAbsentTime                         String   @default("11:00")
+  overwriteAutoAbsentOnLateScan          Boolean  @default(true)
+  annualWorkingDays                      Int      @default(250)
+  parentAlertMode                        String   @default("ABSENT_ONLY")
+
+  // Staff Recording Mode & Cutoffs
+  staffRecordingMode                     String   @default("IN_AND_OUT")
+  staffStartTime                         String   @default("08:00")
+  staffLateCutoffTime                    String   @default("08:15")
+  staffClosingTime                       String   @default("15:30")
+  staffAutoAbsentEnabled                 Boolean  @default(false)
+  staffAutoAbsentTime                    String   @default("10:30")
+
+  // Biometric / Posiflow USB Scanner Preferences
+  duplicateScanCooldownSec               Int      @default(60)
+  scannerRequiresEnter                   Boolean  @default(true)
+
   createdAt                              DateTime @default(now())
   updatedAt                              DateTime @updatedAt
 
@@ -1199,9 +1259,13 @@ model Subject {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  tenant    Tenant     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  exams     Exam[]
-  questions Question[]
+  tenant             Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  exams              Exam[]
+  questions          Question[]
+  timetablePeriods   TimetablePeriod[]
+  teacherAllocs      TeacherAllocation[]
+  attendanceSessions AttendanceSession[]
+  periodAttendances  PeriodAttendance[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, name])
@@ -2331,288 +2395,124 @@ model StudentMovement {
   @@map("student_movements")
 }
 
-// Enhanced daily attendance with finalization support
-// (Extends existing DailyAttendance through new fields - handled in migration)
-
-// Add relations to existing models
-model Section {
-  id        String   @id @default(uuid())
-  tenantId  String
-  classId   String
-  name      String // e.g. "A", "B", "Rose"
-  capacity  Int      @default(40)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  class             Class                 @relation(fields: [classId], references: [id], onDelete: Cascade)
-  students          Student[]
-  exams             Exam[]
-  timetablePeriods  TimetablePeriod[]
-  teacherAllocs     TeacherAllocation[]
-  attendanceSessions AttendanceSession[]
-  periodAttendances PeriodAttendance[]
-
-  @@unique([classId, name])
-  @@map("sections")
+enum AttendanceNotificationChannel {
+  SMS
+  WHATSAPP
+  EMAIL
+  IN_APP
 }
 
-model Subject {
-  id          String   @id @default(uuid())
-  tenantId    String
-  name        String // e.g. "Mathematics"
-  code        String // e.g. "MATH-09"
-  description String?
-  isActive    Boolean  @default(true)
-  createdAt   DateTime @default(now())
-  updatedAt   DateTime @updatedAt
-
-  tenant            Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  exams             Exam[]
-  questions         Question[]
-  timetablePeriods  TimetablePeriod[]
-  teacherAllocs     TeacherAllocation[]
-  attendanceSessions AttendanceSession[]
-  periodAttendances PeriodAttendance[]
-
-  @@unique([tenantId, code])
-  @@unique([tenantId, name])
-  @@index([tenantId, isActive])
-  @@map("subjects")
+enum NotificationDispatchStatus {
+  PENDING
+  SENT
+  FAILED
+  RETRYING
+  CANCELLED
 }
 
-model Student {
-  id                 String            @id @default(uuid())
-  tenantId           String
-  sectionId          String
-  recordType         StudentRecordType @default(REGULAR)
-  expoCampaign       String?
-  externalSchoolName String?
-  admissionNo        String // Unique per school
-  rollNo             String?
-  firstName          String
-  lastName           String
-  gender             String // MALE, FEMALE, OTHER
-  dateOfBirth        DateTime          @db.Date
-  bloodGroup         String?
-  photoUrl           String?
-  admissionDate      DateTime?         @db.Date
-  category           String?
-  religion           String?
-  caste              String?
-  nationality        String?           @default("Indian")
-  aadhaarNo          String?
-  apaarId            String?
-  penNo              String?
-  srnNo              String?
-  familyId           String?
-  houseName          String?
-  houseRole          String?
-  board              String?
-  stream             String?
-  optionalSubject    String?
-  secondLanguage     String?
-  thirdLanguage      String?
-  transportOpted     Boolean           @default(false)
-  extendedProfile    Json? // Transport details, addresses, previous school, medical, siblingIds, referredBy, docs
-
-  // Cryptographic Revocable QR Token Security
-  qrTokenHash     String   @unique // SHA-256 of revocable random token
-  qrTokenIssuedAt DateTime @default(now())
-  qrTokenRevoked  Boolean  @default(false)
-
-  status    String   @default("ACTIVE") // ACTIVE, ALUMNI, TRANSFERRED
-  userId    String?  @unique
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  tenant                Tenant                        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  section               Section                       @relation(fields: [sectionId], references: [id], onDelete: Restrict)
-  guardians             Guardian[]
-  attendanceEvents      AttendanceEvent[]
-  dailyAttendances      DailyAttendance[]
-  periodAttendances     PeriodAttendance[]
-  movements             StudentMovement[]
-  leaveRequests         StudentLeaveRequest[]
-  attendanceCorrections AttendanceCorrectionRequest[]
-  application           AdmissionApplication?
-  studentExams          StudentExam[]
-  omrSheets             OmrSheet[]
-  omrScanPages          OmrScanPage[]
-  results               StudentExamResult[]
-
-  @@unique([tenantId, admissionNo])
-  @@index([tenantId, recordType, status])
-  @@index([tenantId, sectionId])
-  @@index([qrTokenHash])
-  @@map("students")
+enum DeviceErrorStatus {
+  PENDING_RETRY
+  RESOLVED
+  DEAD_LETTER
 }
 
-model TenantMembership {
-  id            String    @id @default(uuid())
-  userId        String
-  tenantId      String? // null for Platform Super Admins
-  role          RoleScope
-  designation   String?
-  assignedScope Json? // Optional { classIds?: string[]; subjectIds?: string[] } scope for TEACHER
-  isActive      Boolean   @default(true)
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+// Daily class-section finalization state machine
+model DailyAttendanceSession {
+  id            String                  @id @default(uuid())
+  tenantId      String
+  sectionId     String
+  date          DateTime                @db.Date
+  status        AttendanceSessionStatus @default(DRAFT)
+  totalStudents Int                     @default(0)
+  markedCount   Int                     @default(0)
+  submittedBy   String?
+  submittedAt   DateTime?
+  finalizedBy   String?
+  finalizedAt   DateTime?
+  reopenedBy    String?
+  reopenedAt    DateTime?
+  reopenReason  String?
+  autoFinalized Boolean                 @default(false)
+  createdAt     DateTime                @default(now())
+  updatedAt     DateTime                @updatedAt
 
-  user   User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  section Section @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, sectionId, date])
+  @@index([tenantId, date, status])
+  @@map("daily_attendance_sessions")
+}
+
+// Persistent Attendance Notification Queue & Delivery Log
+model AttendanceNotification {
+  id             String                        @id @default(uuid())
+  tenantId       String
+  studentId      String
+  channel        AttendanceNotificationChannel @default(EMAIL)
+  eventType      String // ABSENT_ALERT, LATE_ALERT, MOVEMENT_ALERT, EARLY_DEPARTURE, LOW_ATTENDANCE_ALERT
+  recipientName  String?
+  recipient      String // email or phone
+  subject        String?
+  message        String
+  status         NotificationDispatchStatus    @default(PENDING)
+  attempts       Int                           @default(0)
+  maxAttempts    Int                           @default(3)
+  lastError      String?
+  nextRetryAt    DateTime?
+  dispatchedAt   DateTime?
+  idempotencyKey String?                       @unique
+  metadata       Json?
+  createdAt      DateTime                      @default(now())
+  updatedAt      DateTime                      @updatedAt
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, nextRetryAt])
+  @@index([tenantId, studentId, createdAt])
+  @@map("attendance_notifications")
+}
+
+// Persistent Device Sync Error & Retry Queue
+model DeviceSyncError {
+  id           String            @id @default(uuid())
+  tenantId     String
+  deviceId     String?
+  adapterType  String // POSIFLOW_T6900_USB, REALTIME_PRO_304_MINI, RFID_BARRIER
+  payload      Json
+  errorMessage String
+  retryCount   Int               @default(0)
+  maxRetries   Int               @default(3)
+  status       DeviceErrorStatus @default(PENDING_RETRY)
+  nextRetryAt  DateTime?
+  resolvedAt   DateTime?
+  createdAt    DateTime          @default(now())
+  updatedAt    DateTime          @updatedAt
+
+  tenant Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  device AttendanceDevice? @relation(fields: [deviceId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status, nextRetryAt])
+  @@map("device_sync_errors")
+}
+
+// Background job run tracker
+model AttendanceJobRun {
+  id             String   @id @default(uuid())
+  tenantId       String?
+  jobName        String // AUTO_FINALIZE, DISPATCH_NOTIFICATIONS, DEVICE_SYNC, ABSENCE_ALERT, LOW_ATTENDANCE_ALERT
+  status         String   @default("COMPLETED") // RUNNING, COMPLETED, FAILED
+  processedCount Int      @default(0)
+  failedCount    Int      @default(0)
+  details        Json?
+  errorMessage   String?
+  startedAt      DateTime @default(now())
+  completedAt    DateTime?
+
   tenant Tenant? @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
-  staffAttendances      StaffAttendance[]
-  attendanceCorrections AttendanceCorrectionRequest[]
-  teacherAllocations    TeacherAllocation[]
-
-  // Non-unique per email globally; unique per school
-  @@unique([userId, tenantId, role])
-  @@index([tenantId, role])
-  @@map("tenant_memberships")
-}
-
-model Tenant {
-  id                  String           @id @default(uuid())
-  schoolCode          String           @unique // e.g. "ANVAYROBO-01", "DPS-RKP"
-  name                String
-  legalName           String?
-  trustSocietyName    String?
-  regNumber           String? // Statutory registration number
-  affiliationBoard    BoardAffiliation @default(CBSE)
-  affiliationNo       String?
-  udiseNumber         String?
-  schoolCategory      String           @default("Co-Educational")
-  schoolType          String           @default("Day School")
-  mediumOfInstruction String           @default("English")
-  status              OnboardingStatus @default(PENDING)
-
-  // Contacts & Stakeholders
-  principalName          String?
-  principalEmail         String?
-  principalPhone         String?
-  chairmanName           String?
-  chairmanContact        String?
-  chiefAccountantName    String?
-  chiefAccountantContact String?
-  contactEmail           String
-  contactPhone           String
-  schoolWebsite          String?
-
-  // Campus Address & Capacity
-  campusAddress     String
-  landmark          String?
-  villageOrSector   String?
-  city              String
-  district          String?
-  state             String
-  postalCode        String
-  country           String  @default("India")
-  latitude          String?
-  longitude         String?
-  totalClassrooms   Int     @default(30)
-  studentCapacity   Int     @default(1000)
-  staffCapacity     Int     @default(100)
-  totalBusFleet     Int     @default(0)
-  sessionStartMonth String  @default("April")
-  regType           String  @default("Enterprise Annual Contract")
-
-  // Branding & Physical Isolation Table Metadata
-  logoUrl                     String?
-  crestUrl                    String?
-  olympiadLogoUrl             String?
-  coordinatorSignatureUrl     String?
-  coordinatorName             String?
-  coordinatorDesignation      String?
-  resultCardTemplate          String    @default("OLYMPIAD_CLASSIC")
-  resultCardBrandingUpdatedAt DateTime?
-  primaryColor                String    @default("#051336")
-  secondaryColor              String    @default("#00BFA6")
-  tagline                     String?
-  subdomain                   String?   @unique
-  dedicatedTableName          String?   @unique
-  isDemo                      Boolean   @default(false)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  // Relationships
-  memberships               TenantMembership[]
-  branches                  Branch[]
-  academicSessions          AcademicSession[]
-  subscriptions             TenantSubscription[]
-  modules                   TenantModule[]
-  students                  Student[]
-  devices                   AttendanceDevice[]
-  attendanceEvents          AttendanceEvent[]
-  dailyAttendances          DailyAttendance[]
-  timetables                Timetable[]
-  attendanceSessions        AttendanceSession[]
-  periodAttendances         PeriodAttendance[]
-  studentMovements          StudentMovement[]
-  hardwareConfig            HardwareConfig?
-  bankAccount               TenantBankAccount?
-  auditLogs                 AuditLog[]
-  enquiries                 Enquiry[]
-  enquiryFollowUps          EnquiryFollowUp[]
-  admissionApplications     AdmissionApplication[]
-  supportTickets            SupportTicket[]
-  subjects                  Subject[]
-  exams                     Exam[]
-  examSections              ExamSection[]
-  questions                 Question[]
-  questionOptions           QuestionOption[]
-  examQuestions             ExamQuestion[]
-  paperSets                 PaperSet[]
-  answerKeys                AnswerKey[]
-  studentExams              StudentExam[]
-  omrTemplates              OmrTemplate[]
-  omrGenerationJobs         OmrGenerationJob[]
-  omrSheets                 OmrSheet[]
-  omrScanJobs               OmrScanJob[]
-  omrScanPages              OmrScanPage[]
-  omrScanResponses          OmrScanResponse[]
-  examEvaluations           ExamEvaluation[]
-  studentResults            StudentExamResult[]
-  questionEvaluations       QuestionEvaluation[]
-  resultPublications        ResultPublication[]
-  resultRevisions           ResultRevision[]
-  notificationEvents        NotificationEvent[]
-  emailDeliveryLogs         EmailDeliveryLog[]
-  notificationPreferences   NotificationPreference[]
-  studentLeaveRequests      StudentLeaveRequest[]
-  attendanceCorrections     AttendanceCorrectionRequest[]
-  staffAttendances          StaffAttendance[]
-  attendancePolicy          AttendancePolicy?
-  attendanceHolidays        AttendanceHoliday[]
-  attendanceAlertAcks       AttendanceAlertAck[]
-  timetablePeriods          TimetablePeriod[]
-  teacherAllocations        TeacherAllocation[]
-
-  @@index([schoolCode])
-  @@index([status])
-  @@map("tenants")
-}
-
-model AttendanceDevice {
-  id            String    @id @default(uuid())
-  tenantId      String
-  branchId      String
-  name          String // e.g. "Main Gate Turnstile Scanner 1"
-  deviceType    String // "POSIFLOW_T6900_USB", "REALTIME_PRO_304_MINI", "RFID_BARRIER"
-  serialNumber  String?
-  ipAddress     String?
-  port          Int?      @default(8080)
-  location      String? // "Gate A Entrance", "Junior Block"
-  isActive      Boolean   @default(true)
-  lastHeartbeat DateTime?
-  createdAt     DateTime  @default(now())
-
-  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  branch   Branch            @relation(fields: [branchId], references: [id], onDelete: Cascade)
-  events   AttendanceEvent[]
-  movements StudentMovement[]
-  syncLogs DeviceSyncLog[]
-
-  @@unique([tenantId, serialNumber])
-  @@map("attendance_devices")
+  @@index([jobName, startedAt])
+  @@index([tenantId, jobName])
+  @@map("attendance_job_runs")
 }

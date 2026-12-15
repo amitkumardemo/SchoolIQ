@@ -100,7 +100,7 @@ export const DropdownMenuContent: React.FC<DropdownMenuContentProps> = ({
     <div
       role="menu"
       className={cn(
-        "absolute z-50 mt-2 rounded-2xl bg-white p-1.5 shadow-xl border border-slate-100 animate-in fade-in zoom-in-95 duration-150 focus:outline-hidden",
+        "absolute z-50 mt-2 rounded-2xl bg-white dark:bg-slate-900 p-1.5 shadow-xl border border-slate-100 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150 focus:outline-hidden",
         align === "right" ? "right-0" : "left-0",
         width,
         className

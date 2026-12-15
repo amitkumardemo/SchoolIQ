@@ -52,15 +52,14 @@ export const FeeStructureListView: React.FC = () => {
           { label: "Fee Structures" },
         ]}
         actions={
-          <Link href="/finance/fee-structure/new">
-            <Button
-              variant="primary"
-              size="sm"
-              leftIcon={<Plus className="w-4 h-4" />}
-            >
-              Create New Fee Structure
-            </Button>
-          </Link>
+          <Button
+            href="/finance/fee-structure/new"
+            variant="primary"
+            size="sm"
+            iconOnly
+            tooltip="Create New Fee Structure"
+            leftIcon={<Plus className="w-4 h-4" />}
+          />
         }
       />
 

@@ -13,6 +13,7 @@ import { SchoolStudentsModule } from './school-students/school-students.module.j
 import { ExaminationsModule } from './examinations/examinations.module.js';
 import { NotificationsModule } from './notifications/notifications.module.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
+import { AcademicsModule } from './academics/academics.module.js';
 
 @Module({
   imports: [
@@ -28,6 +29,7 @@ import { AttendanceModule } from './attendance/attendance.module.js';
     SchoolStudentsModule,
     ExaminationsModule,
     AttendanceModule,
+    AcademicsModule,
   ],
   controllers: [AppController],
   providers: [AppService],

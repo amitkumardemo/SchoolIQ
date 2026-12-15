@@ -7,8 +7,10 @@ import { ShieldAlert, Building2, ExternalLink } from "lucide-react";
 import { DashboardSidebar } from "./DashboardSidebar";
 import { DashboardTopbar } from "./DashboardTopbar";
 import { MobileBottomNav } from "./MobileBottomNav";
+import { DynamicTabBranding } from "./DynamicTabBranding";
 import { cn } from "@/lib/utils";
 import {
+  getActiveAuthSession,
   getMasterSchools,
   syncAuthSessionFromServer,
 } from "@/services/masterAdminStore";
@@ -56,8 +58,18 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       );
     };
     void verify();
+    const onSessionUpdate = () => {
+      if (!active) return;
+      const latest = getActiveAuthSession();
+      if (latest?.isAuthenticated) {
+        setActiveSession(latest);
+        setTargetSchool(latest.tenant || null);
+      }
+    };
+    window.addEventListener("schooliq_session_updated", onSessionUpdate);
     return () => {
       active = false;
+      window.removeEventListener("schooliq_session_updated", onSessionUpdate);
     };
   }, [pathname, router]);
 
@@ -82,11 +94,35 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   };
 
   return (
-    <div className="min-h-screen bg-[#F4F7FC] flex font-sans antialiased text-slate-800">
+    <div className="min-h-screen bg-[var(--app-canvas)] flex font-sans antialiased text-[var(--app-text)]">
+      <DynamicTabBranding
+        schoolName={
+          activeSession?.userType === "SCHOOL_USER"
+            ? activeSession.tenant?.name
+            : undefined
+        }
+        logoUrl={
+          activeSession?.userType === "SCHOOL_USER"
+            ? activeSession.tenant?.branding?.logoUrl
+            : undefined
+        }
+        crestUrl={
+          activeSession?.userType === "SCHOOL_USER"
+            ? activeSession.tenant?.branding?.crestUrl
+            : undefined
+        }
+        primaryColor={
+          activeSession?.userType === "SCHOOL_USER"
+            ? activeSession.tenant?.branding?.primaryColor
+            : undefined
+        }
+      />
+
       {/* Left Sidebar */}
       <DashboardSidebar
         isOpen={isSidebarOpen}
         onClose={handleCloseSidebar}
+        onToggle={handleToggleSidebar}
         isMobileOpen={isMobileOpen}
         onCloseMobile={handleCloseMobile}
       />
@@ -94,13 +130,16 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       {/* Main Content Area */}
       <div
         className={cn(
-          "flex flex-col flex-1 min-w-0 min-h-screen overflow-x-hidden transition-all duration-300 ease-in-out",
-          // Adapts padding based on desktop sidebar open/close state
-          isSidebarOpen ? "lg:pl-64" : "lg:pl-0"
+          "flex flex-col flex-1 min-w-0 min-h-screen pt-16 overflow-x-clip transition-all duration-300 ease-in-out",
+          // Adapts padding based on desktop sidebar expanded (256px) vs mini icon rail (68px)
+          isSidebarOpen ? "lg:pl-64" : "lg:pl-[68px]"
         )}
       >
-        {/* Sticky Topbar with working Hamburger toggle */}
-        <DashboardTopbar onToggleSidebar={handleToggleSidebar} />
+        {/* Fixed App-Style Topbar with working Hamburger toggle */}
+        <DashboardTopbar
+          onToggleSidebar={handleToggleSidebar}
+          isSidebarOpen={isSidebarOpen}
+        />
 
         {/* Dashboard Main View */}
         <main className="light-scrollbar flex-1 p-4 pb-20 sm:p-5 md:pb-6 lg:p-6 max-w-[1600px] w-full mx-auto">
@@ -136,14 +175,14 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           {isAuthorized ? (
             children
           ) : (
-            <div className="max-w-lg mx-auto mt-14 rounded-2xl bg-white border border-rose-200 p-7 text-center shadow-sm space-y-3">
-              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 text-rose-600">
+            <div className="max-w-lg mx-auto mt-14 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 p-7 text-center shadow-sm space-y-3">
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">
                 <ShieldAlert className="h-6 w-6" />
               </div>
-              <h2 className="text-lg font-bold text-slate-900">Access Restricted</h2>
-              <p className="text-xs text-slate-500 leading-relaxed">
+              <h2 className="text-lg font-bold text-slate-900 dark:text-slate-100">Access Restricted</h2>
+              <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
                 Your current role ({getRoleLabel(verifiedRole)}) does not have permission to view{" "}
-                <span className="font-mono text-slate-700">{pathname}</span>.
+                <span className="font-mono text-slate-700 dark:text-slate-300">{pathname}</span>.
               </p>
               <div className="pt-2">
                 <Link

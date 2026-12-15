@@ -46,13 +46,7 @@ export const AcademicDashboardView: React.FC = () => {
     <div className="space-y-6">
       {/* Top Page Header */}
       <PageHeader
-        title="Academic Command Center"
-        subtitle="Curriculum orchestration, class hierarchy, faculty allocations, and master schedule intelligence for Session 2026-2027."
-        badge={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-[#00BFA6] text-xs font-bold shadow-2xs">
-            <Sparkles className="h-3.5 w-3.5" /> CBSE Affiliated & NEP 2020 Aligned
-          </span>
-        }
+        title="Academics"
         actions={
           <div className="flex items-center gap-2">
             <Button

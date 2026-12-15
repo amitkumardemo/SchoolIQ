@@ -63,15 +63,14 @@ export const FinanceDashboardView: React.FC = () => {
                 Financial Reports
               </Button>
             </Link>
-            <Link href="/finance/collection">
-              <Button
-                variant="primary"
-                size="sm"
-                leftIcon={<Plus className="w-4 h-4" />}
-              >
-                New Fee Collection
-              </Button>
-            </Link>
+            <Button
+              href="/finance/collection"
+              variant="primary"
+              size="sm"
+              iconOnly
+              tooltip="New Fee Collection"
+              leftIcon={<Plus className="w-4 h-4" />}
+            />
           </div>
         }
       />

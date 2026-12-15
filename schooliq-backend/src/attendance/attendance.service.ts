@@ -10,8 +10,9 @@ import type { JwtPayload } from '../auth/jwt.util.js';
 function parseDateOnly(raw?: string): Date {
   const s = (raw || '').trim();
   if (!s) {
-    const now = new Date();
-    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
+    // Use IST (UTC+05:30) current calendar date
+    const ist = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
+    return new Date(Date.UTC(ist.getUTCFullYear(), ist.getUTCMonth(), ist.getUTCDate()));
   }
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
   if (!match) {
@@ -148,7 +149,7 @@ export class AttendanceService {
   async getClassesAndSections(tenantId: string) {
     const classes = await this.prisma.class.findMany({
       where: { tenantId },
-      orderBy: [{ sortOrder: 'asc' }, { name: 'asc' }],
+      orderBy: [{ numericGrade: 'asc' }, { name: 'asc' }],
       select: {
         id: true,
         name: true,
@@ -199,22 +200,33 @@ export class AttendanceService {
     });
 
     const studentIds = students.map((s) => s.id);
-    const existing = studentIds.length
-      ? await this.prisma.dailyAttendance.findMany({
-          where: {
+    const [existing, dailySession] = await Promise.all([
+      studentIds.length
+        ? this.prisma.dailyAttendance.findMany({
+            where: {
+              tenantId,
+              date: targetDate,
+              studentId: { in: studentIds },
+            },
+            select: {
+              studentId: true,
+              status: true,
+              editReason: true,
+              editedBy: true,
+              updatedAt: true,
+            },
+          })
+        : Promise.resolve([]),
+      this.prisma.dailyAttendanceSession.findUnique({
+        where: {
+          tenantId_sectionId_date: {
             tenantId,
+            sectionId: cleanSectionId,
             date: targetDate,
-            studentId: { in: studentIds },
           },
-          select: {
-            studentId: true,
-            status: true,
-            editReason: true,
-            editedBy: true,
-            updatedAt: true,
-          },
-        })
-      : [];
+        },
+      }),
+    ]);
 
     const recordMap = new Map(existing.map((r) => [r.studentId, r]));
 
@@ -240,6 +252,11 @@ export class AttendanceService {
         name: section.name,
         className: section.class.name,
       },
+      session: dailySession || {
+        status: 'DRAFT',
+        totalStudents: students.length,
+        markedCount: existing.length,
+      },
       roster,
     };
   }
@@ -250,6 +267,7 @@ export class AttendanceService {
     body: {
       sectionId?: string;
       date?: string;
+      adminOverride?: boolean;
       records?: Array<{ studentId: string; status: string; remarks?: string }>;
     }
   ) {
@@ -262,6 +280,24 @@ export class AttendanceService {
     }
 
     const targetDate = parseDateOnly(body?.date);
+    const existingSession = await this.prisma.dailyAttendanceSession.findUnique({
+      where: {
+        tenantId_sectionId_date: {
+          tenantId,
+          sectionId: cleanSectionId,
+          date: targetDate,
+        },
+      },
+    });
+    const isAdmin = ['PRINCIPAL', 'VICE_PRINCIPAL', 'SCHOOL_ADMIN', 'ADMIN', 'MASTER_ADMIN'].includes(
+      String(actor.role || '').toUpperCase()
+    );
+    if (existingSession?.status === 'FINALIZED' && !(isAdmin && body?.adminOverride)) {
+      throw new BadRequestException(
+        'Attendance for this section and date is FINALIZED and locked. Reopen the session before editing.'
+      );
+    }
+
     const allowedStatuses = new Set([
       'PRESENT',
       'ABSENT',
@@ -304,6 +340,38 @@ export class AttendanceService {
     });
 
     await this.prisma.$transaction(ops);
+
+    const [totalStudents, markedCount] = await Promise.all([
+      this.prisma.student.count({
+        where: { tenantId, sectionId: cleanSectionId, status: 'ACTIVE', recordType: 'REGULAR' },
+      }),
+      this.prisma.dailyAttendance.count({
+        where: {
+          tenantId,
+          date: targetDate,
+          student: { sectionId: cleanSectionId, status: 'ACTIVE', recordType: 'REGULAR' },
+        },
+      }),
+    ]);
+
+    await this.prisma.dailyAttendanceSession.upsert({
+      where: {
+        tenantId_sectionId_date: {
+          tenantId,
+          sectionId: cleanSectionId,
+          date: targetDate,
+        },
+      },
+      update: { totalStudents, markedCount },
+      create: {
+        tenantId,
+        sectionId: cleanSectionId,
+        date: targetDate,
+        status: 'DRAFT',
+        totalStudents,
+        markedCount,
+      },
+    });
 
     await this.prisma.auditLog?.create({
       data: {
@@ -424,6 +492,25 @@ export class AttendanceService {
     requirePrincipalApprovalForCorrections: boolean;
     autoSmsAlertOnAbsence: boolean;
     consecutiveDaysAlertTrigger: number;
+    autoFinalizeTime?: string;
+    enablePeriodAttendance?: boolean;
+    studentRecordingMode?: string;
+    studentClosingTime?: string;
+    halfDayMinMinutes?: number;
+    minPunchGapMinutes?: number;
+    autoAbsentEnabled?: boolean;
+    autoAbsentTime?: string;
+    overwriteAutoAbsentOnLateScan?: boolean;
+    annualWorkingDays?: number;
+    parentAlertMode?: string;
+    staffRecordingMode?: string;
+    staffStartTime?: string;
+    staffLateCutoffTime?: string;
+    staffClosingTime?: string;
+    staffAutoAbsentEnabled?: boolean;
+    staffAutoAbsentTime?: string;
+    duplicateScanCooldownSec?: number;
+    scannerRequiresEnter?: boolean;
   }) {
     const workingDays = Array.isArray(policy.workingDays)
       ? (policy.workingDays as string[])
@@ -441,6 +528,27 @@ export class AttendanceService {
       consecutiveDaysAlertTrigger: policy.consecutiveDaysAlertTrigger,
       lateCutoffTime: policy.lateCutoffTime,
       absenceAlertTime: policy.absenceAlertTime,
+      autoFinalizeTime: policy.autoFinalizeTime || '18:00',
+      enablePeriodAttendance: Boolean(policy.enablePeriodAttendance),
+      studentRecordingMode:
+        policy.studentRecordingMode === 'IN_ONLY' ? 'IN_ONLY' : 'IN_AND_OUT',
+      studentClosingTime: policy.studentClosingTime || '15:00',
+      halfDayMinMinutes: policy.halfDayMinMinutes ?? 240,
+      minPunchGapMinutes: policy.minPunchGapMinutes ?? 60,
+      autoAbsentEnabled: Boolean(policy.autoAbsentEnabled),
+      autoAbsentTime: policy.autoAbsentTime || '11:00',
+      overwriteAutoAbsentOnLateScan: policy.overwriteAutoAbsentOnLateScan ?? true,
+      annualWorkingDays: policy.annualWorkingDays ?? 250,
+      parentAlertMode: policy.parentAlertMode || 'ABSENT_ONLY',
+      staffRecordingMode:
+        policy.staffRecordingMode === 'IN_ONLY' ? 'IN_ONLY' : 'IN_AND_OUT',
+      staffStartTime: policy.staffStartTime || '08:00',
+      staffLateCutoffTime: policy.staffLateCutoffTime || '08:15',
+      staffClosingTime: policy.staffClosingTime || '15:30',
+      staffAutoAbsentEnabled: Boolean(policy.staffAutoAbsentEnabled),
+      staffAutoAbsentTime: policy.staffAutoAbsentTime || '10:30',
+      duplicateScanCooldownSec: policy.duplicateScanCooldownSec ?? 60,
+      scannerRequiresEnter: policy.scannerRequiresEnter ?? true,
     };
   }
 
@@ -490,6 +598,71 @@ export class AttendanceService {
         throw new BadRequestException('consecutiveDaysAlertTrigger must be between 1 and 30.');
       }
       data.consecutiveDaysAlertTrigger = Math.round(n);
+    }
+    if (typeof body?.autoFinalizeTime === 'string') {
+      data.autoFinalizeTime = body.autoFinalizeTime;
+    }
+    if (body?.enablePeriodAttendance !== undefined) {
+      data.enablePeriodAttendance = Boolean(body.enablePeriodAttendance);
+    }
+    if (body?.studentRecordingMode === 'IN_ONLY' || body?.studentRecordingMode === 'IN_AND_OUT') {
+      data.studentRecordingMode = body.studentRecordingMode;
+    }
+    if (typeof body?.studentClosingTime === 'string') {
+      data.studentClosingTime = body.studentClosingTime;
+    }
+    if (body?.halfDayMinMinutes !== undefined) {
+      const n = Number(body.halfDayMinMinutes);
+      if (Number.isFinite(n) && n >= 0 && n <= 720) {
+        data.halfDayMinMinutes = Math.round(n);
+      }
+    }
+    if (body?.minPunchGapMinutes !== undefined) {
+      const n = Number(body.minPunchGapMinutes);
+      if (Number.isFinite(n) && n >= 0 && n <= 720) {
+        data.minPunchGapMinutes = Math.round(n);
+      }
+    }
+    if (body?.autoAbsentEnabled !== undefined) {
+      data.autoAbsentEnabled = Boolean(body.autoAbsentEnabled);
+    }
+    if (typeof body?.autoAbsentTime === 'string') {
+      data.autoAbsentTime = body.autoAbsentTime;
+    }
+    if (body?.overwriteAutoAbsentOnLateScan !== undefined) {
+      data.overwriteAutoAbsentOnLateScan = Boolean(body.overwriteAutoAbsentOnLateScan);
+    }
+    if (body?.annualWorkingDays !== undefined) {
+      const n = Number(body.annualWorkingDays);
+      if (Number.isFinite(n) && n >= 1 && n <= 366) {
+        data.annualWorkingDays = Math.round(n);
+      }
+    }
+    if (typeof body?.parentAlertMode === 'string') {
+      const mode = body.parentAlertMode.toUpperCase();
+      if (['OFF', 'ABSENT_ONLY', 'PRESENT_AND_ABSENT', 'ALL_PUNCHES'].includes(mode)) {
+        data.parentAlertMode = mode;
+        data.autoSmsAlertOnAbsence = mode !== 'OFF';
+      }
+    }
+    if (body?.staffRecordingMode === 'IN_ONLY' || body?.staffRecordingMode === 'IN_AND_OUT') {
+      data.staffRecordingMode = body.staffRecordingMode;
+    }
+    if (typeof body?.staffStartTime === 'string') data.staffStartTime = body.staffStartTime;
+    if (typeof body?.staffLateCutoffTime === 'string') data.staffLateCutoffTime = body.staffLateCutoffTime;
+    if (typeof body?.staffClosingTime === 'string') data.staffClosingTime = body.staffClosingTime;
+    if (body?.staffAutoAbsentEnabled !== undefined) {
+      data.staffAutoAbsentEnabled = Boolean(body.staffAutoAbsentEnabled);
+    }
+    if (typeof body?.staffAutoAbsentTime === 'string') data.staffAutoAbsentTime = body.staffAutoAbsentTime;
+    if (body?.duplicateScanCooldownSec !== undefined) {
+      const n = Number(body.duplicateScanCooldownSec);
+      if (Number.isFinite(n) && n >= 5 && n <= 3600) {
+        data.duplicateScanCooldownSec = Math.round(n);
+      }
+    }
+    if (body?.scannerRequiresEnter !== undefined) {
+      data.scannerRequiresEnter = Boolean(body.scannerRequiresEnter);
     }
 
     const policy = await this.prisma.attendancePolicy.update({
@@ -2260,11 +2433,13 @@ export class AttendanceService {
 
   async getKioskLogs(tenantId: string, dateStr?: string) {
     const targetDate = parseDateOnly(dateStr);
-    const nextDay = addDays(targetDate, 1);
+    const istOffsetMs = 5.5 * 60 * 60 * 1000;
+    const istStart = new Date(targetDate.getTime() - istOffsetMs);
+    const istEnd = new Date(addDays(targetDate, 1).getTime() - istOffsetMs);
     const events = await this.prisma.attendanceEvent.findMany({
       where: {
         tenantId,
-        eventTimestamp: { gte: targetDate, lt: nextDay },
+        eventTimestamp: { gte: istStart, lt: istEnd },
       },
       orderBy: { eventTimestamp: 'desc' },
       take: 200,
@@ -2276,6 +2451,7 @@ export class AttendanceService {
             lastName: true,
             admissionNo: true,
             rollNo: true,
+            photoUrl: true,
             section: { select: { name: true, class: { select: { name: true } } } },
           },
         },
@@ -2295,11 +2471,13 @@ export class AttendanceService {
         rollNumber: e.student?.rollNo || '',
         className: e.student?.section?.class?.name || '',
         sectionName: e.student?.section?.name || '',
+        photoUrl: e.student?.photoUrl || null,
         punchTimestamp: e.eventTimestamp.toISOString(),
         punchTimeDisplay: e.eventTimestamp.toLocaleTimeString('en-IN', {
           hour: '2-digit',
           minute: '2-digit',
           hour12: true,
+          timeZone: 'Asia/Kolkata',
         }),
         source:
           e.source === 'REALTIME_FACE_TERMINAL'
@@ -2307,21 +2485,33 @@ export class AttendanceService {
             : e.source === 'RFID_GATE_READER'
               ? 'RFID_GATE'
               : 'POSIFLOW_T6900_QR',
-        deviceName: e.device?.name || 'Gate Terminal',
+        deviceName: e.device?.name || (e.source === 'REALTIME_FACE_TERMINAL' ? 'Realtime Pro 304 Mini' : 'Posiflow QR Scanner'),
         direction: e.direction,
       })),
     };
   }
 
   async kioskPunch(tenantId: string, actor: JwtPayload, body: Record<string, any>) {
-    const code = String(body?.code || body?.admissionNo || '').trim();
+    const code = String(body?.code || body?.admissionNo || '')
+      .replace(/[\r\n\t]+/g, '')
+      .trim();
     if (!code) throw new BadRequestException('Student admission number / code is required.');
+
+    const isQrToken = code.startsWith('sqiq1.');
+    const qrTokenHash = isQrToken ? createHash('sha256').update(code).digest('hex') : null;
 
     const student = await this.prisma.student.findFirst({
       where: {
         tenantId,
         status: 'ACTIVE',
-        OR: [{ admissionNo: code }, { id: code }],
+        ...(qrTokenHash
+          ? { qrTokenHash }
+          : {
+              OR: [
+                { admissionNo: { equals: code, mode: 'insensitive' } },
+                { id: code },
+              ],
+            }),
       },
       select: {
         id: true,
@@ -2330,10 +2520,15 @@ export class AttendanceService {
         admissionNo: true,
         rollNo: true,
         photoUrl: true,
+        qrTokenRevoked: true,
+        sectionId: true,
         section: { select: { name: true, class: { select: { name: true } } } },
       },
     });
-    if (!student) throw new NotFoundException('No active student found for this code.');
+    if (!student) throw new NotFoundException(`No active student found for code "${code}".`);
+    if (isQrToken && student.qrTokenRevoked) {
+      throw new BadRequestException('This student QR ID token has been revoked. Please rotate QR.');
+    }
 
     const requestedSource = String(body?.source || 'POSIFLOW_T6900_QR').toUpperCase();
     const source =
@@ -2343,23 +2538,49 @@ export class AttendanceService {
           ? 'RFID_GATE_READER'
           : 'POSIFLOW_USB_SCANNER';
 
+    const policy = await this.ensurePolicy(tenantId);
     const now = new Date();
-    const minuteWindow = Math.floor(now.getTime() / 60000);
+    const cooldownSec = Math.max(5, policy.duplicateScanCooldownSec ?? 60);
+    const cooldownWindow = Math.floor(now.getTime() / (cooldownSec * 1000));
     const idempotencyKey = createHash('sha256')
-      .update(`${student.id}:${source}:${minuteWindow}`)
+      .update(`${student.id}:${source}:${cooldownWindow}`)
       .digest('hex');
 
-    const existing = await this.prisma.attendanceEvent.findUnique({
+    const existingEvent = await this.prisma.attendanceEvent.findUnique({
       where: { idempotencyKey },
     });
 
-    if (!existing) {
+    const today = parseDateOnly();
+    const existingDaily = await this.prisma.dailyAttendance.findUnique({
+      where: { tenantId_studentId_date: { tenantId, studentId: student.id, date: today } },
+    });
+
+    const recordingMode = policy.studentRecordingMode === 'IN_ONLY' ? 'IN_ONLY' : 'IN_AND_OUT';
+    const minGapMs = Math.max(1, policy.minPunchGapMinutes ?? 60) * 60 * 1000;
+    const elapsedFromIn = existingDaily?.firstPunchIn
+      ? now.getTime() - existingDaily.firstPunchIn.getTime()
+      : 0;
+
+    let direction: 'IN' | 'OUT' = 'IN';
+    let isDuplicate = Boolean(existingEvent);
+
+    if (existingDaily?.firstPunchIn) {
+      if (recordingMode === 'IN_ONLY') {
+        isDuplicate = true;
+      } else if (elapsedFromIn < minGapMs) {
+        isDuplicate = true;
+      } else {
+        direction = 'OUT';
+      }
+    }
+
+    if (!existingEvent && !isDuplicate) {
       await this.prisma.attendanceEvent.create({
         data: {
           tenantId,
           studentId: student.id,
           source: source as any,
-          direction: 'IN',
+          direction: direction as any,
           eventTimestamp: now,
           idempotencyKey,
           rawPayload: {
@@ -2372,33 +2593,44 @@ export class AttendanceService {
       });
     }
 
-    const policy = await this.ensurePolicy(tenantId);
     const ist = new Date(now.getTime() + 5.5 * 60 * 60 * 1000);
-    const hh = ist.getUTCHours();
-    const mm = ist.getUTCMinutes();
-    const nowMinutes = hh * 60 + mm;
+    const nowMinutes = ist.getUTCHours() * 60 + ist.getUTCMinutes();
     const cutoff = /^(\d{1,2}):(\d{2})/.exec(policy.lateCutoffTime || '08:15');
     const cutoffMinutes = cutoff ? Number(cutoff[1]) * 60 + Number(cutoff[2]) : 8 * 60 + 15;
     const grace = policy.lateGracePeriodMinutes || 0;
     const nextStatus = nowMinutes > cutoffMinutes + grace ? 'LATE' : 'PRESENT';
 
-    const today = parseDateOnly();
-    const existingDaily = await this.prisma.dailyAttendance.findUnique({
-      where: { tenantId_studentId_date: { tenantId, studentId: student.id, date: today } },
-    });
-
     let dailyStatus: string = nextStatus;
     if (existingDaily) {
+      const wasAutoAbsent =
+        existingDaily.status === 'ABSENT' &&
+        existingDaily.editedBy === 'AUTO_ABSENT' &&
+        (policy.overwriteAutoAbsentOnLateScan ?? true);
+
       dailyStatus =
-        existingDaily.status === 'PRESENT' ? 'PRESENT' : (nextStatus as string);
-      await this.prisma.dailyAttendance.update({
-        where: { id: existingDaily.id },
-        data: {
-          lastPunchOut: now,
-          status: dailyStatus as any,
-          firstPunchIn: existingDaily.firstPunchIn || now,
-        },
-      });
+        existingDaily.status === 'PRESENT'
+          ? 'PRESENT'
+          : wasAutoAbsent
+            ? 'LATE'
+            : existingDaily.status === 'ABSENT'
+              ? 'ABSENT'
+              : (nextStatus as string);
+
+      if (existingDaily.finalizationStatus !== 'FINALIZED') {
+        await this.prisma.dailyAttendance.update({
+          where: { id: existingDaily.id },
+          data: {
+            firstPunchIn: existingDaily.firstPunchIn || now,
+            ...(recordingMode === 'IN_AND_OUT' && direction === 'OUT'
+              ? { lastPunchOut: now }
+              : {}),
+            status: dailyStatus as any,
+            ...(wasAutoAbsent
+              ? { isManuallyEdited: false, editReason: 'Updated on late scan' }
+              : {}),
+          },
+        });
+      }
     } else {
       await this.prisma.dailyAttendance.create({
         data: {
@@ -2407,18 +2639,53 @@ export class AttendanceService {
           date: today,
           status: dailyStatus as any,
           firstPunchIn: now,
-          lastPunchOut: now,
+          lastPunchOut: null,
           punchSource: source as any,
           isManuallyEdited: false,
           editedBy: actor.email || 'Kiosk',
         },
       });
+
+      if (student.sectionId) {
+        const [totalStudents, markedCount] = await Promise.all([
+          this.prisma.student.count({
+            where: { tenantId, sectionId: student.sectionId, status: 'ACTIVE', recordType: 'REGULAR' },
+          }),
+          this.prisma.dailyAttendance.count({
+            where: {
+              tenantId,
+              date: today,
+              student: { sectionId: student.sectionId, status: 'ACTIVE', recordType: 'REGULAR' },
+            },
+          }),
+        ]);
+        await this.prisma.dailyAttendanceSession.upsert({
+          where: {
+            tenantId_sectionId_date: {
+              tenantId,
+              sectionId: student.sectionId,
+              date: today,
+            },
+          },
+          update: { totalStudents, markedCount },
+          create: {
+            tenantId,
+            sectionId: student.sectionId,
+            date: today,
+            status: 'DRAFT',
+            totalStudents,
+            markedCount,
+          },
+        });
+      }
     }
 
     const name = `${student.firstName} ${student.lastName || ''}`.trim();
     return {
       success: true,
-      isDuplicate: Boolean(existing),
+      isDuplicate,
+      direction,
+      recordingMode,
       status: statusLabel(dailyStatus),
       student: {
         id: student.id,
@@ -2432,18 +2699,21 @@ export class AttendanceService {
         photoUrl: student.photoUrl || null,
       },
       punchLog: {
-        id: existing?.id || idempotencyKey,
+        id: existingEvent?.id || idempotencyKey,
         studentId: student.id,
         studentName: name,
         admissionNo: student.admissionNo,
         rollNumber: student.rollNo || '',
         className: student.section?.class?.name || '',
         sectionName: student.section?.name || '',
+        photoUrl: student.photoUrl || null,
+        direction,
         punchTimestamp: now.toISOString(),
         punchTimeDisplay: now.toLocaleTimeString('en-IN', {
           hour: '2-digit',
           minute: '2-digit',
           hour12: true,
+          timeZone: 'Asia/Kolkata',
         }),
         source: requestedSource,
         deviceName:
@@ -2453,7 +2723,6 @@ export class AttendanceService {
         gateName: body?.gateName || 'Main Gate',
         status: statusLabel(dailyStatus),
         confidenceScore: body?.confidenceScore ?? undefined,
-        syncStatus: 'Synced',
       },
     };
   }

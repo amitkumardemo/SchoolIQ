@@ -163,23 +163,24 @@ export const QuestionBankView: React.FC = () => {
             <Button
               type="button"
               variant="outline"
+              size="sm"
+              iconOnly
+              tooltip="New Subject"
               onClick={() => setShowSubjectModal(true)}
-              className="text-xs"
-            >
-              <BookOpen className="mr-1.5 h-3.5 w-3.5" />
-              New Subject
-            </Button>
+              leftIcon={<BookOpen className="h-4 w-4" />}
+            />
             <Button
               type="button"
+              variant="primary"
+              size="sm"
+              iconOnly
+              tooltip="Create Question"
               onClick={() => {
                 setEditingQuestion(null);
                 setShowQuestionModal(true);
               }}
-              className="bg-blue-600 text-xs text-white hover:bg-blue-700"
-            >
-              <Plus className="mr-1.5 h-3.5 w-3.5" />
-              Create Question
-            </Button>
+              leftIcon={<Plus className="h-4 w-4" />}
+            />
           </div>
         }
       />

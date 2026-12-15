@@ -113,17 +113,9 @@ export const PlatformAnalyticsView: React.FC = () => {
             <BarChart3 className="w-5 h-5" />
           </div>
           <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-                Platform Analytics &amp; Growth Insights
-              </h1>
-              <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                Live PostgreSQL
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Aggregated usage trends, school student enrollments, module adoption, and regulatory boards from Neon DB.
-            </p>
+            <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
+              Platform Analytics
+            </h1>
           </div>
         </div>
 

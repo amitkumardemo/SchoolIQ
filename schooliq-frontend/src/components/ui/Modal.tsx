@@ -73,22 +73,22 @@ export const Modal: React.FC<ModalProps> = ({
       {/* Modal Dialog Body */}
       <div
         className={cn(
-          "relative z-10 w-full overflow-hidden rounded-3xl bg-white shadow-2xl border border-slate-100 flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200",
+          "relative z-10 w-full overflow-hidden rounded-3xl bg-white dark:bg-[#111A2E] shadow-2xl border border-slate-100 dark:border-slate-800 flex flex-col max-h-[90vh] animate-in fade-in zoom-in-95 duration-200",
           sizeClasses[size],
           className
         )}
       >
         {/* Header */}
         {(title || description) && (
-          <div className="flex items-start justify-between border-b border-slate-100 px-6 py-4 bg-slate-50/50">
+          <div className="flex items-start justify-between border-b border-slate-100 dark:border-slate-800 px-6 py-4 bg-slate-50/50 dark:bg-slate-900/60">
             <div>
               {title && (
-                <h3 className="text-base font-bold text-slate-900 leading-snug">
+                <h3 className="text-base font-bold text-slate-900 dark:text-slate-100 leading-snug">
                   {title}
                 </h3>
               )}
               {description && (
-                <p className="mt-1 text-xs text-slate-500 leading-normal">
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400 leading-normal">
                   {description}
                 </p>
               )}
@@ -96,7 +96,7 @@ export const Modal: React.FC<ModalProps> = ({
             <button
               onClick={onClose}
               aria-label="Close dialog"
-              className="ml-4 -mr-1 -mt-1 flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors cursor-pointer"
+              className="ml-4 -mr-1 -mt-1 flex h-8 w-8 items-center justify-center rounded-xl text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-700 dark:hover:text-slate-200 transition-colors cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -104,13 +104,13 @@ export const Modal: React.FC<ModalProps> = ({
         )}
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto px-6 py-5 text-xs text-slate-600">
+        <div className="flex-1 overflow-y-auto px-6 py-5 text-xs text-slate-600 dark:text-slate-300">
           {children}
         </div>
 
         {/* Footer */}
         {footer && (
-          <div className="flex items-center justify-end gap-3 border-t border-slate-100 bg-slate-50/50 px-6 py-3.5">
+          <div className="flex items-center justify-end gap-3 border-t border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/60 px-6 py-3.5">
             {footer}
           </div>
         )}

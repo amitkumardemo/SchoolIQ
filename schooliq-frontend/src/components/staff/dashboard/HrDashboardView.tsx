@@ -83,10 +83,10 @@ export const HrDashboardView: React.FC = () => {
               href="/staff/new"
               variant="primary"
               size="sm"
+              iconOnly
+              tooltip="Add New Staff"
               leftIcon={<UserPlus className="h-4 w-4" />}
-            >
-              Add New Staff
-            </Button>
+            />
             <Button
               href="/staff/attendance"
               variant="outline"

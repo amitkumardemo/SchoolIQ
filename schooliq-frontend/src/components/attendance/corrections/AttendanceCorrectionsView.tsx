@@ -137,7 +137,7 @@ export const AttendanceCorrectionsView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Attendance Corrections Workflow"
+        title="Attendance Corrections"
         subtitle="Audited rectification requests, attendance disputes, proxy corrections, and administrative ledger overrides."
         breadcrumbs={[
           { label: "Attendance", href: "/attendance" },
@@ -147,11 +147,11 @@ export const AttendanceCorrectionsView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Submit Correction Request"
             onClick={() => setShowNewModal(true)}
             leftIcon={<Plus className="w-4 h-4" />}
-          >
-            Submit Correction Request
-          </Button>
+          />
         }
       />
 

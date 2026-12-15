@@ -151,23 +151,17 @@ export const LessonPlanningView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Lesson Planning & AI Curriculum Hub"
-        subtitle="Orchestrate NEP 2020 competency-based lesson plans, Bloom's learning objectives, and supervisory HOD approvals."
-        badge={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-50 border border-teal-200 text-[#00BFA6] text-xs font-bold shadow-2xs">
-            <Sparkles className="h-3.5 w-3.5" /> AI Pedagogical Assist
-          </span>
-        }
+        title="Lesson Plans"
         actions={
           <div className="flex items-center gap-2">
             <Button
               variant="primary"
               size="sm"
+              iconOnly
+              tooltip="Create Lesson Plan"
               onClick={() => setIsCreateModalOpen(true)}
-              className="text-xs font-bold"
-            >
-              <Plus className="h-4 w-4 mr-1.5" /> Create Lesson Plan
-            </Button>
+              leftIcon={<Plus className="h-4 w-4" />}
+            />
           </div>
         }
       />

@@ -103,13 +103,7 @@ export const StaffAttendanceView: React.FC = () => {
     <div className="space-y-6">
       {/* Page Header */}
       <PageHeader
-        title="Staff Attendance & Biometric Register"
-        subtitle="Daily swipe verification, roster marking, and monthly attendance matrix across faculty & operations."
-        badge={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-xs font-bold">
-            <CheckCircle2 className="h-3.5 w-3.5" /> Terminal Connected (LAN)
-          </span>
-        }
+        title="Staff Attendance"
         actions={
           <div className="flex items-center gap-2">
             <div className="flex rounded-lg border border-slate-200 bg-white p-0.5">
@@ -356,9 +350,7 @@ export const StaffAttendanceView: React.FC = () => {
               <CardTitle className="text-base font-bold text-deep-navy">Monthly Attendance Register — November 2026</CardTitle>
               <p className="text-xs text-slate-500">Day 1 through Day 30 compliance matrix</p>
             </div>
-            <Button variant="outline" size="sm" leftIcon={<Download className="h-4 w-4" />}>
-              Export Month CSV
-            </Button>
+            <Button variant="outline" size="sm" iconOnly tooltip="Export Month CSV" leftIcon={<Download className="h-4 w-4" />} />
           </CardHeader>
           <CardContent>
             <div className="overflow-x-auto text-xs">

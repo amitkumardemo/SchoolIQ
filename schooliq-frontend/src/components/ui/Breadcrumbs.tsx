@@ -29,7 +29,7 @@ export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({
           <li className="inline-flex items-center">
             <Link
               href="/"
-              className="inline-flex items-center text-slate-400 hover:text-[#081B4B] transition-colors"
+              className="inline-flex items-center text-slate-400 hover:text-[#081B4B] dark:hover:text-sky-400 transition-colors"
             >
               <Home className="h-3.5 w-3.5" />
             </Link>
@@ -49,7 +49,7 @@ export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({
                   aria-current={isLast ? "page" : undefined}
                   className={cn(
                     "flex items-center gap-1.5 font-medium",
-                    isLast ? "font-bold text-slate-800" : "text-slate-500"
+                    isLast ? "font-bold text-slate-800 dark:text-slate-100" : "text-slate-500 dark:text-slate-400"
                   )}
                 >
                   {item.icon && <span className="shrink-0">{item.icon}</span>}
@@ -58,7 +58,7 @@ export const Breadcrumbs: React.FC<BreadcrumbsProps> = ({
               ) : (
                 <Link
                   href={item.href}
-                  className="flex items-center gap-1.5 hover:text-[#2563EB] transition-colors font-medium text-slate-500"
+                  className="flex items-center gap-1.5 hover:text-[#2563EB] dark:hover:text-sky-400 transition-colors font-medium text-slate-500 dark:text-slate-400"
                 >
                   {item.icon && <span className="shrink-0">{item.icon}</span>}
                   <span>{item.label}</span>

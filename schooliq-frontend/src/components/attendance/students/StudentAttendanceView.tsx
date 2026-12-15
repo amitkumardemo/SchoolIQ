@@ -180,7 +180,7 @@ export const StudentAttendanceView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Student Attendance Roll Call"
+        title="Student Attendance"
         subtitle="Mark, verify, and lock daily class attendance with instant SMS alert integration and CBSE registers."
         badge={
           <span

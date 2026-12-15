@@ -90,11 +90,11 @@ export const StaffDocumentsView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Upload Document"
             onClick={() => setIsUploadOpen(true)}
             leftIcon={<UploadCloud className="h-4 w-4" />}
-          >
-            Upload Document
-          </Button>
+          />
         }
       />
 

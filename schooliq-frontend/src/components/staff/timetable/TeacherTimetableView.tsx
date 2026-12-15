@@ -77,19 +77,19 @@ export const TeacherTimetableView: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
+              iconOnly
+              tooltip="Print Timetable"
               onClick={handlePrint}
               leftIcon={<Printer className="h-4 w-4" />}
-            >
-              Print Timetable
-            </Button>
+            />
             <Button
               variant="primary"
               size="sm"
+              iconOnly
+              tooltip="Export PDF"
               onClick={() => alert(`Timetable export generated for ${selectedTeacher.fullName}`)}
               leftIcon={<Download className="h-4 w-4" />}
-            >
-              Export PDF
-            </Button>
+            />
           </div>
         }
       />

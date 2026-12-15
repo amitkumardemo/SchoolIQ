@@ -30,11 +30,11 @@ export const BulkImportTriggerButton: React.FC<{ onClick: () => void }> = ({
   <Button
     variant="outline"
     size="sm"
+    iconOnly
+    tooltip="Import Excel / CSV"
     onClick={onClick}
     leftIcon={<Upload className="h-4 w-4" />}
-  >
-    Import Excel / CSV
-  </Button>
+  />
 );
 
 interface BulkStudentImportModalProps {

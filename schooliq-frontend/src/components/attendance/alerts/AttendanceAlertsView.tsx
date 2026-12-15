@@ -78,7 +78,7 @@ export const AttendanceAlertsView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Early Warning Attendance Alerts"
+        title="Attendance Alerts"
         subtitle="Automated statutory compliance engine, CBSE 75% admit card risk alarms, and chronic absenteeism detection."
         breadcrumbs={[
           { label: "Attendance", href: "/attendance" },

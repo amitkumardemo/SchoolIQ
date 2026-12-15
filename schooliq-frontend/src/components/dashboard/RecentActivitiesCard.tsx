@@ -25,44 +25,44 @@ export const RecentActivitiesCard: React.FC<RecentActivitiesCardProps> = ({
       case "enquiry":
         return {
           icon: UserPlus,
-          bg: "bg-[#EFF6FF]",
-          color: "text-[#2563EB]",
+          bg: "bg-[#EFF6FF] dark:bg-blue-500/15",
+          color: "text-[#2563EB] dark:text-[#60A5FA]",
         };
       case "fee":
         return {
           icon: Coins,
-          bg: "bg-[#FEF3C7]",
-          color: "text-[#D97706]",
+          bg: "bg-[#FEF3C7] dark:bg-amber-500/15",
+          color: "text-[#D97706] dark:text-[#FBBF24]",
         };
       case "ptm":
         return {
           icon: Calendar,
-          bg: "bg-[#F3E8FF]",
-          color: "text-[#9333EA]",
+          bg: "bg-[#F3E8FF] dark:bg-purple-500/15",
+          color: "text-[#9333EA] dark:text-[#C084FC]",
         };
       case "attendance":
         return {
           icon: CheckCircle2,
-          bg: "bg-[#ECFDF5]",
-          color: "text-[#059669]",
+          bg: "bg-[#ECFDF5] dark:bg-emerald-500/15",
+          color: "text-[#059669] dark:text-[#34D399]",
         };
       default:
         return {
           icon: Clock,
-          bg: "bg-slate-50",
-          color: "text-slate-600",
+          bg: "bg-slate-50 dark:bg-slate-800",
+          color: "text-slate-600 dark:text-slate-300",
         };
     }
   };
 
   return (
-    <div className="relative flex flex-col justify-between rounded-2xl bg-white p-5 border border-slate-100 shadow-[0_4px_16px_rgba(15,23,42,0.03)] h-full">
+    <div className="relative flex flex-col justify-between rounded-2xl bg-white dark:bg-[#111B30] p-5 border border-slate-100 dark:border-[#253456] shadow-[0_4px_16px_rgba(15,23,42,0.03)] h-full">
       {/* Header */}
       <div className="flex items-center gap-2 pb-3">
-        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-[#2563EB]">
+        <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 dark:bg-blue-500/15 text-[#2563EB] dark:text-[#60A5FA]">
           <Clock className="h-4 w-4" />
         </div>
-        <h3 className="text-sm font-bold text-slate-900 tracking-tight">
+        <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 tracking-tight">
           Recent Activities
         </h3>
       </div>
@@ -70,10 +70,10 @@ export const RecentActivitiesCard: React.FC<RecentActivitiesCardProps> = ({
       {/* Activity Timeline Rows OR Proper Empty State */}
       {!hasActivities ? (
         <div className="flex flex-col items-center justify-center text-center p-6 my-auto min-h-[190px]">
-          <div className="w-12 h-12 rounded-2xl bg-teal-50 text-teal-600 flex items-center justify-center mb-2.5 shadow-inner">
+          <div className="w-12 h-12 rounded-2xl bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-2.5 shadow-inner">
             <Activity className="h-6 w-6" />
           </div>
-          <p className="text-xs font-bold text-slate-800">No Recent School Activity</p>
+          <p className="text-xs font-bold text-slate-800 dark:text-slate-100">No Recent School Activity</p>
           <p className="text-[11px] text-slate-400 max-w-xs mt-1 leading-normal">
             New enrollments, fee receipts, gate biometric attendance punches, and communication alerts will appear here in real time.
           </p>
@@ -93,7 +93,7 @@ export const RecentActivitiesCard: React.FC<RecentActivitiesCardProps> = ({
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center justify-between">
-                    <p className="truncate text-xs font-bold text-slate-900">
+                    <p className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
                       {activity.title}
                     </p>
                     <span className="text-[10px] text-slate-400 shrink-0 font-medium">

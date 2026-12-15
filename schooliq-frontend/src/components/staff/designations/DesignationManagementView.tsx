@@ -128,11 +128,11 @@ export const DesignationManagementView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Add Designation"
             onClick={handleOpenCreate}
             leftIcon={<Plus className="h-4 w-4" />}
-          >
-            Add Designation
-          </Button>
+          />
         }
       />
 

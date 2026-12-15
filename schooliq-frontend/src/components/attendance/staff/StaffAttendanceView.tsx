@@ -147,7 +147,7 @@ export const StaffAttendanceView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Staff Attendance & Biometrics"
+        title="Staff Attendance"
         subtitle="Live RFID, facial recognition swipe logs, faculty muster roll, and duty hours reconciliation."
         breadcrumbs={[
           { label: "Attendance", href: "/attendance" },
@@ -158,11 +158,11 @@ export const StaffAttendanceView: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
+              iconOnly
+              tooltip="Export Muster Roll"
               onClick={() => setShowExportModal(true)}
               leftIcon={<Download className="w-4 h-4" />}
-            >
-              Export Muster Roll
-            </Button>
+            />
             <Button
               variant="outline"
               size="sm"

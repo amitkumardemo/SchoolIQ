@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { Building2, CheckCircle2, Image as ImageIcon, Loader2, Save, Trash2, Upload } from "lucide-react";
 import { resolveMediaSrc } from "@/lib/studentMappers";
+import { syncAuthSessionFromServer } from "@/services/masterAdminStore";
 
 interface SchoolProfileDto {
   id: string;
@@ -127,6 +128,7 @@ export default function SchoolProfileSettingsView() {
         throw new Error(json?.message || json?.error || "Failed to save school profile.");
       }
       setProfile(json.profile);
+      await syncAuthSessionFromServer();
       setSuccessMsg("School profile saved! OMR Sheets, Result Cards, and Dashboard will use these details.");
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Failed to save school profile.");
@@ -148,12 +150,8 @@ export default function SchoolProfileSettingsView() {
       <div className="border-b border-slate-200 pb-4">
         <div className="flex items-center gap-2">
           <Building2 className="h-6 w-6 text-blue-600" />
-          <h1 className="text-2xl font-bold text-slate-900">School Profile &amp; Branding</h1>
+          <h1 className="text-2xl font-bold text-slate-900">School Profile</h1>
         </div>
-        <p className="mt-1 text-sm text-slate-600">
-          Update your school&apos;s official name, logo, address, and contact details. Changes apply
-          automatically to OMR Sheets, Result Cards, and Question Papers.
-        </p>
       </div>
 
       {error && (

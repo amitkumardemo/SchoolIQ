@@ -4,6 +4,7 @@ export type UserRole =
   | "Vice Principal"
   | "Teacher"
   | "Accountant"
+  | "Gate Operator"
   | "Parent"
   | "Student";
 

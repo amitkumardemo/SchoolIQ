@@ -68,11 +68,11 @@ export const TransactionsView: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
+            iconOnly
+            tooltip="Export Journal (.xlsx)"
             onClick={() => alert("Exporting transaction journals in Excel format...")}
-            leftIcon={<FileSpreadsheet className="w-4 h-4 text-emerald-600" />}
-          >
-            Export Journal (.xlsx)
-          </Button>
+            leftIcon={<FileSpreadsheet className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
+          />
         }
       />
 

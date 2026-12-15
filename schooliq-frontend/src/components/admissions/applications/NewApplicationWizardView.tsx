@@ -40,6 +40,23 @@ export const NewApplicationWizardView: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [loadingPrefill, setLoadingPrefill] = useState(Boolean(prefillEnquiryId));
   const [submitting, setSubmitting] = useState(false);
+  const [classOptions, setClassOptions] = useState<string[]>([
+    "Nursery",
+    "LKG",
+    "UKG",
+    "Class 1",
+    "Class 2",
+    "Class 3",
+    "Class 4",
+    "Class 5",
+    "Class 6",
+    "Class 7",
+    "Class 8",
+    "Class 9",
+    "Class 10",
+    "Class 11",
+    "Class 12",
+  ]);
 
   // Uploaded R2 Media State (Zero re-upload downstream!)
   const [studentPhotoUrl, setStudentPhotoUrl] = useState<string>("");
@@ -70,6 +87,30 @@ export const NewApplicationWizardView: React.FC = () => {
     previousClass: "",
     lastPercentage: "",
   });
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/academics/classes", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json) => {
+        if (active && json?.success && Array.isArray(json.classes) && json.classes.length > 0) {
+          const names = Array.from(
+            new Set(json.classes.map((c: { name: string }) => c.name).filter(Boolean))
+          ) as string[];
+          if (names.length > 0) {
+            setClassOptions(names);
+            setFormData((prev) => ({
+              ...prev,
+              appliedClass: names.includes(prev.appliedClass) ? prev.appliedClass : names[0],
+            }));
+          }
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
 
@@ -334,7 +375,7 @@ export const NewApplicationWizardView: React.FC = () => {
                   value={formData.appliedClass}
                   onChange={(e) => setFormData({ ...formData, appliedClass: e.target.value })}
                 >
-                  {["Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8", "Class 9", "Class 10", "Class 11", "Class 12"].map(
+                  {classOptions.map(
                     (c) => (
                       <option key={c} value={c}>
                         {c}

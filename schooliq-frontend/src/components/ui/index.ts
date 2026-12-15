@@ -3,6 +3,7 @@ export * from "./IconButton";
 export * from "./Input";
 export * from "./SearchInput";
 export * from "./Select";
+export * from "./CustomSelect";
 export * from "./DatePicker";
 export * from "./Checkbox";
 export * from "./RadioButton";

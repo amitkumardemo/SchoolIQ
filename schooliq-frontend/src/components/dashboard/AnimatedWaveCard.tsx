@@ -33,55 +33,55 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
     switch (titleStr) {
       case "Total Students":
         return {
-          iconBg: "bg-[#EFF6FF]",
-          iconColor: "text-[#2563EB]",
+          iconBg: "bg-[#EFF6FF] dark:bg-blue-500/15",
+          iconColor: "text-[#2563EB] dark:text-[#60A5FA]",
           gradientId: "grad-students",
           waveFill1: "rgba(147, 197, 253, 0.45)",
           waveFill2: "rgba(96, 165, 250, 0.25)",
         };
       case "Total Teachers":
         return {
-          iconBg: "bg-[#F0FDF9]",
-          iconColor: "text-[#0D9488]",
+          iconBg: "bg-[#F0FDF9] dark:bg-teal-500/15",
+          iconColor: "text-[#0D9488] dark:text-[#2DD4BF]",
           gradientId: "grad-teachers",
           waveFill1: "rgba(94, 234, 212, 0.45)",
           waveFill2: "rgba(45, 212, 191, 0.25)",
         };
       case "New Enquiries":
         return {
-          iconBg: "bg-[#EEF2FF]",
-          iconColor: "text-[#6366F1]",
+          iconBg: "bg-[#EEF2FF] dark:bg-indigo-500/15",
+          iconColor: "text-[#6366F1] dark:text-[#818CF8]",
           gradientId: "grad-enquiries",
           waveFill1: "rgba(196, 181, 253, 0.45)",
           waveFill2: "rgba(167, 139, 250, 0.25)",
         };
       case "Today's Attendance":
         return {
-          iconBg: "bg-[#ECFDF5]",
-          iconColor: "text-[#059669]",
+          iconBg: "bg-[#ECFDF5] dark:bg-emerald-500/15",
+          iconColor: "text-[#059669] dark:text-[#34D399]",
           gradientId: "grad-attendance",
           waveFill1: "rgba(110, 231, 183, 0.45)",
           waveFill2: "rgba(52, 211, 153, 0.25)",
         };
       case "Fee Collection (MTD)":
         return {
-          iconBg: "bg-[#FEF3C7]",
-          iconColor: "text-[#D97706]",
+          iconBg: "bg-[#FEF3C7] dark:bg-amber-500/15",
+          iconColor: "text-[#D97706] dark:text-[#FBBF24]",
           gradientId: "grad-fees",
           waveFill1: "rgba(252, 211, 77, 0.45)",
           waveFill2: "rgba(251, 191, 36, 0.25)",
         };
       case "Pending Dues":
         return {
-          iconBg: "bg-[#FEE2E2]",
-          iconColor: "text-[#DC2626]",
+          iconBg: "bg-[#FEE2E2] dark:bg-rose-500/15",
+          iconColor: "text-[#DC2626] dark:text-[#FB7185]",
           gradientId: "grad-dues",
           waveFill1: "rgba(253, 164, 175, 0.45)",
           waveFill2: "rgba(244, 63, 94, 0.25)",
         };
       default:
         return {
-          iconBg: "bg-slate-50",
+          iconBg: "bg-slate-50 dark:bg-slate-800/80",
           iconColor: accentColor,
           gradientId: "grad-default",
           waveFill1: `${accentColor}30`,
@@ -99,8 +99,8 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
     <div
       title={`${title}: ${value}${trend ? ` (${trend})` : ""}`}
       className={cn(
-        "group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white",
-        "border border-slate-100/90 shadow-[0_4px_16px_rgba(15,23,42,0.03)]",
+        "group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-[#111B30]",
+        "border border-slate-100/90 dark:border-[#253456] shadow-[0_4px_16px_rgba(15,23,42,0.03)]",
         "transition-all duration-300 hover:shadow-[0_8px_24px_rgba(15,23,42,0.06)] hover:-translate-y-0.5",
         "min-h-[92px] sm:min-h-[160px] p-2.5 sm:p-4 select-none",
         className
@@ -124,14 +124,14 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
 
       {/* Metric Content */}
       <div className="relative z-10 mt-2 sm:mt-3">
-        <p className="hidden sm:block text-[12.5px] font-medium text-slate-500">
+        <p className="hidden sm:block text-[12.5px] font-medium text-slate-500 dark:text-slate-400">
           {title}
         </p>
         <div className="sm:mt-1 flex items-baseline gap-2">
-          <span className="sm:hidden text-xl font-extrabold tracking-tight text-slate-900 leading-none">
+          <span className="sm:hidden text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-none">
             {compactMobileValue}
           </span>
-          <span className="hidden sm:inline text-[26px] font-extrabold tracking-tight text-slate-900 leading-none">
+          <span className="hidden sm:inline text-[26px] font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-none">
             {value}
           </span>
         </div>

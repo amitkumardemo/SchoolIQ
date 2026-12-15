@@ -451,7 +451,7 @@ export const StudentsDirectoryView: React.FC = () => {
     <div className="space-y-4 sm:space-y-6">
       {/* Page Header */}
       <PageHeader
-        title="Student Information System (SIS)"
+        title="Students"
         subtitle="Unified directory of permanent student identities, academic records, guardian contacts, and demographics."
         breadcrumbs={[
           { label: "Dashboard", href: "/" },
@@ -464,25 +464,19 @@ export const StudentsDirectoryView: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
-              title="Export CSV"
-              aria-label="Export CSV"
+              iconOnly
+              tooltip="Export CSV"
               onClick={handleExportCSV}
               leftIcon={<Download className="h-4 w-4" />}
-              className="transition-all duration-150"
-            >
-              <span className="hidden sm:inline">Export CSV</span>
-            </Button>
+            />
             <Button
               variant="primary"
               size="sm"
-              title="Register Student"
-              aria-label="Register Student"
+              iconOnly
+              tooltip="Register Student"
               onClick={() => router.push("/academics/students/new")}
               leftIcon={<Plus className="h-4 w-4" />}
-              className="transition-all duration-150"
-            >
-              <span className="hidden sm:inline">Register Student</span>
-            </Button>
+            />
           </div>
         }
       />

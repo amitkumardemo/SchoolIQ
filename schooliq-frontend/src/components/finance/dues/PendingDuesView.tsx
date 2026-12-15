@@ -80,11 +80,11 @@ export const PendingDuesView: React.FC = () => {
           <Button
             variant="outline"
             size="sm"
+            iconOnly
+            tooltip="Export Defaulter List"
             onClick={() => alert("Exporting defaulter list in Excel...")}
             leftIcon={<Download className="w-4 h-4" />}
-          >
-            Export Defaulter List
-          </Button>
+          />
         }
       />
 

@@ -15,7 +15,6 @@ export interface PageHeaderProps {
 
 export const PageHeader: React.FC<PageHeaderProps> = ({
   title,
-  subtitle,
   breadcrumbs,
   badge,
   actions,
@@ -27,23 +26,18 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
         <Breadcrumbs items={breadcrumbs} className="mb-2" />
       )}
 
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-3">
-            <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900">
+      <div className="flex flex-row items-center justify-between gap-2.5 sm:gap-4">
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center flex-wrap gap-2 sm:gap-3">
+            <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate sm:whitespace-normal">
               {title}
             </h1>
-            {badge && <div>{badge}</div>}
+            {badge && <div className="shrink-0">{badge}</div>}
           </div>
-          {subtitle && (
-            <p className="mt-1 text-xs sm:text-sm text-slate-500 font-normal">
-              {subtitle}
-            </p>
-          )}
         </div>
 
         {actions && (
-          <div className="flex items-center flex-wrap gap-2.5 sm:self-center">
+          <div className="flex items-center justify-end flex-wrap gap-2 sm:gap-2.5 shrink-0 sm:self-center">
             {actions}
           </div>
         )}

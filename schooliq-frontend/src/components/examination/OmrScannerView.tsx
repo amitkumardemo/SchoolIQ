@@ -523,7 +523,7 @@ export const OmrScannerView: React.FC = () => {
       <ExaminationNav />
 
       <PageHeader
-        title="OMR Scanner & Computer Vision Engine"
+        title="OMR Scanner"
         subtitle="Upload scanned PDFs or mobile photos, verify QR identity, align 4 corner fiducials, and inspect deterministic OpenCV bubble detections."
         actions={
           <div className="flex flex-wrap items-center gap-2">

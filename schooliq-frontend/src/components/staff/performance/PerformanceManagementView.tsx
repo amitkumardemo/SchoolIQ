@@ -102,19 +102,19 @@ export const PerformanceManagementView: React.FC = () => {
             <Button
               variant="primary"
               size="sm"
+              iconOnly
+              tooltip="Start New Evaluation"
               onClick={() => setIsModalOpen(true)}
               leftIcon={<Plus className="h-4 w-4" />}
-            >
-              Start New Evaluation
-            </Button>
+            />
             <Button
               variant="outline"
               size="sm"
+              iconOnly
+              tooltip="Export Report"
               onClick={() => alert("Performance appraisal ledger exported.")}
               leftIcon={<Download className="h-4 w-4" />}
-            >
-              Export Report
-            </Button>
+            />
           </div>
         }
       />

@@ -199,12 +199,12 @@ export const FollowUpsManagementView: React.FC = () => {
             <Button
               variant="teal"
               size="sm"
+              iconOnly
+              tooltip="Schedule Follow-up"
               icon={<Plus className="h-4 w-4" />}
               onClick={() => setShowScheduleModal(true)}
               disabled={enquiries.length === 0}
-            >
-              Schedule Follow-up
-            </Button>
+            />
           </div>
         }
       />

@@ -1,8 +1,6 @@
 "use client";
 
-import React, { useRef, useState, useEffect, useCallback } from "react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import React from "react";
 import {
   BarChart3,
   HelpCircle,
@@ -12,46 +10,18 @@ import {
   FileCheck2,
   UserCheck,
   TrendingUp,
-  ChevronLeft,
-  ChevronRight,
-  Menu,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import {
+  ModuleIconNav,
+  ModuleIconNavItem,
+} from "@/components/ui/ModuleIconNav";
 
-interface AdmissionsNavItem {
-  label: string;
-  href: string;
-  icon: React.ElementType;
-  badge?: string | number;
-  badgeVariant?: "default" | "teal" | "warning";
-}
-
-const navItems: AdmissionsNavItem[] = [
-  {
-    label: "Overview",
-    href: "/admissions/overview",
-    icon: BarChart3,
-  },
-  {
-    label: "Enquiries",
-    href: "/admissions/enquiries",
-    icon: HelpCircle,
-  },
-  {
-    label: "Follow-ups",
-    href: "/admissions/follow-ups",
-    icon: Clock,
-  },
-  {
-    label: "Applications",
-    href: "/admissions/applications",
-    icon: FileSpreadsheet,
-  },
-  {
-    label: "Pipeline (Kanban)",
-    href: "/admissions/pipeline",
-    icon: Kanban,
-  },
+const navItems: ModuleIconNavItem[] = [
+  { label: "Overview", href: "/admissions/overview", icon: BarChart3 },
+  { label: "Enquiries", href: "/admissions/enquiries", icon: HelpCircle },
+  { label: "Follow-ups", href: "/admissions/follow-ups", icon: Clock },
+  { label: "Applications", href: "/admissions/applications", icon: FileSpreadsheet },
+  { label: "Pipeline (Kanban)", href: "/admissions/pipeline", icon: Kanban },
   {
     label: "Document Verification",
     href: "/admissions/document-verification",
@@ -62,271 +32,18 @@ const navItems: AdmissionsNavItem[] = [
     href: "/admissions/admissions",
     icon: UserCheck,
   },
-  {
-    label: "Conversion Analytics",
-    href: "/admissions/reports",
-    icon: TrendingUp,
-  },
+  { label: "Conversion Analytics", href: "/admissions/reports", icon: TrendingUp },
 ];
 
-export const AdmissionsNav: React.FC = () => {
-  const pathname = usePathname();
-  const scrollContainerRef = useRef<HTMLDivElement>(null);
-  const [canScrollLeft, setCanScrollLeft] = useState(false);
-  const [canScrollRight, setCanScrollRight] = useState(true);
-  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
-
-  // Drag-to-scroll tracking
-  const isMouseDownRef = useRef(false);
-  const startXRef = useRef(0);
-  const scrollLeftStartRef = useRef(0);
-  const hasDraggedRef = useRef(false);
-
-  const checkScroll = useCallback(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    const { scrollLeft, scrollWidth, clientWidth } = el;
-    setCanScrollLeft(scrollLeft > 6);
-    setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 6);
-  }, []);
-
-  useEffect(() => {
-    checkScroll();
-    const t1 = setTimeout(checkScroll, 100);
-    const t2 = setTimeout(checkScroll, 400);
-    window.addEventListener("resize", checkScroll);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-      window.removeEventListener("resize", checkScroll);
-    };
-  }, [checkScroll]);
-
-  useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-
-    const onWheel = (e: WheelEvent) => {
-      if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
-        e.preventDefault();
-        el.scrollLeft += e.deltaY * 1.2;
-        checkScroll();
-      }
-    };
-
-    el.addEventListener("wheel", onWheel, { passive: false });
-    return () => el.removeEventListener("wheel", onWheel);
-  }, [checkScroll]);
-
-  useEffect(() => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    const activeEl = el.querySelector<HTMLElement>("[data-active='true']");
-    if (activeEl) {
-      activeEl.scrollIntoView({ behavior: "smooth", inline: "nearest", block: "nearest" });
-      setTimeout(checkScroll, 350);
+export const AdmissionsNav: React.FC = () => (
+  <ModuleIconNav
+    items={navItems}
+    ariaLabel="Admissions CRM modules"
+    basePath="/admissions"
+    isItemActive={(item, pathname) =>
+      pathname === item.href ||
+      (item.href === "/admissions/overview" && pathname === "/admissions") ||
+      (item.href !== "/admissions" && pathname.startsWith(item.href))
     }
-  }, [pathname, checkScroll]);
-
-  const scroll = (direction: "left" | "right") => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    const scrollAmount = 280;
-    el.scrollBy({
-      left: direction === "left" ? -scrollAmount : scrollAmount,
-      behavior: "smooth",
-    });
-    setTimeout(checkScroll, 300);
-  };
-
-  const handleMouseDown = (e: React.MouseEvent) => {
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    isMouseDownRef.current = true;
-    hasDraggedRef.current = false;
-    startXRef.current = e.pageX - el.offsetLeft;
-    scrollLeftStartRef.current = el.scrollLeft;
-  };
-
-  const handleMouseMove = (e: React.MouseEvent) => {
-    if (!isMouseDownRef.current) return;
-    const el = scrollContainerRef.current;
-    if (!el) return;
-    const x = e.pageX - el.offsetLeft;
-    const walk = (x - startXRef.current) * 1.5;
-    if (Math.abs(walk) > 4) {
-      hasDraggedRef.current = true;
-    }
-    el.scrollLeft = scrollLeftStartRef.current - walk;
-    checkScroll();
-  };
-
-  const handleMouseUpOrLeave = () => {
-    isMouseDownRef.current = false;
-  };
-
-  return (
-    <div className="relative mb-6 border-b border-slate-200/80 pb-2">
-      <div className="flex items-center gap-2">
-        {/* Left Scroll Button */}
-        <button
-          type="button"
-          onClick={() => scroll("left")}
-          disabled={!canScrollLeft}
-          aria-label="Scroll navigation left"
-          title="Scroll Left"
-          className={cn(
-            "flex items-center justify-center w-8 h-8 rounded-lg border transition-all shrink-0 z-10",
-            canScrollLeft
-              ? "bg-white text-slate-700 hover:text-blue-600 hover:border-blue-400 hover:bg-blue-50/50 shadow-sm cursor-pointer"
-              : "bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed opacity-40"
-          )}
-        >
-          <ChevronLeft className="w-4 h-4" />
-        </button>
-
-        {/* Scrollable Tabs Track */}
-        <div className="relative flex-1 min-w-0 overflow-hidden">
-          {canScrollLeft && (
-            <div className="pointer-events-none absolute left-0 top-0 bottom-0 w-6 bg-gradient-to-r from-[#F4F7FC] to-transparent z-10" />
-          )}
-
-          <div
-            ref={scrollContainerRef}
-            onScroll={checkScroll}
-            onMouseDown={handleMouseDown}
-            onMouseMove={handleMouseMove}
-            onMouseUp={handleMouseUpOrLeave}
-            onMouseLeave={handleMouseUpOrLeave}
-            className="flex items-center gap-1.5 overflow-x-auto py-1 scroll-smooth flex-1 cursor-grab active:cursor-grabbing select-none"
-            style={{
-              WebkitOverflowScrolling: "touch",
-              scrollbarWidth: "thin",
-              scrollbarColor: "#CBD5E1 transparent",
-            }}
-          >
-            {navItems.map((item) => {
-              const Icon = item.icon;
-              const isActive = pathname === item.href || (item.href !== "/admissions" && pathname?.startsWith(item.href));
-
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  data-active={isActive ? "true" : "false"}
-                  onClick={(e) => {
-                    if (hasDraggedRef.current) {
-                      e.preventDefault();
-                    }
-                  }}
-                  className={cn(
-                    "flex items-center gap-2 px-3 py-1.5 text-xs font-semibold rounded-lg transition-all shrink-0",
-                    isActive
-                      ? "bg-blue-600 text-white shadow-xs font-bold"
-                      : "text-slate-600 hover:text-slate-900 hover:bg-slate-100/90"
-                  )}
-                >
-                  <Icon className={cn("h-3.5 w-3.5", isActive ? "text-white" : "text-slate-500")} />
-                  <span>{item.label}</span>
-                  {item.badge !== undefined && (
-                    <span
-                      className={cn(
-                        "px-1.5 py-0.2 rounded-full text-[10px] font-bold tracking-tight",
-                        isActive
-                          ? "bg-white/20 text-white"
-                          : item.badgeVariant === "teal"
-                          ? "bg-teal-50 text-[#00BFA6] border border-teal-200"
-                          : item.badgeVariant === "warning"
-                          ? "bg-amber-50 text-amber-700 border border-amber-200"
-                          : "bg-slate-100 text-slate-600 border border-slate-200"
-                      )}
-                    >
-                      {item.badge}
-                    </span>
-                  )}
-                </Link>
-              );
-            })}
-          </div>
-
-          {canScrollRight && (
-            <div className="pointer-events-none absolute right-0 top-0 bottom-0 w-8 bg-gradient-to-l from-[#F4F7FC] to-transparent z-10" />
-          )}
-        </div>
-
-        {/* Right Scroll Button */}
-        <button
-          type="button"
-          onClick={() => scroll("right")}
-          disabled={!canScrollRight}
-          aria-label="Scroll navigation right"
-          title="Scroll Right"
-          className={cn(
-            "flex items-center justify-center w-8 h-8 rounded-lg border transition-all shrink-0 z-10",
-            canScrollRight
-              ? "bg-white text-blue-600 hover:bg-blue-50 border-blue-200 hover:border-blue-400 shadow-sm cursor-pointer"
-              : "bg-slate-50 text-slate-300 border-slate-200 cursor-not-allowed opacity-40"
-          )}
-        >
-          <ChevronRight className="w-4 h-4" />
-        </button>
-
-        {/* Quick Tabs Menu */}
-        <div className="relative shrink-0">
-          <button
-            type="button"
-            onClick={() => setIsDropdownOpen((prev) => !prev)}
-            aria-label="View all admissions tabs"
-            className="flex items-center gap-1 px-2.5 py-1.5 text-xs font-bold rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 shadow-2xs transition-colors"
-          >
-            <Menu className="w-3.5 h-3.5 text-blue-600" />
-            <span className="hidden sm:inline">Tabs (8)</span>
-          </button>
-
-          {isDropdownOpen && (
-            <>
-              <div
-                className="fixed inset-0 z-30"
-                onClick={() => setIsDropdownOpen(false)}
-              />
-              <div className="absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 rounded-xl shadow-xl z-40 py-1.5 max-h-84 overflow-y-auto">
-                <div className="px-3 py-1.5 text-[11px] font-bold text-slate-400 uppercase tracking-wider border-b border-slate-100 flex items-center justify-between">
-                  <span>Admissions CRM</span>
-                  <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded">8</span>
-                </div>
-                {navItems.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = pathname === item.href || (item.href !== "/admissions" && pathname?.startsWith(item.href));
-
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
-                      onClick={() => setIsDropdownOpen(false)}
-                      className={cn(
-                        "flex items-center justify-between px-3 py-2 text-xs font-medium transition-colors",
-                        isActive
-                          ? "bg-blue-50 text-blue-700 font-bold"
-                          : "text-slate-700 hover:bg-slate-50"
-                      )}
-                    >
-                      <div className="flex items-center gap-2">
-                        <Icon className={cn("w-3.5 h-3.5", isActive ? "text-blue-600" : "text-slate-400")} />
-                        <span>{item.label}</span>
-                      </div>
-                      {item.badge !== undefined && (
-                        <span className="text-[10px] px-1.5 py-0.2 rounded-full font-bold bg-slate-100 text-slate-600">
-                          {item.badge}
-                        </span>
-                      )}
-                    </Link>
-                  );
-                })}
-              </div>
-            </>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
+  />
+);

@@ -137,7 +137,7 @@ export const StudentLeavesView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Student Leave Management"
+        title="Student Leaves"
         subtitle="Review, approve, and sanction student leave applications with parental verification & attendance ledger sync."
         breadcrumbs={[
           { label: "Attendance", href: "/attendance" },
@@ -147,11 +147,11 @@ export const StudentLeavesView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Apply Leave (Desk Entry)"
             onClick={() => setShowApplyModal(true)}
             leftIcon={<Plus className="w-4 h-4" />}
-          >
-            Apply Leave (Desk Entry)
-          </Button>
+          />
         }
       />
 

@@ -22,6 +22,23 @@ export const NewEnquiryFormView: React.FC = () => {
   const toast = useToast();
 
   const [counsellors, setCounsellors] = useState<StaffCounsellor[]>([]);
+  const [classOptions, setClassOptions] = useState<string[]>([
+    "Nursery",
+    "LKG",
+    "UKG",
+    "Class 1",
+    "Class 2",
+    "Class 3",
+    "Class 4",
+    "Class 5",
+    "Class 6",
+    "Class 7",
+    "Class 8",
+    "Class 9",
+    "Class 10",
+    "Class 11",
+    "Class 12",
+  ]);
   const [submitting, setSubmitting] = useState(false);
 
   const [form, setForm] = useState({
@@ -57,6 +74,25 @@ export const NewEnquiryFormView: React.FC = () => {
         }
       }
     });
+    void fetch("/api/academics/classes", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((json) => {
+        if (active && json?.success && Array.isArray(json.classes) && json.classes.length > 0) {
+          const names = Array.from(
+            new Set(json.classes.map((c: { name: string }) => c.name).filter(Boolean))
+          ) as string[];
+          if (names.length > 0) {
+            setClassOptions(names);
+            setForm((prev) => ({
+              ...prev,
+              interestedClass: names.includes(prev.interestedClass)
+                ? prev.interestedClass
+                : names[0],
+            }));
+          }
+        }
+      })
+      .catch(() => {});
     return () => {
       active = false;
     };
@@ -195,21 +231,11 @@ export const NewEnquiryFormView: React.FC = () => {
               value={form.interestedClass}
               onChange={(e) => setForm({ ...form, interestedClass: e.target.value })}
             >
-              <option value="Nursery">Nursery</option>
-              <option value="LKG">LKG</option>
-              <option value="UKG">UKG</option>
-              <option value="Class 1">Class 1</option>
-              <option value="Class 2">Class 2</option>
-              <option value="Class 3">Class 3</option>
-              <option value="Class 4">Class 4</option>
-              <option value="Class 5">Class 5</option>
-              <option value="Class 6">Class 6</option>
-              <option value="Class 7">Class 7</option>
-              <option value="Class 8">Class 8</option>
-              <option value="Class 9">Class 9</option>
-              <option value="Class 10">Class 10</option>
-              <option value="Class 11">Class 11</option>
-              <option value="Class 12">Class 12</option>
+              {classOptions.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
             </Select>
 
             <div className="sm:col-span-2">

@@ -51,19 +51,19 @@ export const HrReportsView: React.FC = () => {
             <Button
               variant="outline"
               size="sm"
+              iconOnly
+              tooltip="Print Report"
               onClick={handlePrint}
               leftIcon={<Printer className="h-4 w-4" />}
-            >
-              Print Report
-            </Button>
+            />
             <Button
               variant="primary"
               size="sm"
+              iconOnly
+              tooltip="Export CSV Ledger"
               onClick={handleExportReport}
               leftIcon={<Download className="h-4 w-4" />}
-            >
-              Export CSV Ledger
-            </Button>
+            />
           </div>
         }
       />

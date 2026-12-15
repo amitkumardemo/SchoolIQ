@@ -144,23 +144,17 @@ export const HomeworkAssignmentsView: React.FC = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Homework & Assignments Engine"
-        subtitle="Curate digital assignment worksheets, monitor student submission timelines, and grade responses with teacher feedback."
-        badge={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold shadow-2xs">
-            <BookMarked className="h-3.5 w-3.5" /> LMS Integration
-          </span>
-        }
+        title="Homework"
         actions={
           <div className="flex items-center gap-2">
             <Button
               variant="primary"
               size="sm"
+              iconOnly
+              tooltip="Create Assignment"
               onClick={() => setIsCreateModalOpen(true)}
-              className="text-xs font-bold"
-            >
-              <Plus className="h-4 w-4 mr-1.5" /> Create Assignment
-            </Button>
+              leftIcon={<Plus className="h-4 w-4" />}
+            />
           </div>
         }
       />

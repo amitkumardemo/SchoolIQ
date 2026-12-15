@@ -108,18 +108,18 @@ export const StaffDirectoryView: React.FC = () => {
               href="/staff/new"
               variant="primary"
               size="sm"
+              iconOnly
+              tooltip="Add New Staff"
               leftIcon={<Plus className="h-4 w-4" />}
-            >
-              Add New Staff
-            </Button>
+            />
             <Button
               variant="outline"
               size="sm"
+              iconOnly
+              tooltip="Export CSV"
               onClick={handleExportCsv}
               leftIcon={<Download className="h-4 w-4" />}
-            >
-              Export CSV
-            </Button>
+            />
           </div>
         }
       />

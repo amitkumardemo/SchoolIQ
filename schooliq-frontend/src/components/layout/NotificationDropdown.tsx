@@ -113,25 +113,25 @@ export const NotificationDropdown: React.FC = () => {
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label="View notifications"
         aria-expanded={isOpen}
-        className="relative flex h-9 w-9 items-center justify-center rounded-xl text-slate-600 hover:bg-slate-100 transition-colors cursor-pointer"
+        className="relative flex h-8.5 w-8.5 sm:h-9 sm:w-9 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
       >
         <Bell className="h-5 w-5" />
         {unreadCount > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-white shadow-xs">
+          <span className="absolute -top-0.5 -right-0.5 flex min-w-[18px] h-[18px] items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold text-white ring-2 ring-white dark:ring-slate-900 shadow-xs">
             {unreadCount > 9 ? "9+" : unreadCount}
           </span>
         )}
       </button>
 
       {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white p-3 shadow-2xl border border-slate-100 z-50 animate-in fade-in zoom-in-95 duration-150">
-          <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-100 pb-2.5">
+        <div className="absolute -right-10 sm:right-0 mt-2 w-[min(22rem,calc(100vw-1.5rem))] sm:w-96 rounded-2xl bg-white dark:bg-slate-900 p-3 shadow-2xl border border-slate-100 dark:border-slate-800 z-50 animate-in fade-in zoom-in-95 duration-150">
+          <div className="flex items-center justify-between px-2 py-1.5 border-b border-slate-100 dark:border-slate-800 pb-2.5">
             <div className="flex items-center gap-2">
-              <h4 className="text-xs font-bold text-slate-900">
+              <h4 className="text-xs font-bold text-slate-900 dark:text-slate-100">
                 Activity &amp; Alerts
               </h4>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600">
+                <span className="rounded-full bg-red-50 dark:bg-red-950/60 px-2 py-0.5 text-[10px] font-bold text-red-600 dark:text-red-400">
                   {unreadCount} new
                 </span>
               )}
@@ -139,14 +139,14 @@ export const NotificationDropdown: React.FC = () => {
             {unreadCount > 0 && (
               <button
                 onClick={markAllRead}
-                className="text-[11px] font-semibold text-[#2563EB] hover:text-[#081B4B] transition-colors"
+                className="text-[11px] font-semibold text-[#2563EB] dark:text-sky-400 hover:text-[#081B4B] dark:hover:text-sky-300 transition-colors"
               >
                 Mark all read
               </button>
             )}
           </div>
 
-          <div className="divide-y divide-slate-100 my-1 max-h-80 overflow-y-auto">
+          <div className="divide-y divide-slate-100 dark:divide-slate-800 my-1 max-h-80 overflow-y-auto">
             {loading ? (
               <div className="py-6 text-center text-xs text-slate-400">
                 Loading database events...
@@ -160,11 +160,11 @@ export const NotificationDropdown: React.FC = () => {
                 <div
                   key={item.id}
                   className={cn(
-                    "p-2.5 flex items-start gap-3 rounded-xl transition-colors hover:bg-slate-50/80",
-                    item.unread && "bg-slate-50/40"
+                    "p-2.5 flex items-start gap-3 rounded-xl transition-colors hover:bg-slate-50/80 dark:hover:bg-slate-800/70",
+                    item.unread && "bg-slate-50/40 dark:bg-slate-800/40"
                   )}
                 >
-                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600">
+                  <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 dark:bg-blue-950/70 text-blue-600 dark:text-blue-400">
                     {isMasterAdminRoute ? (
                       <ShieldCheck className="h-4 w-4" />
                     ) : (
@@ -173,14 +173,14 @@ export const NotificationDropdown: React.FC = () => {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center justify-between">
-                      <p className="text-xs font-bold text-slate-900 truncate">
+                      <p className="text-xs font-bold text-slate-900 dark:text-slate-100 truncate">
                         {item.title}
                       </p>
                       <span className="text-[10px] text-slate-400 shrink-0 ml-2">
                         {item.time}
                       </span>
                     </div>
-                    <p className="text-[11px] text-slate-500 leading-tight mt-0.5 truncate">
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-tight mt-0.5 truncate">
                       {item.desc}
                     </p>
                   </div>

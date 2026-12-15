@@ -1,15 +1,15 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { StaffDirectoryView } from "@/components/staff/directory/StaffDirectoryView";
+import { TeachersFacultyView } from "@/components/academics/teachers/TeachersFacultyView";
 
 export const metadata = {
   title: "Teachers & Academic Faculty — SchoolIQ",
-  description: "Academic faculty roster and subject allocations linked to single employee identity.",
+  description: "Academic faculty roster, class teacher assignments, and subject allocations.",
 };
 
 export default function TeachersPage() {
   return (
     <DashboardLayout>
-      <StaffDirectoryView />
+      <TeachersFacultyView />
     </DashboardLayout>
   );
 }

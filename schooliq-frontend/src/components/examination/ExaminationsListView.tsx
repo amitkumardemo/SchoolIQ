@@ -7,7 +7,6 @@ import {
   FileCheck2,
   Plus,
   Search,
-  Sparkles,
   Calendar,
   Clock,
   Lock,
@@ -81,13 +80,7 @@ export const ExaminationsListView: React.FC = () => {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Examinations & Question Paper Studio"
-        subtitle="Create school examinations, build structured papers, lock answer keys, and export print-ready A4 PDFs"
-        badge={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold">
-            <Sparkles className="h-3.5 w-3.5" /> Phase 2 Studio
-          </span>
-        }
+        title="Examinations"
         actions={
           <div className="flex items-center gap-2">
             <Link href="/examination/question-bank">
@@ -98,11 +91,11 @@ export const ExaminationsListView: React.FC = () => {
             <Button
               variant="primary"
               size="sm"
+              iconOnly
+              tooltip="Create Examination"
               leftIcon={<Plus className="h-4 w-4" />}
               onClick={() => setShowCreateModal(true)}
-            >
-              Create Examination
-            </Button>
+            />
           </div>
         }
       />

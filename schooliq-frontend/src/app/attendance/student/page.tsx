@@ -1,3 +1,3 @@
-import AttendancePage from "../page";
+import StudentAttendancePage from "../students/page";
 
-export default AttendancePage;
+export default StudentAttendancePage;

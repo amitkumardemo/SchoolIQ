@@ -1,71 +1,191 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import {
-  Printer,
-  FileSpreadsheet,
-  FileText,
+  AlertTriangle,
+  BarChart3,
   CheckCircle2,
+  Download,
+  Lock,
+  Printer,
+  RefreshCw,
+  TrendingUp,
 } from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { AttendanceNav } from "@/components/attendance/AttendanceNav";
-import { MOCK_CLASSES } from "@/data/academics/mockData";
+import { useToast } from "@/components/ui/Toast";
 
 type ReportType =
+  | "analytics"
+  | "submissions"
+  | "predictive-risk"
   | "daily-summary"
-  | "monthly-class"
-  | "cbse-certificate"
-  | "staff-biometric-lop"
   | "chronic-absenteeism";
 
-export const AttendanceReportsView: React.FC = () => {
-  const [selectedReport, setSelectedReport] = useState<ReportType>("daily-summary");
-  const [selectedSession, setSelectedSession] = useState("2026-2027");
-  const [selectedMonth, setSelectedMonth] = useState("November 2026");
-  const [selectedClassId, setSelectedClassId] = useState("cls-10");
-  const [selectedSection, setSelectedSection] = useState("A");
+interface TrendPoint {
+  date: string;
+  rate: number;
+  present: number;
+  absent: number;
+  late: number;
+}
 
-  const handleExport = (format: "PDF" | "Excel" | "CSV") => {
-    alert(`Generating ${selectedReport.toUpperCase()} report in ${format} format... Download will start shortly.`);
+interface ClassComparisonItem {
+  sectionId: string;
+  label: string;
+  enrolledStudents: number;
+  totalMarks: number;
+  absentMarks: number;
+  lateMarks: number;
+  attendanceRate: number;
+  todaySessionStatus: string;
+  todaySubmittedBy: string | null;
+  todayFinalizedBy: string | null;
+}
+
+interface PredictiveRiskItem {
+  studentId: string;
+  admissionNo: string;
+  rollNo: string;
+  fullName: string;
+  className: string;
+  sectionName: string;
+  overallPct: number;
+  recent7Pct: number;
+  projectedPct: number;
+  trendDelta: number;
+  absentStreak: number;
+  riskLevel: "CRITICAL" | "AT_RISK" | "WATCHLIST";
+}
+
+interface SubmissionSummary {
+  date: string;
+  totalSections: number;
+  draft: number;
+  submitted: number;
+  finalized: number;
+  reopened: number;
+  periodSessionsToday: number;
+  periodSessionsSubmittedOrFinalized: number;
+}
+
+export const AttendanceReportsView: React.FC = () => {
+  const { toast } = useToast();
+  const [selectedReport, setSelectedReport] = useState<ReportType>("analytics");
+  const [days, setDays] = useState(30);
+  const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [loading, setLoading] = useState(true);
+
+  const [trend, setTrend] = useState<TrendPoint[]>([]);
+  const [classComparison, setClassComparison] = useState<ClassComparisonItem[]>([]);
+  const [predictiveAlerts, setPredictiveAlerts] = useState<PredictiveRiskItem[]>([]);
+  const [submissionSummary, setSubmissionSummary] = useState<SubmissionSummary | null>(null);
+  const [minPct, setMinPct] = useState(75);
+
+  const loadAnalytics = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await fetch(
+        `/api/attendance/analytics/advanced?days=${days}&date=${encodeURIComponent(date)}`,
+        { cache: "no-store" }
+      );
+      const json = await res.json();
+      if (json?.success) {
+        setTrend(json.trend || []);
+        setClassComparison(json.classComparison || []);
+        setPredictiveAlerts(json.predictiveAlerts || []);
+        setSubmissionSummary(json.submissionSummary || null);
+        setMinPct(json.minimumPercentage || 75);
+      }
+    } catch {
+      toast({ title: "Unable to load live attendance analytics", variant: "danger" });
+    } finally {
+      setLoading(false);
+    }
+  }, [days, date, toast]);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void loadAnalytics();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [loadAnalytics]);
+
+  const handleBulkFinalize = async () => {
+    try {
+      const res = await fetch("/api/attendance/finalization/bulk-finalize", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ date, adminOverride: false }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) throw new Error(json?.message || "Bulk finalize failed");
+      toast({
+        title: `Finalized ${json.finalizedCount} complete sections (${json.skipped?.length || 0} skipped)`,
+        variant: "success",
+      });
+      await loadAnalytics();
+    } catch (err: unknown) {
+      toast({ title: err instanceof Error ? err.message : "Error", variant: "danger" });
+    }
+  };
+
+  const handleExportCsv = () => {
+    const typeParam = selectedReport === "chronic-absenteeism" ? "chronic" : "daily";
+    window.open(
+      `/api/attendance/reports/export?type=${encodeURIComponent(typeParam)}&date=${encodeURIComponent(date)}`,
+      "_blank"
+    );
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Attendance Analytics & Statutory Reports"
-        subtitle="CBSE SARAS audit certificates, monthly muster rolls, biometric swipe reconciliation, and loss-of-pay summaries."
+        title="Attendance Reports"
+        subtitle="Real-time trend analysis, class comparison, predictive low-attendance alerts, and teacher submission tracking."
         breadcrumbs={[
           { label: "Attendance", href: "/attendance" },
-          { label: "Reports" },
+          { label: "Analytics & Reports" },
         ]}
         actions={
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleExport("Excel")}
-              leftIcon={<FileSpreadsheet className="w-4 h-4 text-emerald-600" />}
-            >
-              Export Excel
-            </Button>
+              iconOnly
+              tooltip="Refresh"
+              onClick={loadAnalytics}
+              leftIcon={<RefreshCw className="w-4 h-4" />}
+            />
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleExport("PDF")}
-              leftIcon={<FileText className="w-4 h-4 text-rose-600" />}
-            >
-              Export PDF
-            </Button>
+              iconOnly
+              tooltip="Export CSV"
+              onClick={handleExportCsv}
+              leftIcon={<Download className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />}
+            />
             <Button
               variant="outline"
               size="sm"
-              onClick={() => handleExport("PDF")}
-              leftIcon={<Printer className="w-4 h-4 text-slate-600" />}
-            >
-              Print
-            </Button>
+              iconOnly
+              tooltip="Print"
+              onClick={() => window.print()}
+              leftIcon={<Printer className="w-4 h-4 text-slate-600 dark:text-slate-300" />}
+            />
           </div>
         }
       />
@@ -75,11 +195,11 @@ export const AttendanceReportsView: React.FC = () => {
       {/* Report Selection Tabs */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5">
         {[
-          { id: "daily-summary", label: "Daily Summary", desc: "School-wide headcount" },
-          { id: "monthly-class", label: "Monthly Class Matrix", desc: "Day 1-31 grid" },
-          { id: "cbse-certificate", label: "CBSE SARAS Certificate", desc: "Admit card compliance" },
-          { id: "staff-biometric-lop", label: "Staff LOP & Muster", desc: "Payroll biometric logs" },
-          { id: "chronic-absenteeism", label: "Chronic Absenteeism", desc: "<75% Risk Roster" },
+          { id: "analytics", label: "Trends & Comparison", desc: "Charts & rates" },
+          { id: "submissions", label: "Submission Tracker", desc: "Draft / Submitted / Final" },
+          { id: "predictive-risk", label: "Predictive Alerts", desc: `<${minPct}% risk students` },
+          { id: "daily-summary", label: "Class Summary", desc: "Section comparison table" },
+          { id: "chronic-absenteeism", label: "Chronic List", desc: "CSV export ready" },
         ].map((tab) => {
           const isActive = selectedReport === tab.id;
           return (
@@ -87,7 +207,7 @@ export const AttendanceReportsView: React.FC = () => {
               key={tab.id}
               type="button"
               onClick={() => setSelectedReport(tab.id as ReportType)}
-              className={`p-3 rounded-xl border text-left transition-all ${
+              className={`p-3 rounded-xl border text-left transition-all cursor-pointer ${
                 isActive
                   ? "border-blue-600 bg-blue-50/70 shadow-xs ring-1 ring-blue-600"
                   : "border-slate-200 bg-white hover:bg-slate-50"
@@ -102,197 +222,221 @@ export const AttendanceReportsView: React.FC = () => {
         })}
       </div>
 
-      {/* Filter Parameters */}
-      <Card className="border border-slate-200/80 bg-white shadow-xs">
-        <CardContent className="p-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
+      {/* Filters */}
+      <Card className="p-4">
+        <div className="flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex flex-wrap items-center gap-3">
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Academic Session</label>
-              <select
-                value={selectedSession}
-                onChange={(e) => setSelectedSession(e.target.value)}
-                className="w-full h-8 px-2.5 rounded-md border border-slate-300 font-medium text-slate-800 bg-white"
-              >
-                <option value="2026-2027">Session 2026-2027</option>
-                <option value="2025-2026">Session 2025-2026</option>
-              </select>
+              <label className="block font-semibold text-slate-600 mb-1">Target Date</label>
+              <input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+                className="h-8 px-2.5 rounded border border-slate-300 bg-white font-semibold"
+              />
             </div>
-
             <div>
-              <label className="block font-semibold text-slate-700 mb-1">Target Period / Month</label>
+              <label className="block font-semibold text-slate-600 mb-1">Analysis Window</label>
               <select
-                value={selectedMonth}
-                onChange={(e) => setSelectedMonth(e.target.value)}
-                className="w-full h-8 px-2.5 rounded-md border border-slate-300 font-medium text-slate-800 bg-white"
+                value={days}
+                onChange={(e) => setDays(Number(e.target.value))}
+                className="h-8 px-2.5 rounded border border-slate-300 bg-white font-semibold"
               >
-                <option value="November 2026">November 2026</option>
-                <option value="October 2026">October 2026</option>
-                <option value="September 2026">September 2026</option>
-              </select>
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Class</label>
-              <select
-                value={selectedClassId}
-                onChange={(e) => setSelectedClassId(e.target.value)}
-                className="w-full h-8 px-2.5 rounded-md border border-slate-300 font-medium text-slate-800 bg-white"
-              >
-                {MOCK_CLASSES.map((cls) => (
-                  <option key={cls.id} value={cls.id}>
-                    {cls.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block font-semibold text-slate-700 mb-1">Section</label>
-              <select
-                value={selectedSection}
-                onChange={(e) => setSelectedSection(e.target.value)}
-                className="w-full h-8 px-2.5 rounded-md border border-slate-300 font-medium text-slate-800 bg-white"
-              >
-                <option value="A">Section A</option>
-                <option value="B">Section B</option>
-                <option value="C">Section C</option>
+                <option value={7}>Last 7 Days</option>
+                <option value={14}>Last 14 Days</option>
+                <option value={30}>Last 30 Days</option>
+                <option value={60}>Last 60 Days</option>
               </select>
             </div>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Report Preview Document Card */}
-      <Card className="border border-slate-200/80 bg-white shadow-xs overflow-hidden">
-        {/* Document Header */}
-        <div className="p-6 border-b border-slate-200 bg-slate-50/60 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-blue-600 mb-1">
-              ANVAYROBO SchoolIQ Institutional Report Engine
-            </div>
-            <h3 className="text-base font-bold text-slate-900">
-              {selectedReport === "daily-summary" && "Daily Student & Staff Headcount Summary"}
-              {selectedReport === "monthly-class" && `Monthly Attendance Register Matrix — Class 10-A (${selectedMonth})`}
-              {selectedReport === "cbse-certificate" && "CBSE Examination Rule 13 / 14 Attendance Compliance Certificate"}
-              {selectedReport === "staff-biometric-lop" && `Staff Biometric Swipe & Loss of Pay (LOP) Schedule (${selectedMonth})`}
-              {selectedReport === "chronic-absenteeism" && "Chronic Absenteeism & Critical Low-Attendance Roster (<75%)"}
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Generated on 05 Nov 2026, 10:45 AM • Verified by Principal Office
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <span className="text-xs px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-semibold flex items-center gap-1">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Statutory Validated
-            </span>
-          </div>
-        </div>
-
-        {/* Dynamic Report Content Table */}
-        <div className="overflow-x-auto p-4 sm:p-6">
-          {selectedReport === "daily-summary" && (
-            <table className="w-full text-left border-collapse text-xs">
-              <thead>
-                <tr className="border-b border-slate-200 bg-slate-100/70 font-semibold text-slate-700">
-                  <th className="py-2.5 px-3">Class & Section</th>
-                  <th className="py-2.5 px-3">Enrolled</th>
-                  <th className="py-2.5 px-3 text-emerald-700">Present</th>
-                  <th className="py-2.5 px-3 text-rose-700">Absent</th>
-                  <th className="py-2.5 px-3 text-blue-700">On Leave</th>
-                  <th className="py-2.5 px-3 text-amber-700">Late</th>
-                  <th className="py-2.5 px-3">Turnout %</th>
-                  <th className="py-2.5 px-3">Submission Status</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
-                {[
-                  { cls: "Class 10-A", enrolled: 38, p: 35, a: 2, ol: 1, l: 1, pct: "94.7%", status: "Submitted by Mrs. Meenakshi" },
-                  { cls: "Class 10-B", enrolled: 36, p: 34, a: 1, ol: 1, l: 0, pct: "97.2%", status: "Submitted by Mr. Rajesh" },
-                  { cls: "Class 11-A (Sci)", enrolled: 42, p: 39, a: 2, ol: 1, l: 2, pct: "95.2%", status: "Submitted by Dr. Sharma" },
-                  { cls: "Class 11-B (Com)", enrolled: 40, p: 37, a: 2, ol: 1, l: 1, pct: "95.0%", status: "Submitted by Mrs. Gupta" },
-                  { cls: "Class 12-A (Sci)", enrolled: 44, p: 41, a: 2, ol: 1, l: 3, pct: "95.4%", status: "Submitted by Er. Ananya Sen" },
-                  { cls: "Class 12-B (Hum)", enrolled: 35, p: 31, a: 3, ol: 1, l: 0, pct: "91.4%", status: "Submitted by Mr. Verma" },
-                ].map((row, i) => (
-                  <tr key={i} className="hover:bg-slate-50/80">
-                    <td className="py-2.5 px-3 font-semibold text-slate-900">{row.cls}</td>
-                    <td className="py-2.5 px-3 font-mono">{row.enrolled}</td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-emerald-700">{row.p}</td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-rose-700">{row.a}</td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-blue-700">{row.ol}</td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-amber-700">{row.l}</td>
-                    <td className="py-2.5 px-3 font-mono font-bold text-slate-900">{row.pct}</td>
-                    <td className="py-2.5 px-3 text-slate-500 text-[11px]">{row.status}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-
-          {selectedReport === "cbse-certificate" && (
-            <div className="space-y-4 max-w-3xl mx-auto p-4 border border-slate-200 rounded-xl bg-slate-50/30">
-              <div className="text-center space-y-1">
-                <div className="font-bold text-sm text-slate-900 uppercase">
-                  DELHI PUBLIC ACADEMY (ANVAYROBO AFFILIATED)
-                </div>
-                <div className="text-xs text-slate-500">
-                  Affiliation No. 2130000 • School Code: 54321
-                </div>
-                <div className="text-xs font-semibold text-blue-700 pt-2 uppercase tracking-wide">
-                  CBSE Rule 13/14 Minimum Attendance Eligibility Certificate
-                </div>
-              </div>
-
-              <p className="text-xs text-slate-700 leading-relaxed pt-2">
-                This is to officially certify that out of a total of <strong>180 institutional working days</strong> in
-                Academic Session 2026-2027, the following students of Class 10 have satisfied or failed the statutory
-                75% attendance criterion stipulated by CBSE for board exam admit card issuance:
-              </p>
-
-              <table className="w-full text-left border-collapse text-xs border border-slate-200 mt-2">
-                <thead>
-                  <tr className="bg-slate-100 text-slate-800 font-semibold">
-                    <th className="p-2 border">Roll No</th>
-                    <th className="p-2 border">Candidate Name</th>
-                    <th className="p-2 border">Total Held</th>
-                    <th className="p-2 border">Attended</th>
-                    <th className="p-2 border">% Obtained</th>
-                    <th className="p-2 border">Admit Card Eligibility</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  <tr>
-                    <td colSpan={6} className="p-6 border text-center text-xs text-slate-500">
-                      No attendance register records stored in the backend database for this class and session yet.
-                    </td>
-                  </tr>
-                </tbody>
-              </table>
-
-              <div className="flex justify-between items-end pt-8 text-xs text-slate-600">
-                <div className="border-t border-slate-400 pt-1 w-44 text-center">
-                  Class Teacher Signature
-                </div>
-                <div className="border-t border-slate-400 pt-1 w-44 text-center">
-                  Principal Seal & Signature
-                </div>
-              </div>
-            </div>
-          )}
-
-          {selectedReport !== "daily-summary" && selectedReport !== "cbse-certificate" && (
-            <div className="p-8 text-center text-slate-500">
-              <FileSpreadsheet className="w-12 h-12 text-blue-500 mx-auto mb-2 opacity-80" />
-              <h4 className="text-sm font-semibold text-slate-800">Report Ready for Export</h4>
-              <p className="text-xs text-slate-500 mt-1 max-w-md mx-auto">
-                Full analytical dataset prepared for {selectedMonth}. Click above to download complete Excel or PDF
-                with all individual row calculations.
-              </p>
+          {submissionSummary && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-2.5 py-1 rounded bg-slate-100 text-slate-700 font-bold">
+                Draft: {submissionSummary.draft}
+              </span>
+              <span className="px-2.5 py-1 rounded bg-blue-50 text-blue-700 font-bold">
+                Submitted: {submissionSummary.submitted}
+              </span>
+              <span className="px-2.5 py-1 rounded bg-emerald-50 text-emerald-700 font-bold">
+                Finalized: {submissionSummary.finalized}/{submissionSummary.totalSections}
+              </span>
+              <Button size="sm" variant="primary" onClick={handleBulkFinalize} leftIcon={<Lock className="w-3.5 h-3.5" />}>
+                Finalize Complete Sections
+              </Button>
             </div>
           )}
         </div>
       </Card>
+
+      {loading ? (
+        <Card className="p-8 text-center text-xs text-slate-500">
+          Loading attendance analytics...
+        </Card>
+      ) : (
+        <>
+          {selectedReport === "analytics" && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card>
+                <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center gap-2">
+                  <TrendingUp className="w-4 h-4 text-blue-600" />
+                  <CardTitle className="text-sm font-bold">Daily Attendance Rate Trend ({days}d)</CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <AreaChart data={trend}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="date" tick={{ fontSize: 10 }} tickFormatter={(v) => String(v).slice(5)} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+                      <Tooltip />
+                      <Area type="monotone" dataKey="rate" stroke="#0284c7" fill="#bae6fd" strokeWidth={2} />
+                    </AreaChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center gap-2">
+                  <BarChart3 className="w-4 h-4 text-teal-600" />
+                  <CardTitle className="text-sm font-bold">Class-Wise Attendance Comparison (%)</CardTitle>
+                </CardHeader>
+                <CardContent className="p-4 h-72">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={classComparison}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="label" tick={{ fontSize: 10 }} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
+                      <Tooltip />
+                      <Bar dataKey="attendanceRate" fill="#0d9488" radius={[6, 6, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </CardContent>
+              </Card>
+            </div>
+          )}
+
+          {(selectedReport === "submissions" || selectedReport === "daily-summary") && (
+            <Card>
+              <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center justify-between">
+                <CardTitle className="text-sm font-bold">
+                  Section Submission &amp; Attendance Comparison ({date})
+                </CardTitle>
+                <span className="text-xs px-2.5 py-1 rounded bg-emerald-100 text-emerald-800 font-semibold flex items-center gap-1">
+                  <CheckCircle2 className="w-3.5 h-3.5" /> Live DB
+                </span>
+              </CardHeader>
+              <CardContent className="p-0 overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="p-3">Class &amp; Section</th>
+                      <th className="p-3 text-right">Enrolled</th>
+                      <th className="p-3 text-right">Window Marks</th>
+                      <th className="p-3 text-right">Absent</th>
+                      <th className="p-3 text-right">Rate %</th>
+                      <th className="p-3">Today Status</th>
+                      <th className="p-3">Submitted / Finalized By</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {classComparison.map((row) => (
+                      <tr key={row.sectionId}>
+                        <td className="p-3 font-bold text-slate-800">{row.label}</td>
+                        <td className="p-3 text-right">{row.enrolledStudents}</td>
+                        <td className="p-3 text-right">{row.totalMarks}</td>
+                        <td className="p-3 text-right text-rose-700 font-semibold">{row.absentMarks}</td>
+                        <td className="p-3 text-right font-bold text-blue-700">{row.attendanceRate}%</td>
+                        <td className="p-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold border ${
+                              row.todaySessionStatus === "FINALIZED"
+                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                : row.todaySessionStatus === "SUBMITTED"
+                                  ? "bg-blue-50 text-blue-700 border-blue-200"
+                                  : row.todaySessionStatus === "REOPENED"
+                                    ? "bg-amber-50 text-amber-700 border-amber-200"
+                                    : "bg-slate-100 text-slate-700 border-slate-200"
+                            }`}
+                          >
+                            {row.todaySessionStatus}
+                          </span>
+                        </td>
+                        <td className="p-3 text-[11px] text-slate-500">
+                          {row.todayFinalizedBy || row.todaySubmittedBy || "Pending"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          )}
+
+          {(selectedReport === "predictive-risk" || selectedReport === "chronic-absenteeism") && (
+            <Card>
+              <CardHeader className="p-4 border-b border-slate-100 flex flex-row items-center gap-2">
+                <AlertTriangle className="w-4 h-4 text-rose-600" />
+                <CardTitle className="text-sm font-bold">
+                  Predictive Low-Attendance &amp; Chronic Absenteeism Roster (&lt;{minPct}%)
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="p-0 overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                    <tr>
+                      <th className="p-3">Student</th>
+                      <th className="p-3">Class</th>
+                      <th className="p-3 text-right">Overall %</th>
+                      <th className="p-3 text-right">Last 7d %</th>
+                      <th className="p-3 text-right">Projected %</th>
+                      <th className="p-3 text-right">Streak</th>
+                      <th className="p-3">Risk Level</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {predictiveAlerts.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="p-6 text-center text-slate-400">
+                          No students currently flagged below {minPct}% threshold.
+                        </td>
+                      </tr>
+                    ) : (
+                      predictiveAlerts.map((a) => (
+                        <tr key={a.studentId}>
+                          <td className="p-3">
+                            <div className="font-bold text-slate-800">{a.fullName}</div>
+                            <div className="text-[10px] text-slate-400">
+                              {a.admissionNo} · Roll {a.rollNo || "-"}
+                            </div>
+                          </td>
+                          <td className="p-3">{a.className} — {a.sectionName}</td>
+                          <td className="p-3 text-right font-bold">{a.overallPct}%</td>
+                          <td className="p-3 text-right">{a.recent7Pct}%</td>
+                          <td className="p-3 text-right font-semibold text-blue-700">{a.projectedPct}%</td>
+                          <td className="p-3 text-right">{a.absentStreak}d</td>
+                          <td className="p-3">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold ${
+                                a.riskLevel === "CRITICAL"
+                                  ? "bg-rose-100 text-rose-800"
+                                  : a.riskLevel === "AT_RISK"
+                                    ? "bg-amber-100 text-amber-800"
+                                    : "bg-slate-100 text-slate-700"
+                              }`}
+                            >
+                              {a.riskLevel}
+                            </span>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </CardContent>
+            </Card>
+          )}
+        </>
+      )}
     </div>
   );
 };
-

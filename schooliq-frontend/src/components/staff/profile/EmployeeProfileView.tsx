@@ -122,11 +122,11 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
             <Button
               variant="primary"
               size="sm"
+              iconOnly
+              tooltip="Export Dossier"
               onClick={() => alert(`Full employee dossier export initiated for ${employee.fullName}`)}
               leftIcon={<Download className="h-4 w-4" />}
-            >
-              Export Dossier
-            </Button>
+            />
           </div>
         }
       />

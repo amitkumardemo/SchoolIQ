@@ -134,11 +134,11 @@ export const FeeAssignmentView: React.FC = () => {
           <Button
             variant="primary"
             size="sm"
+            iconOnly
+            tooltip="Assign Fee Structure"
             onClick={() => setShowAssignModal(true)}
             leftIcon={<Plus className="w-4 h-4" />}
-          >
-            Assign Fee Structure
-          </Button>
+          />
         }
       />
 

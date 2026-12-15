@@ -8,97 +8,255 @@ import {
   Camera,
   CheckCircle2,
   Clock,
-  ShieldCheck,
   RefreshCw,
   Volume2,
-  Wifi,
+  VolumeX,
   ExternalLink,
+  AlertCircle,
+  Lock,
+  Unlock,
+  Settings,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
+import { CustomSelect } from "@/components/ui/CustomSelect";
 import { AttendanceNav } from "@/components/attendance/AttendanceNav";
-import {
-  getActiveStudents,
-  getHardwarePunchLogs,
-  processHardwarePunch,
-  PunchResult,
-  POSIFLOW_DEVICE_SERIAL,
-  REALTIME_DEVICE_SERIAL,
-} from "@/services/hardwareAttendanceStore";
-import { Student } from "@/types/students";
-import { HardwarePunchLog } from "@/types/attendance";
+import { resolveMediaSrc } from "@/lib/studentMappers";
+
+interface KioskStudent {
+  id: string;
+  admissionNo: string;
+  rollNumber: string;
+  fullName: string;
+  photoUrl: string | null;
+  className: string;
+  sectionName: string;
+}
+
+interface KioskPunchLog {
+  id: string;
+  studentId: string;
+  studentName: string;
+  admissionNo: string;
+  rollNumber: string;
+  className: string;
+  sectionName: string;
+  photoUrl?: string | null;
+  direction?: string;
+  punchTimestamp: string;
+  punchTimeDisplay: string;
+  source: string;
+  deviceName: string;
+  gateName?: string;
+  status?: string;
+  confidenceScore?: number;
+}
+
+interface PunchFeedback {
+  success: boolean;
+  message: string;
+  isDuplicate?: boolean;
+  direction?: string;
+  status?: string;
+  student?: {
+    id: string;
+    admissionNumber: string;
+    rollNo: string;
+    fullName: string;
+    firstName: string;
+    lastName: string;
+    currentClass: string;
+    currentSection: string;
+    photoUrl: string | null;
+  };
+  punchLog?: KioskPunchLog;
+}
+
+function playFeedbackTone(kind: "success" | "warn" | "error", muted: boolean) {
+  if (muted || typeof window === "undefined") return;
+  try {
+    const AudioCtx =
+      window.AudioContext ||
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    const now = ctx.currentTime;
+    if (kind === "success") {
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(880, now);
+      osc.frequency.setValueAtTime(1320, now + 0.08);
+      gain.gain.setValueAtTime(0.14, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+      osc.start(now);
+      osc.stop(now + 0.25);
+    } else if (kind === "warn") {
+      osc.type = "triangle";
+      osc.frequency.setValueAtTime(620, now);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } else {
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(220, now);
+      gain.gain.setValueAtTime(0.12, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+      osc.start(now);
+      osc.stop(now + 0.3);
+    }
+  } catch {
+    // Ignore audio context restriction errors
+  }
+}
 
 export const AttendanceKioskView: React.FC = () => {
   const searchParams = useSearchParams();
   const autoScanCode = searchParams.get("autoScan");
 
-  // State with lazy initializers
-  const [students, setStudents] = useState<Student[]>(() => {
-    return typeof window !== "undefined" ? getActiveStudents() : [];
-  });
-  const [punchLogs, setPunchLogs] = useState<HardwarePunchLog[]>(() => {
-    return typeof window !== "undefined" ? getHardwarePunchLogs() : [];
-  });
+  const [students, setStudents] = useState<KioskStudent[]>([]);
+  const [punchLogs, setPunchLogs] = useState<KioskPunchLog[]>([]);
   const [barcodeInput, setBarcodeInput] = useState("");
-  const [lastResult, setLastResult] = useState<PunchResult | null>(null);
-  const [selectedStudentForFace, setSelectedStudentForFace] = useState<string>(() => {
-    if (typeof window !== "undefined") {
-      const s = getActiveStudents();
-      return s[0]?.admissionNumber || "";
-    }
-    return "";
-  });
+  const [selectedStudentCode, setSelectedStudentCode] = useState("");
+  const [lastResult, setLastResult] = useState<PunchFeedback | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [loadingLogs, setLoadingLogs] = useState(true);
+  const [muted, setMuted] = useState(false);
+  const [lockFocus, setLockFocus] = useState(true);
+  const [scannerRequiresEnter, setScannerRequiresEnter] = useState(true);
+  const [recordingMode, setRecordingMode] = useState<"IN_ONLY" | "IN_AND_OUT">("IN_AND_OUT");
   const [currentTime, setCurrentTime] = useState("");
   const [currentDateStr, setCurrentDateStr] = useState("");
 
   const inputRef = useRef<HTMLInputElement>(null);
   const hasAutoScannedRef = useRef(false);
+  const inFlightRef = useRef(false);
 
-  // Refresh data callback
-  const refreshData = useCallback(() => {
-    const s = getActiveStudents();
-    const p = getHardwarePunchLogs();
-    setStudents(s);
-    setPunchLogs(p);
+  const loadKioskData = useCallback(async () => {
+    setLoadingLogs(true);
+    try {
+      const [stuRes, logRes, setRes] = await Promise.all([
+        fetch("/api/attendance/kiosk/students", { cache: "no-store" }),
+        fetch("/api/attendance/kiosk/logs", { cache: "no-store" }),
+        fetch("/api/attendance/settings", { cache: "no-store" }),
+      ]);
+      const [stuJson, logJson, setJson] = await Promise.all([
+        stuRes.json().catch(() => null),
+        logRes.json().catch(() => null),
+        setRes.json().catch(() => null),
+      ]);
+
+      if (stuJson?.success && Array.isArray(stuJson.students)) {
+        setStudents(stuJson.students);
+        setSelectedStudentCode((prev) => prev || stuJson.students[0]?.admissionNo || "");
+      }
+      if (logJson?.success && Array.isArray(logJson.logs)) {
+        setPunchLogs(logJson.logs);
+      }
+      if (setJson?.success && setJson.settings) {
+        if (typeof setJson.settings.scannerRequiresEnter === "boolean") {
+          setScannerRequiresEnter(setJson.settings.scannerRequiresEnter);
+        }
+        if (setJson.settings.studentRecordingMode === "IN_ONLY") {
+          setRecordingMode("IN_ONLY");
+        } else {
+          setRecordingMode("IN_AND_OUT");
+        }
+      }
+    } catch {
+      // ignore transient load failure
+    } finally {
+      setLoadingLogs(false);
+    }
   }, []);
 
-  // 1. Triggered by Posiflow T-6900 QR Scanner
-  const handlePosiflowScan = useCallback(
-    (codeToScan: string) => {
-      const code = codeToScan || barcodeInput;
-      if (!code) return;
-      const result = processHardwarePunch(code, "POSIFLOW_T6900_QR", {
-        gateName: "Main Gate - Posiflow T-6900",
-      });
-      setLastResult(result);
-      setBarcodeInput("");
-      refreshData();
+  useEffect(() => {
+    const t = setTimeout(() => {
+      void loadKioskData();
+    }, 0);
+    return () => clearTimeout(t);
+  }, [loadKioskData]);
+
+  const submitPunch = useCallback(
+    async (
+      rawCode: string,
+      source: "POSIFLOW_T6900_QR" | "REALTIME_304MINI_FACE" = "POSIFLOW_T6900_QR",
+      extra?: { confidenceScore?: number; gateName?: string }
+    ) => {
+      const cleanCode = rawCode.replace(/[\r\n\t]+/g, "").trim();
+      if (!cleanCode || inFlightRef.current) return;
+
+      inFlightRef.current = true;
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/attendance/kiosk/punch", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            code: cleanCode,
+            source,
+            gateName:
+              extra?.gateName ||
+              (source === "REALTIME_304MINI_FACE"
+                ? "Academic Block - Face Terminal"
+                : "Main Gate - Posiflow Scanner"),
+            ...(extra?.confidenceScore !== undefined
+              ? { confidenceScore: extra.confidenceScore }
+              : {}),
+          }),
+        });
+        const json = await res.json().catch(() => null);
+        if (!res.ok || !json?.success) {
+          const msg = json?.message || `No active student matched "${cleanCode}".`;
+          setLastResult({ success: false, message: msg });
+          playFeedbackTone("error", muted);
+        } else {
+          const feedback: PunchFeedback = {
+            success: true,
+            isDuplicate: Boolean(json.isDuplicate),
+            direction: json.direction,
+            status: json.status,
+            student: json.student,
+            punchLog: json.punchLog,
+            message: json.isDuplicate
+              ? `${json.student?.fullName} already marked ${json.status} (${json.direction}).`
+              : `${json.student?.fullName} marked ${json.status} (${json.direction}).`,
+          };
+          setLastResult(feedback);
+          playFeedbackTone(
+            json.isDuplicate || json.status === "Late" ? "warn" : "success",
+            muted
+          );
+          if (json.punchLog) {
+            setPunchLogs((prev) => [
+              json.punchLog,
+              ...prev.filter((p) => p.id !== json.punchLog.id),
+            ]);
+          }
+        }
+      } catch {
+        setLastResult({
+          success: false,
+          message: "Unable to reach attendance server. Please retry.",
+        });
+        playFeedbackTone("error", muted);
+      } finally {
+        setBarcodeInput("");
+        setSubmitting(false);
+        inFlightRef.current = false;
+        if (lockFocus) {
+          setTimeout(() => inputRef.current?.focus(), 30);
+        }
+      }
     },
-    [barcodeInput, refreshData]
+    [lockFocus, muted]
   );
 
-  // 2. Triggered by Realtime Pro 304 Mini Face Simulation
-  const handleRealtimeFaceScan = useCallback(() => {
-    if (!selectedStudentForFace) return;
-    const result = processHardwarePunch(selectedStudentForFace, "REALTIME_304MINI_FACE", {
-      confidenceScore: 99.4,
-      gateName: "Academic Block - Realtime Pro 304 Mini",
-    });
-    setLastResult(result);
-    refreshData();
-  }, [selectedStudentForFace, refreshData]);
-
-  // Event Listeners
-  useEffect(() => {
-    window.addEventListener("schooliq_attendance_punched", refreshData);
-    window.addEventListener("schooliq_students_updated", refreshData);
-    return () => {
-      window.removeEventListener("schooliq_attendance_punched", refreshData);
-      window.removeEventListener("schooliq_students_updated", refreshData);
-    };
-  }, [refreshData]);
-
-  // Clock ticker
+  // Live clock ticker (IST)
   useEffect(() => {
     const updateTime = () => {
       const now = new Date();
@@ -108,6 +266,7 @@ export const AttendanceKioskView: React.FC = () => {
           minute: "2-digit",
           second: "2-digit",
           hour12: true,
+          timeZone: "Asia/Kolkata",
         })
       );
       setCurrentDateStr(
@@ -116,6 +275,7 @@ export const AttendanceKioskView: React.FC = () => {
           year: "numeric",
           month: "long",
           day: "numeric",
+          timeZone: "Asia/Kolkata",
         })
       );
     };
@@ -124,14 +284,29 @@ export const AttendanceKioskView: React.FC = () => {
     return () => clearInterval(interval);
   }, []);
 
-  // Handle Posiflow T-6900 USB Hardware Keystroke Listening
+  // Posiflow USB HID Keyboard-Wedge global capture (only when cursor is NOT inside an <input>)
   useEffect(() => {
     let buffer = "";
     let lastKeyTime = Date.now();
+    let idleTimer: ReturnType<typeof setTimeout> | null = null;
+
+    const flushBuffer = () => {
+      const scanned = buffer.trim();
+      buffer = "";
+      if (scanned.length >= 2) {
+        void submitPunch(scanned, "POSIFLOW_T6900_QR");
+      }
+    };
 
     const handleKeyDown = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement;
-      if (target && target.tagName === "INPUT" && target !== inputRef.current) {
+      const target = e.target as HTMLElement | null;
+      // Avoid double firing when input/textarea/select has focus
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT")
+      ) {
         return;
       }
 
@@ -142,58 +317,103 @@ export const AttendanceKioskView: React.FC = () => {
       lastKeyTime = now;
 
       if (e.key === "Enter") {
-        if (buffer.trim().length >= 3) {
+        if (idleTimer) clearTimeout(idleTimer);
+        if (buffer.trim().length >= 2) {
           e.preventDefault();
-          const scanned = buffer.trim();
-          buffer = "";
-          handlePosiflowScan(scanned);
+          flushBuffer();
         }
-      } else if (e.key.length === 1) {
+        return;
+      }
+
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
         buffer += e.key;
+        if (!scannerRequiresEnter) {
+          if (idleTimer) clearTimeout(idleTimer);
+          idleTimer = setTimeout(flushBuffer, 200);
+        }
       }
     };
 
     window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handlePosiflowScan]);
+    return () => {
+      if (idleTimer) clearTimeout(idleTimer);
+      window.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [scannerRequiresEnter, submitPunch]);
 
-  // Handle autoScan query parameter
+  // If scanner doesn't send Enter and user is focused on the input box, auto-submit after brief pause
   useEffect(() => {
-    if (autoScanCode && !hasAutoScannedRef.current && students.length > 0) {
-      hasAutoScannedRef.current = true;
-      handlePosiflowScan(autoScanCode);
-    }
-  }, [autoScanCode, students, handlePosiflowScan]);
+    if (scannerRequiresEnter) return;
+    const clean = barcodeInput.trim();
+    if (clean.length < 3) return;
+    const t = setTimeout(() => {
+      void submitPunch(clean, "POSIFLOW_T6900_QR");
+    }, 220);
+    return () => clearTimeout(t);
+  }, [barcodeInput, scannerRequiresEnter, submitPunch]);
 
-  // Stats computation
-  const todayStr = new Date().toISOString().split("T")[0];
-  const todayPunches = punchLogs.filter((p) => p.date === todayStr);
-  const presentCount = new Set(todayPunches.map((p) => p.studentId)).size;
-  const totalStudents = students.length || 1420;
-  const absentCount = Math.max(0, totalStudents - presentCount);
-  const rate = ((presentCount / totalStudents) * 100).toFixed(1);
+  // Keep input focused when Lock Focus is active
+  useEffect(() => {
+    if (lockFocus) {
+      inputRef.current?.focus();
+    }
+  }, [lockFocus]);
+
+  // Auto-scan via query string (?autoScan=1212)
+  useEffect(() => {
+    if (autoScanCode && !hasAutoScannedRef.current) {
+      hasAutoScannedRef.current = true;
+      void submitPunch(autoScanCode, "POSIFLOW_T6900_QR");
+    }
+  }, [autoScanCode, submitPunch]);
+
+  const presentIds = new Set(punchLogs.map((p) => p.studentId));
+  const presentCount = presentIds.size;
 
   return (
-    <div className="space-y-6">
-      {/* Sub-Navigation */}
+    <div className="space-y-5">
       <AttendanceNav />
 
-      {/* Live Hardware Telemetry Banner */}
-      <div className="bg-[#081B4B] rounded-2xl p-4 sm:p-5 text-white shadow-xl flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-blue-900/50">
+      {/* Top Dark Kiosk Banner */}
+      <div className="bg-[#081B4B] rounded-2xl p-4 sm:p-5 text-white shadow-lg flex flex-col md:flex-row items-start md:items-center justify-between gap-4 border border-blue-900/50">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-teal-400/20 text-teal-300 border border-teal-400/30 text-xs font-bold">
-              <span className="w-2 h-2 rounded-full bg-[#00CFE8] animate-ping" />
-              Live Hardware Gate Sync
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-white">
+              Gate Kiosk
+            </h1>
+            <span className="px-2 py-0.5 rounded-md bg-white/10 text-teal-300 text-[10px] font-bold">
+              {recordingMode === "IN_ONLY" ? "In-Time Only" : "In + Out Mode"}
             </span>
-            <span className="text-xs text-slate-300">Tenant: ANVAYROBO Global Academy</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-            Biometric &amp; RFID Attendance Kiosk
-          </h1>
-          <p className="text-xs text-slate-300 max-w-2xl">
-            Real-time multi-modal attendance capture engine connected to <strong>Posiflow Model T-6900 2D Presentation Scanner</strong> and <strong>Realtime Pro 304 Mini Face Recognition Terminal (RSS20240475119)</strong>.
-          </p>
+          <div className="flex flex-wrap items-center gap-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setLockFocus((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+                lockFocus
+                  ? "bg-teal-500/20 border-teal-400/40 text-teal-200"
+                  : "bg-white/10 border-white/15 text-slate-300"
+              }`}
+            >
+              {lockFocus ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
+              <span>{lockFocus ? "Scanner Focus Locked" : "Focus Unlocked"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setMuted((v) => !v)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/10 border border-white/15 text-slate-200 hover:bg-white/15 cursor-pointer"
+            >
+              {muted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3 text-teal-300" />}
+              <span>{muted ? "Sound Off" : "Beep Sound On"}</span>
+            </button>
+            <Link
+              href="/attendance/settings"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/10 border border-white/15 text-slate-200 hover:bg-white/15"
+            >
+              <Settings className="w-3 h-3" />
+              <span>Timing Rules</span>
+            </Link>
+          </div>
         </div>
 
         {/* Digital Clock */}
@@ -204,387 +424,292 @@ export const AttendanceKioskView: React.FC = () => {
           <div className="text-2xl font-mono font-black text-white tracking-widest mt-0.5">
             {currentTime || "--:--:--"}
           </div>
-          <div className="text-[10px] text-slate-300 flex items-center justify-end gap-1 mt-0.5">
-            <Wifi className="w-3 h-3 text-emerald-400" />
-            <span>Gate Network Synced</span>
+          <div className="text-[10px] text-slate-300 mt-0.5">
+            Scanned Today: <strong>{presentCount}</strong> / {students.length} students
           </div>
         </div>
       </div>
 
-      {/* Connected Hardware Device Telemetry Cards */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* Device 1: Posiflow T-6900 */}
-        <Card className="border-teal-200 bg-gradient-to-br from-white via-teal-50/20 to-teal-50/50 shadow-sm">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-md shrink-0">
-                <ScanLine className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-sm text-slate-900">Posiflow Model T-6900</h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300">
-                    USB HID Active
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  2D Omnidirectional Presentation Scanner • Gate 1
-                </p>
-                <div className="font-mono text-[10.5px] text-teal-700 mt-1">
-                  Serial: {POSIFLOW_DEVICE_SERIAL} • Instant QR Decode
-                </div>
-              </div>
-            </div>
-            <div className="text-right hidden sm:block">
-              <Volume2 className="w-4 h-4 text-teal-600 ml-auto mb-1" />
-              <span className="text-[10px] font-bold text-teal-800 bg-teal-100/80 px-2 py-0.5 rounded">
-                Beep Sound ON
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Device 2: Realtime Pro 304 Mini */}
-        <Card className="border-blue-200 bg-gradient-to-br from-white via-blue-50/20 to-blue-50/50 shadow-sm">
-          <CardContent className="p-4 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-xl bg-blue-600 text-white flex items-center justify-center shadow-md shrink-0">
-                <Camera className="w-6 h-6" />
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <h3 className="font-bold text-sm text-slate-900">Realtime Pro 304 Mini</h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-blue-100 text-blue-800 border border-blue-300">
-                    Push API 5005
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  AI Face Recognition + RFID Biometric Terminal • Gate 2
-                </p>
-                <div className="font-mono text-[10.5px] text-blue-700 mt-1">
-                  Model: {REALTIME_DEVICE_SERIAL} • Dual Camera Sensor
-                </div>
-              </div>
-            </div>
-            <div className="text-right hidden sm:block">
-              <ShieldCheck className="w-4 h-4 text-blue-600 ml-auto mb-1" />
-              <span className="text-[10px] font-bold text-blue-800 bg-blue-100/80 px-2 py-0.5 rounded">
-                99.4% Match Acc.
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Main Kiosk Interactive Section: Scanners + Live Punch Feedback */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Input & Hardware Trigger Station (5 cols) */}
+      {/* Main Split: Scanner Controls + Live Feedback & Audit Table */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 space-y-4">
-          {/* Station 1: Posiflow T-6900 Scanner Input */}
-          <Card className="shadow-sm border-slate-200">
+          {/* Station 1: Posiflow QR / Admission No Scanner */}
+          <Card className="shadow-2xs border-slate-200">
             <CardContent className="p-4 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <div className="flex items-center gap-2">
                   <ScanLine className="w-4 h-4 text-teal-600" />
-                  <span className="font-bold text-xs text-slate-800">
-                    Gate 1: Posiflow T-6900 Barcode/QR Scanner
+                  <span className="font-bold text-xs text-slate-900">
+                    Posiflow QR / Barcode Scanner
                   </span>
                 </div>
-                <span className="text-[10px] bg-slate-100 text-slate-600 px-1.5 py-0.5 rounded font-mono">
-                  Auto-Listen Active
+                <span className="text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded font-semibold">
+                  USB HID Ready
                 </span>
               </div>
 
               <p className="text-xs text-slate-500 leading-relaxed">
-                Point student ID Card QR code in front of the Posiflow T-6900 scanner, or enter the code manually below:
+                Scan Student ID Card QR (Admission No) in front of the Posiflow scanner, or enter Admission No below:
               </p>
 
               <form
                 onSubmit={(e) => {
                   e.preventDefault();
-                  handlePosiflowScan(barcodeInput);
+                  void submitPunch(barcodeInput, "POSIFLOW_T6900_QR");
                 }}
                 className="flex items-center gap-2"
               >
                 <input
                   ref={inputRef}
                   type="text"
-                  placeholder="Scan or enter Admission No (e.g. ADM-2026-0042)..."
+                  autoFocus
+                  placeholder="Scan or enter Admission No..."
                   value={barcodeInput}
                   onChange={(e) => setBarcodeInput(e.target.value)}
-                  className="flex-1 h-9 px-3 rounded-lg border border-slate-300 text-xs font-mono font-semibold focus:border-teal-500 focus:ring-1 focus:ring-teal-500 outline-none"
+                  className="flex-1 h-9 px-3 rounded-xl border border-slate-300 text-xs font-mono font-semibold focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20 outline-none"
                 />
-                <Button variant="primary" size="sm" type="submit" className="bg-teal-600 hover:bg-teal-700">
-                  Punch
+                <Button
+                  variant="primary"
+                  size="sm"
+                  type="submit"
+                  disabled={submitting || !barcodeInput.trim()}
+                  className="h-9 rounded-xl px-3.5 bg-teal-600 hover:bg-teal-700"
+                >
+                  {submitting ? "..." : "Punch"}
                 </Button>
               </form>
 
-              {/* Quick Sample Students to Test Scan */}
-              <div className="pt-2 border-t border-slate-100">
-                <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
-                  1-Click Test Scanners (Seeded Students):
-                </span>
-                <div className="flex flex-wrap gap-1.5">
-                  {students.slice(0, 4).map((s) => (
-                    <button
-                      key={s.id}
-                      type="button"
-                      onClick={() => handlePosiflowScan(s.admissionNumber)}
-                      className="px-2 py-1 rounded bg-slate-100 hover:bg-teal-100 text-[11px] font-mono text-slate-700 hover:text-teal-900 border border-slate-200 transition-colors"
-                    >
-                      {s.firstName}: {s.admissionNumber}
-                    </button>
-                  ))}
+              {students.length > 0 && (
+                <div className="pt-2 border-t border-slate-100">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block mb-1.5">
+                    Quick Test Scan (Active Students):
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {students.slice(0, 6).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => void submitPunch(s.admissionNo, "POSIFLOW_T6900_QR")}
+                        className="px-2 py-1 rounded-lg bg-slate-100 hover:bg-teal-100 text-[11px] font-mono text-slate-700 hover:text-teal-900 border border-slate-200 transition-colors cursor-pointer"
+                      >
+                        {s.fullName.split(" ")[0]} ({s.admissionNo})
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
+              )}
             </CardContent>
           </Card>
 
-          {/* Station 2: Realtime Pro 304 Mini Face Scanner Simulation */}
-          <Card className="shadow-sm border-slate-200">
+          {/* Station 2: Quick Manual / Face Terminal Punch */}
+          <Card className="shadow-2xs border-slate-200">
             <CardContent className="p-4 space-y-3">
               <div className="flex items-center justify-between border-b border-slate-100 pb-2">
                 <div className="flex items-center gap-2">
                   <Camera className="w-4 h-4 text-blue-600" />
-                  <span className="font-bold text-xs text-slate-800">
-                    Gate 2: Realtime Pro 304 Mini (Face Scan)
+                  <span className="font-bold text-xs text-slate-900">
+                    Quick Student Select / Face Terminal
                   </span>
                 </div>
-                <span className="text-[10px] bg-blue-100 text-blue-700 px-1.5 py-0.5 rounded font-mono">
-                  RSS20240475119
-                </span>
               </div>
 
-              <p className="text-xs text-slate-500 leading-relaxed">
-                Simulates facial detection telemetry push packet transmitted by Realtime Pro 304 Mini terminal to SchoolIQ webhook:
-              </p>
-
               <div className="flex items-center gap-2">
-                <select
-                  value={selectedStudentForFace}
-                  onChange={(e) => setSelectedStudentForFace(e.target.value)}
-                  className="flex-1 h-9 px-2 rounded-lg border border-slate-300 text-xs text-slate-800 font-semibold"
-                >
-                  {students.map((s) => (
-                    <option key={s.id} value={s.admissionNumber}>
-                      {s.fullName} ({s.currentClass}-{s.currentSection}) • {s.admissionNumber}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex-1 min-w-0">
+                  <CustomSelect
+                    value={selectedStudentCode}
+                    onChange={setSelectedStudentCode}
+                    placeholder="Select student..."
+                    searchPlaceholder="Search name or adm no..."
+                    options={students.map((s) => ({
+                      value: s.admissionNo,
+                      label: s.fullName,
+                      description: `${s.className}-${s.sectionName}`,
+                      badge: s.admissionNo,
+                    }))}
+                  />
+                </div>
 
                 <Button
                   variant="primary"
                   size="sm"
                   type="button"
-                  onClick={handleRealtimeFaceScan}
-                  className="bg-blue-600 hover:bg-blue-700"
+                  disabled={!selectedStudentCode || submitting}
+                  onClick={() =>
+                    void submitPunch(selectedStudentCode, "REALTIME_304MINI_FACE", {
+                      confidenceScore: 99.4,
+                    })
+                  }
+                  className="h-9 rounded-xl shrink-0"
                 >
-                  Simulate Face
+                  Mark Now
                 </Button>
-              </div>
-
-              <div className="p-2.5 bg-blue-50/60 rounded-lg border border-blue-200 text-[11px] text-blue-900 flex items-center justify-between">
-                <span>Face Match Engine: <strong>AI Dual-Lens IR</strong></span>
-                <span className="font-mono font-bold text-blue-700">Latency: 0.18s</span>
               </div>
             </CardContent>
           </Card>
 
-          {/* Quick Links */}
           <div className="flex items-center justify-between px-1 text-xs">
             <Link
               href="/attendance/students"
               className="text-blue-600 font-bold hover:underline flex items-center gap-1"
             >
-              <span>View Student Roll Call Register</span>
+              <span>Open Student Roll Call</span>
               <ExternalLink className="w-3 h-3" />
             </Link>
             <Link
-              href="/academics/students/new"
+              href="/attendance/register"
               className="text-teal-700 font-bold hover:underline"
             >
-              + Admit New Student
+              Monthly Register
             </Link>
           </div>
         </div>
 
-        {/* Right: Live Punch Screen Feedback & Today's Audit Log (7 cols) */}
+        {/* Right: Punch Feedback + Today's Scan Logs */}
         <div className="lg:col-span-7 space-y-4">
-          {/* Real-time Punch Result Feedback Screen */}
-          {lastResult && lastResult.student ? (
+          {lastResult && (
             <div
-              className={`rounded-2xl p-5 border-2 shadow-lg transition-all animate-in fade-in zoom-in-95 duration-200 ${
-                lastResult.isDuplicate
-                  ? "bg-amber-50/90 border-amber-400 text-amber-950"
-                  : "bg-emerald-50/90 border-emerald-500 text-emerald-950"
+              className={`rounded-2xl p-4 sm:p-5 border-2 shadow-sm transition-all animate-in fade-in duration-150 ${
+                !lastResult.success
+                  ? "bg-rose-50 dark:bg-rose-950/50 border-rose-300 dark:border-rose-800 text-rose-950 dark:text-rose-100"
+                  : lastResult.isDuplicate
+                    ? "bg-amber-50 dark:bg-amber-950/50 border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100"
+                    : "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-400 dark:border-emerald-700 text-emerald-950 dark:text-emerald-100"
               }`}
             >
-              <div className="flex items-start justify-between gap-4">
-                <div className="flex items-center gap-4">
-                  {/* Student Photo / Initials Frame */}
-                  <div className="w-16 h-16 rounded-2xl bg-[#081B4B] text-teal-300 font-bold text-xl flex items-center justify-center border-2 border-white shadow-md shrink-0">
-                    {lastResult.student.firstName[0]}
-                    {lastResult.student.lastName[0]}
-                  </div>
+              {lastResult.success && lastResult.student ? (
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    {lastResult.student.photoUrl ? (
+                      /* eslint-disable-next-line @next/next/no-img-element */
+                      <img
+                        src={
+                          resolveMediaSrc(lastResult.student.photoUrl) ||
+                          lastResult.student.photoUrl
+                        }
+                        alt={lastResult.student.fullName}
+                        className="w-14 h-14 rounded-xl object-cover border-2 border-white shadow shrink-0"
+                      />
+                    ) : (
+                      <div className="w-14 h-14 rounded-xl bg-[#081B4B] text-teal-300 font-bold text-lg flex items-center justify-center border-2 border-white shadow shrink-0">
+                        {lastResult.student.firstName?.[0] || "S"}
+                        {lastResult.student.lastName?.[0] || ""}
+                      </div>
+                    )}
 
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`px-2.5 py-0.5 rounded-full text-xs font-black uppercase tracking-wider ${
-                          lastResult.isDuplicate
-                            ? "bg-amber-200 text-amber-900"
-                            : "bg-emerald-200 text-emerald-900"
-                        }`}
-                      >
-                        {lastResult.isDuplicate ? "Duplicate Scan" : "Punch Successful"}
-                      </span>
-                      <span className="font-mono text-xs font-bold text-slate-600">
-                        {lastResult.student.admissionNumber}
-                      </span>
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span
+                          className={`px-2 py-0.5 rounded-full text-[11px] font-bold uppercase ${
+                            lastResult.isDuplicate
+                              ? "bg-amber-200 text-amber-900"
+                              : "bg-emerald-600 text-white"
+                          }`}
+                        >
+                          {lastResult.status} ({lastResult.direction || "IN"})
+                        </span>
+                        <span className="text-[11px] font-mono text-slate-600">
+                          Adm: {lastResult.student.admissionNumber}
+                        </span>
+                      </div>
+                      <h3 className="text-base font-bold text-slate-900 mt-1 truncate">
+                        {lastResult.student.fullName}
+                      </h3>
+                      <p className="text-xs text-slate-600">
+                        {lastResult.student.currentClass} — {lastResult.student.currentSection} •{" "}
+                        {lastResult.punchLog?.punchTimeDisplay}
+                      </p>
                     </div>
-
-                    <h2 className="text-xl font-black text-slate-900 uppercase tracking-wide mt-1">
-                      {lastResult.student.fullName}
-                    </h2>
-
-                    <p className="text-xs text-slate-600 font-medium">
-                      {lastResult.student.currentClass} - Section {lastResult.student.currentSection} • Roll #{lastResult.student.currentRollNumber} • {lastResult.student.house}
-                    </p>
                   </div>
-                </div>
-
-                {/* Status Indicator */}
-                <div className="text-right">
-                  <div
-                    className={`text-lg font-black tracking-tight ${
-                      lastResult.isDuplicate ? "text-amber-700" : "text-emerald-700"
+                  <CheckCircle2
+                    className={`w-7 h-7 shrink-0 ${
+                      lastResult.isDuplicate ? "text-amber-600" : "text-emerald-600"
                     }`}
-                  >
-                    {lastResult.punchLog?.status || "PRESENT"}
-                  </div>
-                  <div className="text-xs font-mono font-bold text-slate-600 mt-0.5">
-                    {lastResult.punchLog?.punchTimeDisplay || currentTime}
+                  />
+                </div>
+              ) : (
+                <div className="flex items-center gap-3">
+                  <AlertCircle className="w-6 h-6 text-rose-600 shrink-0" />
+                  <div>
+                    <h4 className="text-sm font-bold text-rose-900">Scan Failed</h4>
+                    <p className="text-xs text-rose-700">{lastResult.message}</p>
                   </div>
                 </div>
-              </div>
-
-              {/* Hardware Device Verified Pill */}
-              <div className="mt-4 pt-3 border-t border-slate-300/60 flex flex-wrap items-center justify-between text-xs gap-2">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                  <span>
-                    Verified via <strong>{lastResult.punchLog?.deviceName}</strong> ({lastResult.punchLog?.gateName})
-                  </span>
-                </div>
-                {lastResult.punchLog?.confidenceScore && (
-                  <span className="px-2 py-0.5 rounded bg-white text-blue-800 font-mono text-[11px] font-bold border border-blue-200">
-                    Match Confidence: {lastResult.punchLog.confidenceScore}%
-                  </span>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="rounded-2xl p-6 bg-slate-50 border-2 border-dashed border-slate-300 text-center space-y-2">
-              <ScanLine className="w-10 h-10 text-slate-400 mx-auto" />
-              <h3 className="font-bold text-sm text-slate-700">Kiosk Scanner Standing By</h3>
-              <p className="text-xs text-slate-500 max-w-md mx-auto">
-                Scan any student ID Card with the <strong>Posiflow T-6900</strong> or trigger a <strong>Realtime Pro 304 Face Scan</strong> to log instantaneous headcount.
-              </p>
+              )}
             </div>
           )}
 
-          {/* Today's Gate Headcount Summary Cards */}
-          <div className="grid grid-cols-4 gap-3">
-            <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-2xs text-center">
-              <div className="text-[10px] font-bold text-slate-400 uppercase">Enrolled</div>
-              <div className="text-lg font-black text-slate-900 mt-0.5">{totalStudents}</div>
-            </div>
-            <div className="bg-emerald-50/70 p-3 rounded-xl border border-emerald-200 shadow-2xs text-center">
-              <div className="text-[10px] font-bold text-emerald-700 uppercase">Present Today</div>
-              <div className="text-lg font-black text-emerald-800 mt-0.5">{presentCount}</div>
-            </div>
-            <div className="bg-rose-50/70 p-3 rounded-xl border border-rose-200 shadow-2xs text-center">
-              <div className="text-[10px] font-bold text-rose-700 uppercase">Remaining</div>
-              <div className="text-lg font-black text-rose-800 mt-0.5">{absentCount}</div>
-            </div>
-            <div className="bg-blue-50/70 p-3 rounded-xl border border-blue-200 shadow-2xs text-center">
-              <div className="text-[10px] font-bold text-blue-700 uppercase">Realization</div>
-              <div className="text-lg font-black text-blue-800 mt-0.5">{rate}%</div>
-            </div>
-          </div>
-
-          {/* Live Stream Table: Today's Punches */}
-          <Card className="shadow-sm border-slate-200 overflow-hidden">
-            <div className="px-4 py-3 bg-slate-50/80 border-b border-slate-200 flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-slate-500" />
-                <h4 className="font-bold text-xs text-slate-800">
-                  Today&apos;s Real-Time Gate Headcount Stream ({todayPunches.length} Logs)
-                </h4>
+          {/* Today's Real Database Scan Log */}
+          <Card className="border-slate-200 shadow-2xs">
+            <CardContent className="p-0">
+              <div className="p-4 border-b border-slate-100 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Clock className="w-4 h-4 text-slate-500" />
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Today&apos;s Gate Scans ({punchLogs.length})
+                  </h3>
+                </div>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => void loadKioskData()}
+                  leftIcon={
+                    <RefreshCw className={`w-3.5 h-3.5 ${loadingLogs ? "animate-spin" : ""}`} />
+                  }
+                >
+                  Refresh
+                </Button>
               </div>
-              <button
-                type="button"
-                onClick={refreshData}
-                className="text-xs text-slate-500 hover:text-blue-600 flex items-center gap-1 cursor-pointer"
-              >
-                <RefreshCw className="w-3 h-3" />
-                <span>Refresh</span>
-              </button>
-            </div>
 
-            <div className="max-h-72 overflow-y-auto divide-y divide-slate-100 text-xs">
-              {todayPunches.length === 0 ? (
-                <div className="p-6 text-center text-slate-400 text-xs">
-                  No gate punches recorded today yet. Scan a card above to begin.
+              {punchLogs.length === 0 ? (
+                <div className="p-10 text-center text-xs text-slate-400">
+                  No scans recorded today yet. Scan a Student ID card on the Posiflow scanner to mark attendance.
                 </div>
               ) : (
-                todayPunches.map((log) => (
-                  <div
-                    key={log.id}
-                    className="p-3 hover:bg-slate-50/80 transition-colors flex items-center justify-between gap-3"
-                  >
-                    <div className="flex items-center gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-slate-100 font-bold text-slate-700 flex items-center justify-center font-mono text-xs shrink-0">
-                        #{log.rollNumber}
-                      </div>
-                      <div>
-                        <div className="font-bold text-slate-900">{log.studentName}</div>
-                        <div className="text-[11px] text-slate-400 font-mono">
-                          {log.admissionNo} • {log.className}-{log.sectionName}
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="text-right flex items-center gap-3">
-                      <div className="text-right">
-                        <span
-                          className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                            log.source === "POSIFLOW_T6900_QR"
-                              ? "bg-teal-50 text-teal-700 border border-teal-200"
-                              : "bg-blue-50 text-blue-700 border border-blue-200"
-                          }`}
-                        >
-                          {log.source === "POSIFLOW_T6900_QR" ? "Posiflow T-6900" : "Realtime Face"}
-                        </span>
-                        <div className="text-[10px] text-slate-400 font-mono mt-0.5">
-                          {log.punchTimeDisplay}
-                        </div>
-                      </div>
-
-                      <span
-                        className={`px-2 py-1 rounded font-bold text-[11px] ${
-                          log.status === "Present"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-amber-100 text-amber-800"
-                        }`}
-                      >
-                        {log.status}
-                      </span>
-                    </div>
-                  </div>
-                ))
+                <div className="overflow-x-auto max-h-[420px]">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase">
+                      <tr>
+                        <th className="py-2.5 px-4">Student</th>
+                        <th className="py-2.5 px-3">Adm No</th>
+                        <th className="py-2.5 px-3">Dir</th>
+                        <th className="py-2.5 px-3">Time</th>
+                        <th className="py-2.5 px-4">Device</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-xs">
+                      {punchLogs.map((log) => (
+                        <tr key={log.id} className="hover:bg-slate-50/70">
+                          <td className="py-2.5 px-4">
+                            <div className="font-semibold text-slate-900">{log.studentName}</div>
+                            <div className="text-[11px] text-slate-500">
+                              {log.className}-{log.sectionName}
+                            </div>
+                          </td>
+                          <td className="py-2.5 px-3 font-mono font-semibold text-slate-700">
+                            {log.admissionNo}
+                          </td>
+                          <td className="py-2.5 px-3">
+                            <span
+                              className={`px-2 py-0.5 rounded-md text-[10px] font-bold ${
+                                log.direction === "OUT"
+                                  ? "bg-amber-100 text-amber-800"
+                                  : "bg-emerald-100 text-emerald-800"
+                              }`}
+                            >
+                              {log.direction || "IN"}
+                            </span>
+                          </td>
+                          <td className="py-2.5 px-3 font-semibold text-slate-700">
+                            {log.punchTimeDisplay}
+                          </td>
+                          <td className="py-2.5 px-4 text-slate-500">{log.deviceName}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
-            </div>
+            </CardContent>
           </Card>
         </div>
       </div>
