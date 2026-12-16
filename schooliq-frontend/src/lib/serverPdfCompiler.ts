@@ -10,16 +10,24 @@ import crypto from "node:crypto";
 const execFileAsync = promisify(execFile);
 
 const BROWSER_CANDIDATES = [
+  "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+  "/Applications/Chromium.app/Contents/MacOS/Chromium",
+  "/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge",
+  "/usr/bin/chromium-browser",
+  "/usr/bin/chromium",
+  "/usr/bin/google-chrome",
   "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
   "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe",
-  "/usr/bin/chromium",
-  "/usr/bin/chromium-browser",
-  "/usr/bin/google-chrome",
 ];
 
 export function findHeadlessBrowser(): string | null {
-  for (const candidate of BROWSER_CANDIDATES) {
-    if (fs.existsSync(candidate)) {
+  const envCandidates = [
+    process.env.CHROME_PATH,
+    process.env.PUPPETEER_EXECUTABLE_PATH,
+    ...BROWSER_CANDIDATES,
+  ];
+  for (const candidate of envCandidates) {
+    if (candidate && fs.existsSync(candidate)) {
       return candidate;
     }
   }
@@ -113,9 +121,10 @@ export async function compileHtmlToPdfBuffer(
     await execFileAsync(
       browserPath,
       [
-        "--headless",
+        "--headless=new",
         "--disable-gpu",
         "--no-sandbox",
+        "--disable-dev-shm-usage",
         `--user-data-dir=${userDataDir}`,
         "--print-to-pdf-no-header",
         "--no-pdf-header-footer",

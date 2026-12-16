@@ -13,16 +13,24 @@ import type {
 const execFileAsync = promisify(execFile);
 
 const BROWSER_CANDIDATES = [
-  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
+  '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  '/Applications/Chromium.app/Contents/MacOS/Chromium',
+  '/Applications/Microsoft Edge.app/Contents/MacOS/Microsoft Edge',
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
   '/usr/bin/google-chrome',
+  'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+  'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
 ];
 
 export function findHeadlessPdfBrowser(): string | null {
-  for (const candidate of BROWSER_CANDIDATES) {
-    if (fs.existsSync(candidate)) {
+  const envCandidates = [
+    process.env.CHROME_PATH,
+    process.env.PUPPETEER_EXECUTABLE_PATH,
+    ...BROWSER_CANDIDATES,
+  ];
+  for (const candidate of envCandidates) {
+    if (candidate && fs.existsSync(candidate)) {
       return candidate;
     }
   }
@@ -710,6 +718,7 @@ export async function compileHtmlToA4PdfBuffer(html: string): Promise<Buffer> {
         '--headless=new',
         '--disable-gpu',
         '--no-sandbox',
+        '--disable-dev-shm-usage',
         '--disable-extensions',
         '--disable-background-networking',
         '--disable-sync',
