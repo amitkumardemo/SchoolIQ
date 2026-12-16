@@ -21,7 +21,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: "SchoolIQ | ANVAYROBO – AI-Native School Operating System",
   description: "Next-generation School Operating System & Principal Intelligence Dashboard by ANVAYROBO",
-  manifest: "/manifest.json",
+  manifest: "/api/portal/manifest.webmanifest",
   icons: {
     icon: "/icons-anv.png",
     shortcut: "/icons-anv.png",

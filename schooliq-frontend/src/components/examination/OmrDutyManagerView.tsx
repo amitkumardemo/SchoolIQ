@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { CheckCircle2, Clock, Eye, EyeOff, KeyRound, Loader2, Mail, Pencil, Power, Send, ShieldCheck, UserPlus } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { CheckCircle2, Clock, Eye, EyeOff, KeyRound, Loader2, Mail, Pencil, Power, ScanLine, Send, ShieldCheck, UserPlus } from "lucide-react";
 
 interface DutyRow {
   id: string;
@@ -15,9 +16,18 @@ interface DutyRow {
   teacherActive?: boolean;
   status: string;
   uploadedCount: number;
+  totalStudents?: number;
+  uploadedStudents?: number;
+  boysCount?: number;
+  girlsCount?: number;
+  schoolCount?: number;
 }
 
 export default function OmrDutyManagerView() {
+  const searchParams = useSearchParams();
+  const initialExamId = searchParams?.get("examId") || "";
+  const initialClassId = searchParams?.get("classId") || "";
+
   const [duties, setDuties] = useState<DutyRow[]>([]);
   const [exams, setExams] = useState<Array<{ id: string; title: string }>>([]);
   const [classes, setClasses] = useState<Array<{ id: string; name: string }>>([]);
@@ -28,8 +38,10 @@ export default function OmrDutyManagerView() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [otp, setOtp] = useState("");
-  const [examId, setExamId] = useState("");
-  const [selectedClassIds, setSelectedClassIds] = useState<string[]>([]);
+  const [examId, setExamId] = useState(initialExamId);
+  const [selectedClassIds, setSelectedClassIds] = useState<string[]>(
+    initialClassId ? [initialClassId] : []
+  );
 
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
@@ -45,7 +57,7 @@ export default function OmrDutyManagerView() {
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const loadData = React.useCallback(async () => {
     try {
       const [trackerResp, cfgResp] = await Promise.all([
         fetch("/api/examinations/omr-duties/tracker"),
@@ -60,16 +72,16 @@ export default function OmrDutyManagerView() {
       if (cfgResp.ok && cfgJson?.success) {
         const ex = cfgJson.exams || [];
         setExams(ex);
-        if (ex.length > 0 && !examId) setExamId(ex[0].id);
+        setExamId((prev) => prev || (ex.length > 0 ? ex[0].id : ""));
       }
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     void loadData();
-  }, []);
+  }, [loadData]);
 
   const handleSendOtp = async () => {
     setErr(null);
@@ -193,20 +205,16 @@ export default function OmrDutyManagerView() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-4 md:p-6">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-4">
-        <div>
-          <h1 className="text-xl font-bold text-slate-900 md:text-2xl">
-            Teacher OMR Duty &amp; Class-wise Tracker
-          </h1>
-          <p className="text-xs text-slate-600 md:text-sm">
-            Create teacher accounts with Resend OTP verification, assign classes, and track OMR uploads.
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 dark:border-[#253456] pb-3">
+        <h1 className="text-xl font-bold text-slate-900 dark:text-slate-100 md:text-2xl">
+          OMR Duties
+        </h1>
         <Link
           href="/examination/omr-scanner"
-          className="rounded-lg bg-slate-100 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200"
+          title="Open OMR Hub"
+          className="inline-flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] text-slate-700 dark:text-slate-200 hover:border-blue-400"
         >
-          Open OMR Scanner
+          <ScanLine className="h-4 w-4" />
         </Link>
       </div>
 
@@ -380,39 +388,48 @@ export default function OmrDutyManagerView() {
       </form>
 
       {/* Teacher Directory & Class-wise Tracker */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-        <div className="border-b border-slate-200 px-5 py-3.5 font-bold text-slate-900">
-          Teacher Directory &amp; Class-wise OMR Submission Tracker
+      <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] shadow-sm">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 dark:border-[#253456] px-5 py-3.5">
+          <span className="font-bold text-slate-900 dark:text-slate-100">
+            Teacher Directory &amp; Class-wise OMR Submission Tracker
+          </span>
+          <Link
+            href="/examination/omr-scanner"
+            className="text-xs font-bold text-blue-600 dark:text-sky-400 hover:underline"
+          >
+            Open Centralized Class Hub →
+          </Link>
         </div>
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
-            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+            <thead className="bg-slate-50 dark:bg-[#182542] text-xs uppercase text-slate-500 dark:text-slate-300">
               <tr>
                 <th className="px-4 py-3">Class</th>
                 <th className="px-4 py-3">Assigned Teacher</th>
-                <th className="px-4 py-3">Email</th>
+                <th className="px-4 py-3">Students &amp; Gender</th>
+                <th className="px-4 py-3">Schools</th>
                 <th className="px-4 py-3">OMR Status</th>
                 <th className="px-4 py-3">Access</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
+            <tbody className="divide-y divide-slate-100 dark:divide-[#253456]">
               {duties.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="px-4 py-6 text-center text-slate-500">
+                  <td colSpan={7} className="px-4 py-6 text-center text-slate-500 dark:text-slate-400">
                     No teacher duties assigned yet.
                   </td>
                 </tr>
               ) : (
                 duties.map((d) => (
-                  <tr key={d.id}>
-                    <td className="px-4 py-3 font-semibold text-slate-900">
+                  <tr key={d.id} className="hover:bg-slate-50/70 dark:hover:bg-[#182542]/50">
+                    <td className="px-4 py-3 font-semibold text-slate-900 dark:text-slate-100">
                       {editingDutyId === d.id ? (
                         <div className="flex items-center gap-1.5">
                           <select
                             value={editClassId}
                             onChange={(e) => setEditClassId(e.target.value)}
-                            className="rounded border border-slate-300 px-2 py-1 text-xs"
+                            className="rounded border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#0B1222] px-2 py-1 text-xs"
                           >
                             {classes.map((c) => (
                               <option key={c.id} value={c.id}>
@@ -440,19 +457,41 @@ export default function OmrDutyManagerView() {
                           </button>
                         </div>
                       ) : (
-                        d.className
+                        <Link
+                          href={`/examination/omr-scanner?examId=${encodeURIComponent(d.examId)}&classId=${encodeURIComponent(d.classId)}`}
+                          className="hover:text-blue-600 dark:hover:text-sky-400 hover:underline"
+                        >
+                          {d.className}
+                        </Link>
                       )}
                     </td>
-                    <td className="px-4 py-3">{d.teacherName}</td>
-                    <td className="px-4 py-3 text-slate-600">{d.teacherEmail}</td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-slate-900 dark:text-slate-100">
+                        {d.teacherName}
+                      </div>
+                      <div className="text-xs text-slate-500 dark:text-slate-400">
+                        {d.teacherEmail}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <div className="font-bold text-slate-800 dark:text-slate-200">
+                        {d.uploadedStudents ?? d.uploadedCount} / {d.totalStudents ?? 0} Uploaded
+                      </div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Boys: {d.boysCount ?? 0} · Girls: {d.girlsCount ?? 0}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {d.schoolCount ?? 0} School(s)
+                    </td>
                     <td className="px-4 py-3">
                       {d.status === "PENDING" ? (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 dark:bg-amber-500/20 px-2.5 py-0.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
                           <Clock className="h-3 w-3" /> Pending
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800">
-                          <CheckCircle2 className="h-3 w-3" /> {d.status} ({d.uploadedCount})
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 dark:bg-emerald-500/20 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                          <CheckCircle2 className="h-3 w-3" /> {d.status} ({d.uploadedStudents ?? d.uploadedCount})
                         </span>
                       )}
                     </td>

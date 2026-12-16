@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
@@ -19,6 +20,10 @@ import {
   sanitizePagination,
 } from './examination-access.util.js';
 import { extractRawOmrToken, hashOmrToken } from './omr-crypto.util.js';
+import {
+  canonicalizeOptionResponse,
+  invertOptionPermutation,
+} from './evaluation-engine.util.js';
 import { compileResultCardPdfBuffer } from './result-card-pdf.util.js';
 
 export interface UploadedScanFile {
@@ -268,6 +273,8 @@ export class OmrScannerService {
     file: UploadedScanFile | undefined,
     body: {
       examId?: string;
+      classId?: string;
+      dutyId?: string;
       allowDuplicate?: string | boolean;
       synchronous?: string | boolean;
       calibrationConfig?: string | Record<string, unknown>;
@@ -288,6 +295,45 @@ export class OmrScannerService {
     }
 
     const { canonicalMime, ext, sha256 } = this.validateUploadedBuffer(file);
+
+    const requestedClassId = (body?.classId || '').trim() || null;
+    const requestedDutyId = (body?.dutyId || '').trim() || null;
+    const actorRole = String(actor?.role || '').toUpperCase();
+
+    let resolvedClassId = requestedClassId;
+    let resolvedDutyId = requestedDutyId;
+
+    if (this.prisma.omrTeacherDuty) {
+      if (resolvedDutyId) {
+        const duty = await this.prisma.omrTeacherDuty.findFirst({
+          where: { id: resolvedDutyId, tenantId, examId },
+        });
+        if (!duty) {
+          throw new NotFoundException('Assigned teacher duty not found for this exam.');
+        }
+        if (actorRole === 'TEACHER' && duty.teacherId !== actor.sub) {
+          throw new ForbiddenException('You cannot upload scans for another teacher duty.');
+        }
+        resolvedClassId = duty.classId;
+      } else if (actorRole === 'TEACHER') {
+        const teacherDuties = await this.prisma.omrTeacherDuty.findMany({
+          where: {
+            tenantId,
+            examId,
+            teacherId: actor.sub,
+            ...(requestedClassId ? { classId: requestedClassId } : {}),
+          },
+          orderBy: { createdAt: 'desc' },
+        });
+        if (teacherDuties.length === 0) {
+          throw new ForbiddenException(
+            'You are not assigned OMR upload duty for this exam/class.'
+          );
+        }
+        resolvedDutyId = teacherDuties[0].id;
+        resolvedClassId = teacherDuties[0].classId;
+      }
+    }
     const allowDuplicate =
       body?.allowDuplicate === true || body?.allowDuplicate === 'true';
 
@@ -322,6 +368,8 @@ export class OmrScannerService {
       data: {
         tenantId,
         examId,
+        classId: resolvedClassId,
+        dutyId: resolvedDutyId,
         uploadedByUserId: actor.sub || null,
         originalFileName: path.basename(file!.originalname || `scan${ext}`).slice(0, 180),
         mimeType: canonicalMime,
@@ -425,115 +473,144 @@ export class OmrScannerService {
       let processedCount = 0;
       let flaggedCount = 0;
       let failedCount = 0;
+      const affectedExamIds = new Set<string>([job.examId]);
 
-      await this.prisma.$transaction(async (tx) => {
-        // Clear existing pages if reprocessing
-        await tx.omrScanPage.deleteMany({ where: { scanJobId: job.id } });
+      await this.prisma.$transaction(
+        async (tx) => {
+          // Clear existing pages if reprocessing
+          await tx.omrScanPage.deleteMany({ where: { scanJobId: job.id } });
 
-        for (const p of pages) {
-          const isFailed =
-            p.status === 'QR_INVALID' ||
-            p.status === 'MARKER_FAILED' ||
-            p.status === 'REJECTED';
-          const uncertainCount = Number(p.diagnostics?.uncertainCount || 0);
+          for (const p of pages) {
+            const isFailed =
+              p.status === 'QR_INVALID' ||
+              p.status === 'MARKER_FAILED' ||
+              p.status === 'REJECTED';
+            const uncertainCount = Number(p.diagnostics?.uncertainCount || 0);
+            const resolvedPageExamId =
+              typeof p.examId === 'string' && p.examId.trim()
+                ? p.examId.trim()
+                : job.examId;
+            affectedExamIds.add(resolvedPageExamId);
 
-          if (isFailed) {
-            failedCount += 1;
-          } else {
-            processedCount += 1;
-            if (uncertainCount > 0) flaggedCount += 1;
-          }
+            if (isFailed) {
+              failedCount += 1;
+            } else {
+              processedCount += 1;
+              if (uncertainCount > 0) flaggedCount += 1;
+            }
 
-          const createdPage = await tx.omrScanPage.create({
-            data: {
-              tenantId: job.tenantId,
-              scanJobId: job.id,
-              examId: job.examId,
-              omrSheetId: p.omrSheetId || null,
-              studentExamId: p.studentExamId || null,
-              studentId: p.studentId || null,
-              pageIndex: Number(p.pageIndex),
-              detectedOmrPage: p.detectedOmrPage ? Number(p.detectedOmrPage) : null,
-              paperSetCode: p.paperSetCode || null,
-              status: p.status,
-              rawPageImagePath: p.rawPageImagePath || null,
-              alignedPageImagePath: p.alignedPageImagePath || null,
-              qrDetected: Boolean(p.qrDetected),
-              qrConfidence:
-                p.qrConfidence !== undefined ? Number(p.qrConfidence) : null,
-              qrStatus: p.qrStatus || null,
-              alignmentConfidence:
-                p.alignmentConfidence !== undefined
-                  ? Number(p.alignmentConfidence)
-                  : null,
-              markerDetails: p.markerDetails || null,
-              diagnostics: p.diagnostics || null,
-            },
-          });
-
-          const responses: any[] = Array.isArray(p.responses) ? p.responses : [];
-          if (responses.length > 0) {
-            await tx.omrScanResponse.createMany({
-              data: responses.map((r) => ({
+            const createdPage = await tx.omrScanPage.create({
+              data: {
                 tenantId: job.tenantId,
                 scanJobId: job.id,
-                scanPageId: createdPage.id,
-                examId: job.examId,
+                examId: resolvedPageExamId,
                 omrSheetId: p.omrSheetId || null,
                 studentExamId: p.studentExamId || null,
-                printedQuestionNumber: Number(r.printed_question_number),
-                baseQuestionNumber:
-                  r.base_question_number !== null && r.base_question_number !== undefined
-                    ? Number(r.base_question_number)
+                studentId: p.studentId || null,
+                pageIndex: Number(p.pageIndex),
+                detectedOmrPage: p.detectedOmrPage ? Number(p.detectedOmrPage) : null,
+                paperSetCode: p.paperSetCode || null,
+                status: p.status,
+                rawPageImagePath: p.rawPageImagePath || null,
+                alignedPageImagePath: p.alignedPageImagePath || null,
+                qrDetected: Boolean(p.qrDetected),
+                qrConfidence:
+                  p.qrConfidence !== undefined ? Number(p.qrConfidence) : null,
+                qrStatus: p.qrStatus || null,
+                alignmentConfidence:
+                  p.alignmentConfidence !== undefined
+                    ? Number(p.alignmentConfidence)
                     : null,
-                examQuestionId: r.exam_question_id || null,
-                detectedOption: r.detected_option ?? null,
-                detectionStatus: r.detection_status,
-                confidenceScore: Number(r.confidence_score),
-                fillRatios: r.fill_ratios || {},
-                omrPageNumber: Number(r.omr_page_number || 1),
-                coordinateRef: r.coordinate_ref || null,
-                needsReview: Boolean(r.needs_review),
-                finalOption: r.detected_option ?? null,
-                isManuallyCorrected: false,
-              })),
+                markerDetails: p.markerDetails || null,
+                diagnostics: p.diagnostics || null,
+              },
             });
+
+            const responses: any[] = Array.isArray(p.responses) ? p.responses : [];
+            if (responses.length > 0) {
+              await tx.omrScanResponse.createMany({
+                data: responses.map((r) => ({
+                  tenantId: job.tenantId,
+                  scanJobId: job.id,
+                  scanPageId: createdPage.id,
+                  examId: resolvedPageExamId,
+                  omrSheetId: p.omrSheetId || null,
+                  studentExamId: p.studentExamId || null,
+                  printedQuestionNumber: Number(r.printed_question_number),
+                  baseQuestionNumber:
+                    r.base_question_number !== null && r.base_question_number !== undefined
+                      ? Number(r.base_question_number)
+                      : null,
+                  examQuestionId: r.exam_question_id || null,
+                  detectedOption: r.detected_option ?? null,
+                  detectionStatus: r.detection_status,
+                  confidenceScore: Number(r.confidence_score),
+                  fillRatios: r.fill_ratios || {},
+                  omrPageNumber: Number(r.omr_page_number || 1),
+                  coordinateRef: r.coordinate_ref || null,
+                  needsReview: Boolean(r.needs_review),
+                  finalOption: r.detected_option ?? null,
+                  isManuallyCorrected: false,
+                })),
+              });
+            }
           }
-        }
 
-        const totalPages = pages.length;
-        let finalStatus:
-          | 'COMPLETED'
-          | 'NEEDS_REVIEW'
-          | 'PARTIAL_FAILED'
-          | 'FAILED' = 'COMPLETED';
+          const totalPages = pages.length;
+          let finalStatus:
+            | 'COMPLETED'
+            | 'NEEDS_REVIEW'
+            | 'PARTIAL_FAILED'
+            | 'FAILED' = 'COMPLETED';
 
-        if (totalPages === 0 || (processedCount === 0 && failedCount > 0)) {
-          finalStatus = 'FAILED';
-        } else if (failedCount > 0) {
-          finalStatus = 'PARTIAL_FAILED';
-        } else if (flaggedCount > 0) {
-          finalStatus = 'NEEDS_REVIEW';
-        }
+          if (totalPages === 0 || (processedCount === 0 && failedCount > 0)) {
+            finalStatus = 'FAILED';
+          } else if (failedCount > 0) {
+            finalStatus = 'PARTIAL_FAILED';
+          } else if (flaggedCount > 0) {
+            finalStatus = 'NEEDS_REVIEW';
+          }
 
-        await tx.omrScanJob.update({
-          where: { id: job.id },
-          data: {
-            status: finalStatus,
-            workerVersion: workerOutput?.workerVersion || job.workerVersion,
-            totalPages,
-            processedPages: processedCount,
-            flaggedPages: flaggedCount,
-            failedPages: failedCount,
-            completedAt: new Date(),
-          },
-        });
-      });
+          await tx.omrScanJob.update({
+            where: { id: job.id },
+            data: {
+              status: finalStatus,
+              workerVersion: workerOutput?.workerVersion || job.workerVersion,
+              totalPages,
+              processedPages: processedCount,
+              flaggedPages: flaggedCount,
+              failedPages: failedCount,
+              completedAt: new Date(),
+            },
+          });
+        },
+        { timeout: 60000 }
+      );
 
       const completedJobSummary = await this.prisma.omrScanJob.findUnique({
         where: { id: job.id },
-        select: { status: true, processedPages: true, flaggedPages: true, failedPages: true, totalPages: true },
+        select: {
+          status: true,
+          processedPages: true,
+          flaggedPages: true,
+          failedPages: true,
+          totalPages: true,
+          classId: true,
+          dutyId: true,
+          uploadedByUserId: true,
+        },
       });
+
+      for (const affectedExamId of affectedExamIds) {
+        await this.syncTeacherDutyCountsForScanJob(job.tenantId, affectedExamId, {
+          id: job.id,
+          classId: completedJobSummary?.classId ?? job.classId ?? null,
+          dutyId: completedJobSummary?.dutyId ?? job.dutyId ?? null,
+          uploadedByUserId:
+            completedJobSummary?.uploadedByUserId ?? job.uploadedByUserId ?? null,
+          processedPages: completedJobSummary?.processedPages ?? 0,
+        });
+      }
 
       if (completedJobSummary) {
         void this.notifications?.emit({
@@ -651,7 +728,7 @@ export class OmrScannerService {
     await assertExaminationsModuleEnabled(this.prisma, tenantId);
     const existing = await this.prisma.omrScanJob.findFirst({
       where: { id: scanJobId, tenantId },
-      select: { id: true },
+      select: { id: true, examId: true, classId: true, dutyId: true, uploadedByUserId: true },
     });
     if (!existing) {
       throw new NotFoundException(`OMR scan job "${scanJobId}" not found.`);
@@ -659,18 +736,800 @@ export class OmrScannerService {
     await this.prisma.omrScanJob.delete({
       where: { id: scanJobId },
     });
+    await this.syncTeacherDutyCountsForScanJob(tenantId, existing.examId, {
+      id: existing.id,
+      classId: existing.classId,
+      dutyId: existing.dutyId,
+      uploadedByUserId: existing.uploadedByUserId,
+      processedPages: 0,
+    });
     return { success: true, deletedId: scanJobId };
+  }
+
+  private normalizeGenderBucket(raw?: string | null): 'BOY' | 'GIRL' | 'OTHER' {
+    const val = String(raw || '').trim().toUpperCase();
+    if (val === 'MALE' || val === 'M' || val === 'BOY' || val === 'BOYS') return 'BOY';
+    if (val === 'FEMALE' || val === 'F' || val === 'GIRL' || val === 'GIRLS') return 'GIRL';
+    return 'OTHER';
+  }
+
+  private async syncTeacherDutyCountsForScanJob(
+    tenantId: string,
+    examId: string,
+    jobMeta: {
+      id: string;
+      classId: string | null;
+      dutyId: string | null;
+      uploadedByUserId: string | null;
+      processedPages: number;
+    }
+  ) {
+    if (!this.prisma.omrTeacherDuty) return;
+    const duties = await this.prisma.omrTeacherDuty.findMany({
+      where: { tenantId, examId },
+    });
+    if (duties.length === 0) return;
+
+    // Inspect processed/aligned pages across the whole exam to get accurate unique student counts per class
+    const pages = await this.prisma.omrScanPage.findMany({
+      where: {
+        tenantId,
+        examId,
+        status: { in: ['PROCESSED', 'ALIGNED'] },
+      },
+      select: {
+        id: true,
+        studentId: true,
+        scanJobId: true,
+        scanJob: { select: { classId: true, dutyId: true } },
+        student: { select: { section: { select: { classId: true } } } },
+      },
+    });
+
+    const uniqueStudentsByClass = new Map<string, Set<string>>();
+    const fallbackPagesByClass = new Map<string, number>();
+    for (const p of pages) {
+      const clsId = p.student?.section?.classId || p.scanJob?.classId || null;
+      if (!clsId) continue;
+      if (p.studentId) {
+        const set = uniqueStudentsByClass.get(clsId) || new Set<string>();
+        set.add(p.studentId);
+        uniqueStudentsByClass.set(clsId, set);
+      } else {
+        fallbackPagesByClass.set(clsId, (fallbackPagesByClass.get(clsId) || 0) + 1);
+      }
+    }
+
+    for (const duty of duties) {
+      const matched =
+        (jobMeta.dutyId && duty.id === jobMeta.dutyId) ||
+        (jobMeta.classId && duty.classId === jobMeta.classId) ||
+        (jobMeta.uploadedByUserId && duty.teacherId === jobMeta.uploadedByUserId) ||
+        uniqueStudentsByClass.has(duty.classId);
+      if (!matched) continue;
+
+      const uniqueCount = uniqueStudentsByClass.get(duty.classId)?.size || 0;
+      const unmappedCount = fallbackPagesByClass.get(duty.classId) || 0;
+      const computedCount = uniqueCount > 0 ? uniqueCount : unmappedCount;
+
+      const nextStatus =
+        duty.status === 'EVALUATED'
+          ? 'EVALUATED'
+          : computedCount > 0 || (duty.id === jobMeta.dutyId && jobMeta.processedPages > 0)
+          ? 'UPLOADED'
+          : 'PENDING';
+
+      await this.prisma.omrTeacherDuty.update({
+        where: { id: duty.id },
+        data: {
+          uploadedCount: computedCount,
+          status: nextStatus,
+          ...(duty.id === jobMeta.dutyId || duty.classId === jobMeta.classId
+            ? { scanJobId: jobMeta.id }
+            : {}),
+        },
+      });
+    }
+  }
+
+  /**
+   * Centralized Class-Wise OMR Command Hub:
+   * Aggregates duties, total vs uploaded vs missing students, participating schools,
+   * boys/girls split, scan metadata (no heavy blobs/images), and evaluation readiness.
+   */
+  async getCentralOmrHub(tenantId: string, requestedExamId?: string) {
+    await assertExaminationsModuleEnabled(this.prisma, tenantId);
+
+    const [tenant, exams] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { id: true, name: true, schoolCode: true },
+      }),
+      this.prisma.exam.findMany({
+        where: { tenantId },
+        orderBy: [{ createdAt: 'desc' }],
+        select: {
+          id: true,
+          title: true,
+          paperCode: true,
+          status: true,
+          examDate: true,
+          classId: true,
+          maxMarks: true,
+          passingMarks: true,
+          class: { select: { id: true, name: true } },
+          subject: { select: { id: true, name: true, code: true } },
+        },
+      }),
+    ]);
+
+    const defaultSchoolName = tenant?.name || 'Home School';
+    const published = exams.filter((e) => e.status === 'PUBLISHED');
+    const targetExam =
+      (requestedExamId ? exams.find((e) => e.id === requestedExamId) : undefined) ||
+      published[0] ||
+      exams[0] ||
+      null;
+
+    if (!targetExam) {
+      return {
+        success: true,
+        exams: [],
+        selectedExam: null,
+        totals: {
+          totalClasses: 0,
+          totalStudents: 0,
+          uploadedStudents: 0,
+          pendingStudents: 0,
+          flaggedPages: 0,
+          boysTotal: 0,
+          girlsTotal: 0,
+          otherTotal: 0,
+          boysUploaded: 0,
+          girlsUploaded: 0,
+          schoolCount: 0,
+        },
+        schools: [],
+        classes: [],
+      };
+    }
+
+    const [
+      studentExams,
+      duties,
+      scanJobs,
+      scanPages,
+      latestEvaluation,
+      publishedResults,
+    ] = await Promise.all([
+      this.prisma.studentExam.findMany({
+        where: { tenantId, examId: targetExam.id },
+        select: {
+          id: true,
+          studentId: true,
+          status: true,
+          paperSet: { select: { setCode: true } },
+          student: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              admissionNo: true,
+              rollNo: true,
+              gender: true,
+              recordType: true,
+              externalSchoolName: true,
+              section: {
+                select: {
+                  id: true,
+                  name: true,
+                  classId: true,
+                  class: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.omrTeacherDuty.findMany({
+        where: { tenantId, examId: targetExam.id },
+        orderBy: [{ className: 'asc' }, { createdAt: 'desc' }],
+      }),
+      this.prisma.omrScanJob.findMany({
+        where: {
+          tenantId,
+          OR: [
+            { examId: targetExam.id },
+            { scanPages: { some: { examId: targetExam.id } } },
+          ],
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          classId: true,
+          dutyId: true,
+          uploadedByUserId: true,
+          originalFileName: true,
+          status: true,
+          totalPages: true,
+          processedPages: true,
+          flaggedPages: true,
+          failedPages: true,
+          createdAt: true,
+          completedAt: true,
+        },
+      }),
+      this.prisma.omrScanPage.findMany({
+        where: { tenantId, examId: targetExam.id },
+        select: {
+          id: true,
+          scanJobId: true,
+          studentId: true,
+          studentExamId: true,
+          status: true,
+          student: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              admissionNo: true,
+              rollNo: true,
+              gender: true,
+              recordType: true,
+              externalSchoolName: true,
+              section: {
+                select: {
+                  id: true,
+                  name: true,
+                  classId: true,
+                  class: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+        },
+      }),
+      this.prisma.examEvaluation.findFirst({
+        where: { tenantId, examId: targetExam.id },
+        orderBy: { version: 'desc' },
+        select: { id: true, version: true, status: true, publishedAt: true },
+      }),
+      this.prisma.studentExamResult.findMany({
+        where: { tenantId, examId: targetExam.id, isPublished: true },
+        orderBy: { evaluationVersion: 'desc' },
+        select: {
+          studentId: true,
+          obtainedMarks: true,
+          maxMarks: true,
+          percentage: true,
+          isPassed: true,
+          evaluationVersion: true,
+        },
+      }),
+    ]);
+
+    const uploaderIds = Array.from(
+      new Set([
+        ...scanJobs.map((j) => j.uploadedByUserId).filter(Boolean),
+        ...duties.map((d) => d.teacherId),
+      ])
+    ) as string[];
+    const uploaderUsers = uploaderIds.length
+      ? await this.prisma.user.findMany({
+          where: { id: { in: uploaderIds } },
+          select: { id: true, name: true, email: true },
+        })
+      : [];
+    const userMap = new Map(uploaderUsers.map((u) => [u.id, u]));
+
+    // Map latest published result per student
+    const latestResultByStudent = new Map<string, (typeof publishedResults)[number]>();
+    for (const r of publishedResults) {
+      if (!latestResultByStudent.has(r.studentId)) {
+        latestResultByStudent.set(r.studentId, r);
+      }
+    }
+
+    // Track which scanPages belong to which class & student
+    const jobById = new Map(scanJobs.map((j) => [j.id, j]));
+    const uploadedStudentIdsByClass = new Map<string, Set<string>>();
+    const allUploadedStudentIds = new Set<string>();
+    const pageClassIdsByJob = new Map<string, Set<string>>();
+
+    for (const p of scanPages) {
+      const parentJob = jobById.get(p.scanJobId);
+      const clsId =
+        p.student?.section?.classId || parentJob?.classId || targetExam.classId || '';
+      if (clsId) {
+        const jobClsSet = pageClassIdsByJob.get(p.scanJobId) || new Set<string>();
+        jobClsSet.add(clsId);
+        pageClassIdsByJob.set(p.scanJobId, jobClsSet);
+      }
+      if ((p.status === 'PROCESSED' || p.status === 'ALIGNED') && p.studentId) {
+        allUploadedStudentIds.add(p.studentId);
+        if (clsId) {
+          const stSet = uploadedStudentIdsByClass.get(clsId) || new Set<string>();
+          stSet.add(p.studentId);
+          uploadedStudentIdsByClass.set(clsId, stSet);
+        }
+      }
+    }
+
+    interface ClassBucket {
+      classId: string;
+      className: string;
+      studentsMap: Map<
+        string,
+        {
+          id: string;
+          firstName: string;
+          lastName: string;
+          admissionNo: string;
+          rollNo: string | null;
+          genderBucket: 'BOY' | 'GIRL' | 'OTHER';
+          rawGender: string;
+          schoolName: string;
+          externalSchoolName: string | null;
+          sectionName: string;
+          recordType: string;
+          paperSetCode: string | null;
+          uploaded: boolean;
+        }
+      >;
+      duties: typeof duties;
+      scanJobs: typeof scanJobs;
+    }
+
+    const buckets = new Map<string, ClassBucket>();
+    const ensureBucket = (classId: string, className: string): ClassBucket => {
+      let b = buckets.get(classId);
+      if (!b) {
+        b = {
+          classId,
+          className,
+          studentsMap: new Map(),
+          duties: [],
+          scanJobs: [],
+        };
+        buckets.set(classId, b);
+      }
+      return b;
+    };
+
+    if (targetExam.classId && targetExam.class?.name) {
+      ensureBucket(targetExam.classId, targetExam.class.name);
+    }
+
+    for (const d of duties) {
+      ensureBucket(d.classId, d.className).duties.push(d);
+    }
+
+    for (const se of studentExams) {
+      const st = se.student;
+      if (!st) continue;
+      const clsId = st.section?.classId || targetExam.classId || 'unassigned';
+      const clsName = st.section?.class?.name || targetExam.class?.name || 'Unassigned';
+      const b = ensureBucket(clsId, clsName);
+      const uploaded =
+        uploadedStudentIdsByClass.get(clsId)?.has(st.id) ||
+        allUploadedStudentIds.has(st.id);
+      b.studentsMap.set(st.id, {
+        id: st.id,
+        firstName: st.firstName,
+        lastName: st.lastName,
+        admissionNo: st.admissionNo,
+        rollNo: st.rollNo,
+        genderBucket: this.normalizeGenderBucket(st.gender),
+        rawGender: String(st.gender || 'OTHER').toUpperCase(),
+        schoolName: (st.externalSchoolName || '').trim() || defaultSchoolName,
+        externalSchoolName: (st.externalSchoolName || '').trim() || null,
+        sectionName: st.section?.name || '-',
+        recordType: String(st.recordType || 'REGULAR'),
+        paperSetCode: se.paperSet?.setCode || null,
+        uploaded,
+      });
+    }
+
+    // Also include scanned students who were resolved via QR even if not pre-listed in studentExams filter
+    for (const p of scanPages) {
+      const st = p.student;
+      if (!st) continue;
+      const parentJob = jobById.get(p.scanJobId);
+      const clsId = st.section?.classId || parentJob?.classId || targetExam.classId || 'unassigned';
+      const clsName = st.section?.class?.name || targetExam.class?.name || 'Unassigned';
+      const b = ensureBucket(clsId, clsName);
+      const isUploaded = p.status === 'PROCESSED' || p.status === 'ALIGNED';
+      const existing = b.studentsMap.get(st.id);
+      if (!existing) {
+        b.studentsMap.set(st.id, {
+          id: st.id,
+          firstName: st.firstName,
+          lastName: st.lastName,
+          admissionNo: st.admissionNo,
+          rollNo: st.rollNo,
+          genderBucket: this.normalizeGenderBucket(st.gender),
+          rawGender: String(st.gender || 'OTHER').toUpperCase(),
+          schoolName: (st.externalSchoolName || '').trim() || defaultSchoolName,
+          externalSchoolName: (st.externalSchoolName || '').trim() || null,
+          sectionName: st.section?.name || '-',
+          recordType: String(st.recordType || 'REGULAR'),
+          paperSetCode: null,
+          uploaded: isUploaded,
+        });
+      } else if (isUploaded) {
+        existing.uploaded = true;
+      }
+    }
+
+    for (const job of scanJobs) {
+      const pageClsIds = pageClassIdsByJob.get(job.id);
+      const matchedDuty = job.dutyId ? duties.find((d) => d.id === job.dutyId) : undefined;
+      const targetClassIds = new Set<string>();
+      if (job.classId) targetClassIds.add(job.classId);
+      if (matchedDuty?.classId) targetClassIds.add(matchedDuty.classId);
+      if (pageClsIds) {
+        for (const cid of pageClsIds) targetClassIds.add(cid);
+      }
+      if (targetClassIds.size === 0 && targetExam.classId) {
+        targetClassIds.add(targetExam.classId);
+      }
+      for (const cid of targetClassIds) {
+        const b = buckets.get(cid);
+        if (b && !b.scanJobs.some((existing) => existing.id === job.id)) {
+          b.scanJobs.push(job);
+        }
+      }
+    }
+
+    const globalSchoolsMap = new Map<
+      string,
+      {
+        schoolName: string;
+        totalCount: number;
+        uploadedCount: number;
+        pendingCount: number;
+        boysCount: number;
+        girlsCount: number;
+      }
+    >();
+
+    const classSummaries = Array.from(buckets.values())
+      .map((b) => {
+        const studentsList = Array.from(b.studentsMap.values());
+        let boysTotal = 0;
+        let girlsTotal = 0;
+        let otherTotal = 0;
+        let boysUploaded = 0;
+        let girlsUploaded = 0;
+        let otherUploaded = 0;
+        let uploadedStudents = 0;
+
+        const classSchoolsMap = new Map<
+          string,
+          {
+            schoolName: string;
+            totalCount: number;
+            uploadedCount: number;
+            pendingCount: number;
+            boysCount: number;
+            girlsCount: number;
+          }
+        >();
+
+        const missingStudents: Array<{
+          id: string;
+          name: string;
+          admissionNo: string;
+          rollNo: string | null;
+          gender: 'BOY' | 'GIRL' | 'OTHER';
+          schoolName: string;
+          sectionName: string;
+        }> = [];
+
+        let evaluatedCount = 0;
+        let passedCount = 0;
+        let pctSum = 0;
+
+        for (const st of studentsList) {
+          if (st.genderBucket === 'BOY') boysTotal += 1;
+          else if (st.genderBucket === 'GIRL') girlsTotal += 1;
+          else otherTotal += 1;
+
+          if (st.uploaded) {
+            uploadedStudents += 1;
+            if (st.genderBucket === 'BOY') boysUploaded += 1;
+            else if (st.genderBucket === 'GIRL') girlsUploaded += 1;
+            else otherUploaded += 1;
+          } else {
+            if (missingStudents.length < 200) {
+              missingStudents.push({
+                id: st.id,
+                name: `${st.firstName} ${st.lastName}`.trim(),
+                admissionNo: st.admissionNo,
+                rollNo: st.rollNo,
+                gender: st.genderBucket,
+                schoolName: st.schoolName,
+                sectionName: st.sectionName,
+              });
+            }
+          }
+
+          const addToSchool = (
+            map: Map<string, any>,
+            schoolName: string
+          ) => {
+            const entry = map.get(schoolName) || {
+              schoolName,
+              totalCount: 0,
+              uploadedCount: 0,
+              pendingCount: 0,
+              boysCount: 0,
+              girlsCount: 0,
+              otherCount: 0,
+            };
+            entry.totalCount += 1;
+            if (st.uploaded) entry.uploadedCount += 1;
+            else entry.pendingCount += 1;
+            if (st.genderBucket === 'BOY') entry.boysCount += 1;
+            else if (st.genderBucket === 'GIRL') entry.girlsCount += 1;
+            else entry.otherCount += 1;
+            map.set(schoolName, entry);
+          };
+
+          addToSchool(classSchoolsMap, st.schoolName);
+          addToSchool(globalSchoolsMap, st.schoolName);
+
+          const res = latestResultByStudent.get(st.id);
+          if (res) {
+            evaluatedCount += 1;
+            if (res.isPassed) passedCount += 1;
+            pctSum += Number(res.percentage || 0);
+          }
+        }
+
+        const totalStudents = studentsList.length;
+        const pendingStudents = Math.max(0, totalStudents - uploadedStudents);
+        const flaggedPages = b.scanJobs.reduce((acc, j) => acc + (j.flaggedPages || 0), 0);
+        const failedPages = b.scanJobs.reduce((acc, j) => acc + (j.failedPages || 0), 0);
+
+        const teachers = b.duties.map((d) => {
+          const dutyJobs = b.scanJobs.filter(
+            (j) => j.dutyId === d.id || j.uploadedByUserId === d.teacherId
+          );
+          const lastUploadedAt = dutyJobs[0]?.createdAt || d.updatedAt;
+          return {
+            dutyId: d.id,
+            teacherId: d.teacherId,
+            teacherName: d.teacherName,
+            teacherEmail: d.teacherEmail,
+            status: d.status,
+            uploadedCount: uploadedStudents > 0 ? uploadedStudents : d.uploadedCount,
+            scanCount: dutyJobs.length,
+            lastUploadedAt,
+          };
+        });
+
+        const scans = b.scanJobs.map((j) => {
+          const u = j.uploadedByUserId ? userMap.get(j.uploadedByUserId) : undefined;
+          const matchingDuty =
+            (j.dutyId ? b.duties.find((d) => d.id === j.dutyId) : undefined) ||
+            (j.uploadedByUserId
+              ? b.duties.find((d) => d.teacherId === j.uploadedByUserId)
+              : undefined);
+          return {
+            id: j.id,
+            originalFileName: j.originalFileName,
+            status: j.status,
+            totalPages: j.totalPages,
+            processedPages: j.processedPages,
+            flaggedPages: j.flaggedPages,
+            failedPages: j.failedPages,
+            uploadedByName: matchingDuty?.teacherName || u?.name || 'Admin / Staff',
+            uploadedByEmail: u?.email || null,
+            createdAt: j.createdAt,
+            completedAt: j.completedAt,
+          };
+        });
+
+        const schools = Array.from(classSchoolsMap.values()).sort(
+          (a, c) => c.totalCount - a.totalCount
+        );
+
+        const students = studentsList
+          .map((st) => ({
+            id: st.id,
+            name: `${st.firstName} ${st.lastName}`.trim(),
+            admissionNo: st.admissionNo,
+            rollNo: st.rollNo,
+            gender: st.genderBucket,
+            rawGender: st.rawGender,
+            schoolName: st.schoolName,
+            externalSchoolName: st.externalSchoolName,
+            sectionName: st.sectionName,
+            classId: b.classId,
+            className: b.className,
+            paperSetCode: st.paperSetCode,
+            recordType: st.recordType,
+            uploaded: st.uploaded,
+          }))
+          .sort((a, c) => {
+            const rollCompare = (a.rollNo || '').localeCompare(c.rollNo || '', undefined, {
+              numeric: true,
+            });
+            return rollCompare !== 0 ? rollCompare : a.name.localeCompare(c.name);
+          });
+
+        return {
+          classId: b.classId,
+          className: b.className,
+          teachers,
+          totalStudents,
+          uploadedStudents,
+          pendingStudents,
+          flaggedPages,
+          failedPages,
+          boysTotal,
+          girlsTotal,
+          otherTotal,
+          boysUploaded,
+          girlsUploaded,
+          otherUploaded,
+          schools,
+          missingStudents,
+          students,
+          scans,
+          evaluation: {
+            evaluatedCount,
+            passedCount,
+            avgPercentage:
+              evaluatedCount > 0 ? Number((pctSum / evaluatedCount).toFixed(2)) : 0,
+            latestVersion: latestEvaluation?.version ?? null,
+            status: evaluatedCount > 0 ? 'PUBLISHED' : uploadedStudents > 0 ? 'READY' : 'PENDING',
+          },
+        };
+      })
+      .sort((a, b) => a.className.localeCompare(b.className, undefined, { numeric: true }));
+
+    const globalSchools = Array.from(globalSchoolsMap.values()).sort(
+      (a, b) => b.totalCount - a.totalCount
+    );
+
+    const totals = classSummaries.reduce(
+      (acc, c) => {
+        acc.totalClasses += 1;
+        acc.totalStudents += c.totalStudents;
+        acc.uploadedStudents += c.uploadedStudents;
+        acc.pendingStudents += c.pendingStudents;
+        acc.flaggedPages += c.flaggedPages;
+        acc.boysTotal += c.boysTotal;
+        acc.girlsTotal += c.girlsTotal;
+        acc.otherTotal += c.otherTotal;
+        acc.boysUploaded += c.boysUploaded;
+        acc.girlsUploaded += c.girlsUploaded;
+        acc.otherUploaded += c.otherUploaded;
+        return acc;
+      },
+      {
+        totalClasses: 0,
+        totalStudents: 0,
+        uploadedStudents: 0,
+        pendingStudents: 0,
+        flaggedPages: 0,
+        boysTotal: 0,
+        girlsTotal: 0,
+        otherTotal: 0,
+        boysUploaded: 0,
+        girlsUploaded: 0,
+        otherUploaded: 0,
+        schoolCount: globalSchools.length,
+      }
+    );
+
+    return {
+      success: true,
+      exams,
+      selectedExam: targetExam,
+      totals,
+      schools: globalSchools,
+      classes: classSummaries,
+    };
+  }
+
+  async bulkUpdateStudentMeta(
+    tenantId: string,
+    actor: JwtPayload,
+    body: {
+      studentIds?: string[];
+      gender?: string;
+      externalSchoolName?: string | null;
+      clearExternalSchool?: boolean;
+    }
+  ) {
+    await assertExaminationsModuleEnabled(this.prisma, tenantId);
+    const ids = Array.from(
+      new Set(
+        (Array.isArray(body?.studentIds) ? body.studentIds : [])
+          .map((id) => String(id || '').trim())
+          .filter(Boolean)
+      )
+    );
+    if (ids.length === 0) {
+      throw new BadRequestException('Select at least one student to update.');
+    }
+    if (ids.length > 500) {
+      throw new BadRequestException('Cannot update more than 500 students in one batch.');
+    }
+
+    const data: Record<string, any> = {};
+    if (body?.gender !== undefined) {
+      const g = String(body.gender || '').trim().toUpperCase();
+      if (!['MALE', 'FEMALE', 'OTHER'].includes(g)) {
+        throw new BadRequestException('gender must be MALE, FEMALE, or OTHER.');
+      }
+      data.gender = g;
+    }
+    if (body?.clearExternalSchool) {
+      data.externalSchoolName = null;
+    } else if (body?.externalSchoolName !== undefined) {
+      data.externalSchoolName = String(body.externalSchoolName || '').trim() || null;
+    }
+
+    if (Object.keys(data).length === 0) {
+      throw new BadRequestException('Provide gender or externalSchoolName to update.');
+    }
+
+    const updated = await this.prisma.student.updateMany({
+      where: { tenantId, id: { in: ids } },
+      data,
+    });
+
+    await this.prisma.auditLog?.create({
+      data: {
+        tenantId,
+        userId: actor.sub || null,
+        action: 'OMR_HUB_STUDENT_META_UPDATED',
+        resource: 'Student',
+        details: { studentIds: ids, changes: data, updatedCount: updated.count },
+      },
+    });
+
+    return {
+      success: true,
+      updatedCount: updated.count,
+      changes: data,
+    };
   }
 
   async listScanJobs(
     tenantId: string,
-    query: { examId?: string; status?: string; page?: string; limit?: string }
+    query: {
+      examId?: string;
+      classId?: string;
+      dutyId?: string;
+      status?: string;
+      page?: string;
+      limit?: string;
+    }
   ) {
     await assertExaminationsModuleEnabled(this.prisma, tenantId);
     const { page, limit, skip } = sanitizePagination(query?.page, query?.limit);
     const where: any = { tenantId };
     if (query?.examId?.trim()) where.examId = query.examId.trim();
+    if (query?.dutyId?.trim()) where.dutyId = query.dutyId.trim();
     if (query?.status?.trim()) where.status = query.status.trim().toUpperCase();
+    if (query?.classId?.trim()) {
+      const filterClassId = query.classId.trim();
+      where.OR = [
+        { classId: filterClassId },
+        {
+          pages: {
+            some: {
+              student: { section: { classId: filterClassId } },
+            },
+          },
+        },
+      ];
+    }
 
     const [total, scans] = await Promise.all([
       this.prisma.omrScanJob.count({ where }),
@@ -685,7 +1544,7 @@ export class OmrScannerService {
               id: true,
               title: true,
               paperCode: true,
-              class: { select: { name: true } },
+              class: { select: { id: true, name: true } },
               subject: { select: { name: true, code: true } },
             },
           },
@@ -694,33 +1553,64 @@ export class OmrScannerService {
     ]);
 
     const userIds = Array.from(
-      new Set(scans.map((s: any) => s.createdByUserId).filter(Boolean))
+      new Set(scans.map((s: any) => s.uploadedByUserId).filter(Boolean))
+    ) as string[];
+    const classIds = Array.from(
+      new Set(scans.map((s: any) => s.classId).filter(Boolean))
     ) as string[];
 
-    const [users, duties] = userIds.length
-      ? await Promise.all([
-          this.prisma.user.findMany({
+    const [users, duties, classes] = await Promise.all([
+      userIds.length
+        ? this.prisma.user.findMany({
             where: { id: { in: userIds } },
             select: { id: true, name: true, email: true },
-          }),
-          (this.prisma as any).omrTeacherDuty.findMany({
+          })
+        : [],
+      userIds.length
+        ? this.prisma.omrTeacherDuty.findMany({
             where: { tenantId, teacherId: { in: userIds } },
-            select: { teacherId: true, assignedClass: true, teacherName: true },
-          }),
-        ])
-      : [[], []];
+            select: {
+              id: true,
+              examId: true,
+              teacherId: true,
+              classId: true,
+              className: true,
+              teacherName: true,
+            },
+          })
+        : [],
+      classIds.length
+        ? this.prisma.class.findMany({
+            where: { tenantId, id: { in: classIds } },
+            select: { id: true, name: true },
+          })
+        : [],
+    ]);
 
     const userMap = new Map<string, any>(users.map((u: any) => [u.id, u]));
-    const dutyMap = new Map<string, any>(duties.map((d: any) => [d.teacherId, d]));
+    const classMap = new Map<string, any>(classes.map((c: any) => [c.id, c]));
+    const dutyById = new Map<string, any>(duties.map((d: any) => [d.id, d]));
+    const dutyByTeacher = new Map<string, any>();
+    for (const d of duties) {
+      dutyByTeacher.set(`${d.teacherId}:${d.examId}`, d);
+      if (!dutyByTeacher.has(d.teacherId)) dutyByTeacher.set(d.teacherId, d);
+    }
 
     const enrichedScans = scans.map((s: any) => {
-      const u = s.createdByUserId ? userMap.get(s.createdByUserId) : undefined;
-      const d = s.createdByUserId ? dutyMap.get(s.createdByUserId) : undefined;
+      const u = s.uploadedByUserId ? userMap.get(s.uploadedByUserId) : undefined;
+      const d =
+        (s.dutyId ? dutyById.get(s.dutyId) : undefined) ||
+        (s.uploadedByUserId
+          ? dutyByTeacher.get(`${s.uploadedByUserId}:${s.examId}`) ||
+            dutyByTeacher.get(s.uploadedByUserId)
+          : undefined);
+      const cls = s.classId ? classMap.get(s.classId) : undefined;
       return {
         ...s,
         uploadedByName: d?.teacherName || u?.name || 'Admin / Staff',
         uploadedByEmail: u?.email || null,
-        assignedClass: d?.assignedClass || s.exam?.class?.name || null,
+        assignedClass: cls?.name || d?.className || s.exam?.class?.name || null,
+        classId: s.classId || d?.classId || s.exam?.class?.id || null,
       };
     });
 
@@ -1237,6 +2127,345 @@ export class OmrScannerService {
     };
   }
 
+  private async scoreAndRankOmrPages(
+    tenantId: string,
+    examId: string,
+    rawPages: Array<{
+      id: string;
+      pageIndex: number;
+      studentId: string | null;
+      studentExamId: string | null;
+      paperSetCode: string | null;
+      student: {
+        id: string;
+        firstName: string;
+        lastName: string;
+        admissionNo: string;
+        rollNo: string | null;
+        gender?: string | null;
+        externalSchoolName?: string | null;
+        section?: {
+          name: string;
+          class?: { id: string; name: string } | null;
+        } | null;
+      } | null;
+      responses: Array<{
+        id: string;
+        printedQuestionNumber: number;
+        baseQuestionNumber: number | null;
+        examQuestionId: string | null;
+        detectedOption: string | null;
+        finalOption: string | null;
+        needsReview: boolean;
+      }>;
+    }>,
+    actor: JwtPayload,
+    options: { publish?: boolean; classLabel?: string; publishSource?: string } = {}
+  ) {
+    const exam = await this.prisma.exam.findFirst({
+      where: { id: examId, tenantId },
+      include: {
+        tenant: { select: { name: true, schoolCode: true, city: true, state: true, logoUrl: true } },
+        subject: { select: { name: true } },
+        class: { select: { id: true, name: true } },
+        paperSets: {
+          select: { id: true, setCode: true, questionMapping: true },
+        },
+        examQuestions: {
+          orderBy: { questionNumber: 'asc' },
+          include: {
+            question: { include: { options: { select: { label: true, isCorrect: true } } } },
+          },
+        },
+        answerKeys: {
+          where: { isActive: true },
+          orderBy: [{ isFrozen: 'desc' }, { version: 'desc' }],
+          take: 1,
+          include: { entries: true },
+        },
+      },
+    });
+    if (!exam) {
+      throw new NotFoundException('Examination not found for evaluation.');
+    }
+
+    const defaultSchoolName = exam.tenant?.name || 'Home School';
+
+    // Auto-clear all pending review flags across processed pages in chunks
+    const allPendingIds = rawPages
+      .flatMap((p) => p.responses)
+      .filter((r) => r.needsReview)
+      .map((r) => r.id);
+    if (allPendingIds.length > 0) {
+      for (let i = 0; i < allPendingIds.length; i += 500) {
+        const chunk = allPendingIds.slice(i, i + 500);
+        await this.prisma.omrScanResponse.updateMany({
+          where: { id: { in: chunk }, tenantId },
+          data: { needsReview: false },
+        });
+      }
+    }
+
+    const activeKeyEntries = new Map(
+      (exam.answerKeys?.[0]?.entries || []).map((e) => [e.examQuestionId, e])
+    );
+    const activeKeyPaperSetId = exam.answerKeys?.[0]?.paperSetId || null;
+    const eqById = new Map(exam.examQuestions.map((eq) => [eq.id, eq]));
+    const eqByNo = new Map(exam.examQuestions.map((eq) => [eq.questionNumber, eq]));
+
+    // Build inverse option permutation maps by paperSetCode -> examQuestionId
+    const inversePermBySetAndQ = new Map<string, Record<string, string>>();
+    for (const ps of exam.paperSets || []) {
+      const mapping = Array.isArray(ps.questionMapping) ? (ps.questionMapping as any[]) : [];
+      for (const m of mapping) {
+        if (m?.examQuestionId && m?.optionPermutation) {
+          inversePermBySetAndQ.set(
+            `${ps.setCode}:${m.examQuestionId}`,
+            invertOptionPermutation(m.optionPermutation)
+          );
+        }
+      }
+    }
+
+    const gradedPages = rawPages.map((page) => {
+      let correctCount = 0;
+      let incorrectCount = 0;
+      let unansweredCount = 0;
+      let obtainedMarks = 0;
+      let maxMarks = 0;
+      const setCode = page.paperSetCode || 'MASTER';
+
+      const questions = page.responses.map((resp) => {
+        const eq =
+          (resp.examQuestionId ? eqById.get(resp.examQuestionId) : undefined) ||
+          (resp.baseQuestionNumber ? eqByNo.get(resp.baseQuestionNumber) : undefined) ||
+          eqByNo.get(resp.printedQuestionNumber);
+
+        const keyEntry = eq ? activeKeyEntries.get(eq.id) : undefined;
+        const correctOptions: string[] = keyEntry?.correctOptionLabels?.length
+          ? keyEntry.correctOptionLabels.map((l) => l.trim().toUpperCase())
+          : (eq?.question?.options || [])
+              .filter((o) => o.isCorrect)
+              .map((o) => o.label.trim().toUpperCase());
+
+        const posMarks = Number(keyEntry?.correctMarks ?? eq?.marks ?? 1);
+        const negMarks = Number(keyEntry?.negativeMarks ?? eq?.negativeMarks ?? 0);
+        maxMarks += posMarks;
+
+        const rawMarked = (resp.finalOption || resp.detectedOption || '').trim().toUpperCase();
+        const inversePerm =
+          !activeKeyPaperSetId && eq
+            ? inversePermBySetAndQ.get(`${setCode}:${eq.id}`) || null
+            : null;
+        const canonicalLabels = canonicalizeOptionResponse(rawMarked, inversePerm);
+        const marked = canonicalLabels[0] || '';
+        const isBlank = canonicalLabels.length === 0;
+
+        let isCorrect = false;
+        let marksAwarded = 0;
+
+        if (isBlank) {
+          unansweredCount += 1;
+        } else if (correctOptions.includes(marked)) {
+          isCorrect = true;
+          correctCount += 1;
+          marksAwarded = posMarks;
+        } else {
+          incorrectCount += 1;
+          marksAwarded = -negMarks;
+        }
+        obtainedMarks += marksAwarded;
+
+        return {
+          printedQuestionNumber: resp.printedQuestionNumber,
+          markedOption: isBlank ? null : rawMarked,
+          correctOptions,
+          isCorrect,
+          isBlank,
+          marksAwarded: Number(marksAwarded.toFixed(2)),
+        };
+      });
+
+      const percentage =
+        maxMarks > 0 ? Number(((obtainedMarks / maxMarks) * 100).toFixed(2)) : 0;
+
+      return {
+        pageId: page.id,
+        pageIndex: page.pageIndex,
+        examId: exam.id,
+        examTitle: exam.title,
+        studentId: page.studentId,
+        studentExamId: page.studentExamId,
+        studentName: page.student
+          ? `${page.student.firstName} ${page.student.lastName}`.trim()
+          : `Page #${page.pageIndex}`,
+        admissionNo: page.student?.admissionNo || '-',
+        rollNo: page.student?.rollNo || '-',
+        gender: this.normalizeGenderBucket(page.student?.gender),
+        schoolName: (page.student?.externalSchoolName || '').trim() || defaultSchoolName,
+        classId: page.student?.section?.class?.id || exam.class?.id || null,
+        className: page.student?.section?.class?.name || options.classLabel || exam.class?.name || '-',
+        sectionName: page.student?.section?.name || '-',
+        paperSetCode: setCode,
+        correctCount,
+        incorrectCount,
+        unansweredCount,
+        obtainedMarks: Number(obtainedMarks.toFixed(2)),
+        maxMarks: Number(maxMarks.toFixed(2)),
+        percentage,
+        isPassed: percentage >= 33,
+        questions,
+      };
+    });
+
+    const sorted = [...gradedPages].sort((a, b) => {
+      if (b.percentage !== a.percentage) return b.percentage - a.percentage;
+      if (b.obtainedMarks !== a.obtainedMarks) return b.obtainedMarks - a.obtainedMarks;
+      if (a.incorrectCount !== b.incorrectCount) return a.incorrectCount - b.incorrectCount;
+      return String(a.admissionNo || '').localeCompare(String(b.admissionNo || ''));
+    });
+
+    const rankByPageId = new Map<string, number>();
+    let currentRank = 1;
+    sorted.forEach((s, idx) => {
+      if (idx > 0) {
+        const prev = sorted[idx - 1];
+        if (s.percentage !== prev.percentage || s.obtainedMarks !== prev.obtainedMarks) {
+          currentRank = idx + 1;
+        }
+      }
+      rankByPageId.set(s.pageId, currentRank);
+    });
+
+    const students = sorted.map((s) => ({
+      ...s,
+      rank: rankByPageId.get(s.pageId) || 1,
+      isBlankSheet: s.questions.length > 0 && s.unansweredCount === s.questions.length,
+    }));
+
+    let publishedCount = 0;
+    if (options.publish && students.length > 0) {
+      const validStudents = students.filter((s) => s.studentId && s.studentExamId);
+      if (validStudents.length > 0) {
+        const now = new Date();
+        await this.prisma.$transaction(
+          async (tx) => {
+            const latestEval = await tx.examEvaluation.findFirst({
+              where: { tenantId, examId: exam.id },
+              orderBy: { version: 'desc' },
+              select: { version: true },
+            });
+            const nextVersion = (latestEval?.version || 0) + 1;
+
+            const evaluation = await tx.examEvaluation.create({
+              data: {
+                tenantId,
+                examId: exam.id,
+                version: nextVersion,
+                answerKeyVersion: exam.answerKeys?.[0]?.version || 1,
+                answerKeySnapshot: {},
+                status: 'PUBLISHED',
+                evaluatedCount: validStudents.length,
+                approvedByUserId: actor.sub || null,
+                approvedAt: now,
+                publishedAt: now,
+              },
+            });
+
+            await tx.studentExamResult.updateMany({
+              where: { tenantId, examId: exam.id, isLatestPublished: true },
+              data: { isLatestPublished: false },
+            });
+
+            const resultRows = validStudents.map((st) => ({
+              tenantId,
+              examId: exam.id,
+              examEvaluationId: evaluation.id,
+              studentExamId: st.studentExamId!,
+              studentId: st.studentId!,
+              paperSetCode: st.paperSetCode,
+              scanPageId: st.pageId,
+              evaluationVersion: nextVersion,
+              answerKeyVersion: exam.answerKeys?.[0]?.version || 1,
+              sectionScores: [],
+              totalMarks: st.maxMarks,
+              maxMarks: st.maxMarks,
+              obtainedMarks: st.obtainedMarks,
+              percentage: st.percentage,
+              grade:
+                st.percentage >= 90
+                  ? 'A+'
+                  : st.percentage >= 80
+                  ? 'A'
+                  : st.percentage >= 70
+                  ? 'B'
+                  : st.percentage >= 60
+                  ? 'C'
+                  : st.percentage >= 40
+                  ? 'D'
+                  : 'F',
+              isPassed: st.percentage >= 33,
+              passingMarks: Number((st.maxMarks * 0.33).toFixed(2)),
+              correctCount: st.correctCount,
+              incorrectCount: st.incorrectCount,
+              unansweredCount: st.unansweredCount,
+              isPublished: true,
+              isLatestPublished: true,
+              publishedAt: now,
+            }));
+
+            for (let i = 0; i < resultRows.length; i += 500) {
+              await tx.studentExamResult.createMany({
+                data: resultRows.slice(i, i + 500),
+              });
+            }
+
+            await tx.resultPublication.updateMany({
+              where: { tenantId, examId: exam.id, isActive: true },
+              data: { isActive: false },
+            });
+            await tx.resultPublication.create({
+              data: {
+                tenantId,
+                examId: exam.id,
+                examEvaluationId: evaluation.id,
+                version: nextVersion,
+                isActive: true,
+                publishedByUserId: actor.sub || 'system',
+                summarySnapshot: {
+                  publishedCount: validStudents.length,
+                  source: options.publishSource || 'OMR_SCANNER',
+                },
+                notes: 'Published directly from OMR Scanner',
+              },
+            });
+
+            publishedCount = validStudents.length;
+          },
+          { timeout: 60000 }
+        );
+      }
+    }
+
+    return {
+      success: true,
+      published: Boolean(options.publish),
+      publishedCount,
+      school: {
+        name: exam.tenant?.name || 'School',
+        schoolCode: exam.tenant?.schoolCode || '',
+        city: exam.tenant?.city || '',
+        state: exam.tenant?.state || '',
+        logoUrl: exam.tenant?.logoUrl || null,
+      },
+      examTitle: exam.title,
+      subjectName: exam.subject?.name || '',
+      className: options.classLabel || exam.class?.name || '',
+      gradedCount: students.length,
+      students,
+    };
+  }
+
   /**
    * Grades ALL processed pages in an OMR Scan Job (single or multi-page PDF) against
    * the Exam's Answer Key, ranks students, and optionally publishes straight to Published Results.
@@ -1262,7 +2491,9 @@ export class OmrScannerService {
                 lastName: true,
                 admissionNo: true,
                 rollNo: true,
-                section: { select: { name: true, class: { select: { name: true } } } },
+                gender: true,
+                externalSchoolName: true,
+                section: { select: { name: true, class: { select: { id: true, name: true } } } },
               },
             },
             responses: { orderBy: { printedQuestionNumber: 'asc' } },
@@ -1274,260 +2505,384 @@ export class OmrScannerService {
       throw new NotFoundException(`OMR Scan Job "${scanJobId}" not found for this school.`);
     }
 
-    const exam = await this.prisma.exam.findFirst({
-      where: { id: job.examId, tenantId },
-      include: {
-        tenant: { select: { name: true, schoolCode: true, city: true, state: true, logoUrl: true } },
-        subject: { select: { name: true } },
-        class: { select: { name: true } },
-        examQuestions: {
-          orderBy: { questionNumber: 'asc' },
-          include: {
-            question: { include: { options: { select: { label: true, isCorrect: true } } } },
+    return this.scoreAndRankOmrPages(tenantId, job.examId, job.pages, actor, {
+      publish: options.publish,
+      publishSource: 'OMR_SCANNER',
+    });
+  }
+
+  /**
+   * Class-Wise On-Demand Result Checking & Evaluation:
+   * Consolidates the latest PROCESSED OMR sheet per student across all scan jobs belonging
+   * to a class, grades them cleanly with School + Gender breakdown, and optionally publishes.
+   */
+  async gradeClassBatch(
+    tenantId: string,
+    examId: string,
+    classId: string,
+    actor: JwtPayload,
+    options: { publish?: boolean } = {}
+  ) {
+    await assertExaminationsModuleEnabled(this.prisma, tenantId);
+    if (!examId?.trim() || !classId?.trim()) {
+      throw new BadRequestException('Both examId and classId are required.');
+    }
+
+    const [cls, pages] = await Promise.all([
+      this.prisma.class.findFirst({
+        where: { id: classId, tenantId },
+        select: { id: true, name: true },
+      }),
+      this.prisma.omrScanPage.findMany({
+        where: {
+          tenantId,
+          examId,
+          status: 'PROCESSED',
+          OR: [
+            { student: { section: { classId } } },
+            { AND: [{ studentId: null }, { scanJob: { classId } }] },
+          ],
+        },
+        orderBy: [{ createdAt: 'desc' }, { pageIndex: 'asc' }],
+        include: {
+          student: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              admissionNo: true,
+              rollNo: true,
+              gender: true,
+              recordType: true,
+              externalSchoolName: true,
+              section: { select: { name: true, class: { select: { id: true, name: true } } } },
+            },
           },
+          responses: { orderBy: { printedQuestionNumber: 'asc' } },
         },
-        answerKeys: {
-          where: { isActive: true },
-          orderBy: { version: 'desc' },
-          take: 1,
-          include: { entries: true },
-        },
+      }),
+    ]);
+
+    // Deduplicate: keep only the newest PROCESSED page per unique student (or page id if unmapped)
+    const dedupedPages: typeof pages = [];
+    const seenKeys = new Set<string>();
+    for (const p of pages) {
+      const key = p.studentExamId || p.studentId || p.id;
+      if (seenKeys.has(key)) continue;
+      seenKeys.add(key);
+      dedupedPages.push(p);
+    }
+
+    const result = await this.scoreAndRankOmrPages(
+      tenantId,
+      examId,
+      dedupedPages,
+      actor,
+      {
+        publish: options.publish,
+        classLabel: cls?.name || undefined,
+        publishSource: 'OMR_CLASS_HUB',
+      }
+    );
+
+    if (options.publish && result.publishedCount > 0) {
+      await this.prisma.omrTeacherDuty.updateMany({
+        where: { tenantId, examId, classId },
+        data: { status: 'EVALUATED' },
+      });
+    }
+
+    return {
+      ...result,
+      classId,
+    };
+  }
+
+  /**
+   * Consolidated Multi-Exam Dual Merit Engine (Class-Wise Top 3 + Final Overall Top 3):
+   * Evaluates every student across selected class-level exams strictly against their own
+   * Exam's Answer Key, then ranks both within each Class (Class Top 3) and across ALL
+   * participating students combined (Final Overall Top 3).
+   */
+  async computeConsolidatedMerit(
+    tenantId: string,
+    actor: JwtPayload,
+    body: { examIds?: string[]; publish?: boolean } = {}
+  ) {
+    await assertExaminationsModuleEnabled(this.prisma, tenantId);
+
+    const requestedIds = Array.isArray(body?.examIds)
+      ? Array.from(new Set(body.examIds.map((id) => String(id || '').trim()).filter(Boolean)))
+      : [];
+
+    const examWhere: any = { tenantId };
+    if (requestedIds.length > 0) {
+      examWhere.id = { in: requestedIds };
+    } else {
+      examWhere.status = { in: ['PUBLISHED', 'COMPLETED'] };
+    }
+
+    const targetExams = await this.prisma.exam.findMany({
+      where: examWhere,
+      orderBy: [{ createdAt: 'desc' }],
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        classId: true,
+        class: { select: { id: true, name: true } },
+        subject: { select: { name: true } },
       },
     });
-    if (!exam) {
-      throw new NotFoundException('Examination not found for this scan job.');
+
+    if (targetExams.length === 0) {
+      throw new NotFoundException('No examinations found for consolidated merit calculation.');
     }
 
-    // Auto-clear all pending review flags across processed pages
-    const allPendingIds = job.pages
-      .flatMap((p) => p.responses)
-      .filter((r) => r.needsReview)
-      .map((r) => r.id);
-    if (allPendingIds.length > 0) {
-      await this.prisma.omrScanResponse.updateMany({
-        where: { id: { in: allPendingIds }, tenantId },
-        data: { needsReview: false },
+    const allGradedStudents: Array<{
+      pageId: string;
+      examId: string;
+      examTitle: string;
+      studentId: string | null;
+      studentExamId: string | null;
+      studentName: string;
+      admissionNo: string;
+      rollNo: string;
+      gender: 'BOY' | 'GIRL' | 'OTHER';
+      schoolName: string;
+      classId: string | null;
+      className: string;
+      sectionName: string;
+      paperSetCode: string;
+      correctCount: number;
+      incorrectCount: number;
+      unansweredCount: number;
+      obtainedMarks: number;
+      maxMarks: number;
+      percentage: number;
+      isPassed: boolean;
+      isBlankSheet: boolean;
+      classRank: number;
+      overallRank: number;
+    }> = [];
+
+    const examSummaries: Array<{
+      examId: string;
+      examTitle: string;
+      className: string;
+      gradedCount: number;
+      publishedCount: number;
+      avgPct: number;
+    }> = [];
+
+    let totalPublishedCount = 0;
+
+    for (const ex of targetExams) {
+      const pages = await this.prisma.omrScanPage.findMany({
+        where: {
+          tenantId,
+          examId: ex.id,
+          status: 'PROCESSED',
+        },
+        orderBy: [{ createdAt: 'desc' }, { pageIndex: 'asc' }],
+        include: {
+          student: {
+            select: {
+              id: true,
+              firstName: true,
+              lastName: true,
+              admissionNo: true,
+              rollNo: true,
+              gender: true,
+              recordType: true,
+              externalSchoolName: true,
+              section: {
+                select: {
+                  name: true,
+                  class: { select: { id: true, name: true } },
+                },
+              },
+            },
+          },
+          responses: { orderBy: { printedQuestionNumber: 'asc' } },
+        },
       });
-    }
 
-    const activeKeyEntries = new Map(
-      (exam.answerKeys?.[0]?.entries || []).map((e) => [e.examQuestionId, e])
-    );
-    const eqById = new Map(exam.examQuestions.map((eq) => [eq.id, eq]));
-    const eqByNo = new Map(exam.examQuestions.map((eq) => [eq.questionNumber, eq]));
-
-    const gradedPages = job.pages.map((page) => {
-      let correctCount = 0;
-      let incorrectCount = 0;
-      let unansweredCount = 0;
-      let obtainedMarks = 0;
-      let maxMarks = 0;
-
-      const questions = page.responses.map((resp) => {
-        const eq =
-          (resp.examQuestionId ? eqById.get(resp.examQuestionId) : undefined) ||
-          (resp.baseQuestionNumber ? eqByNo.get(resp.baseQuestionNumber) : undefined) ||
-          eqByNo.get(resp.printedQuestionNumber);
-
-        const keyEntry = eq ? activeKeyEntries.get(eq.id) : undefined;
-        const correctOptions: string[] = keyEntry?.correctOptionLabels?.length
-          ? keyEntry.correctOptionLabels.map((l) => l.trim().toUpperCase())
-          : (eq?.question?.options || [])
-              .filter((o) => o.isCorrect)
-              .map((o) => o.label.trim().toUpperCase());
-
-        const posMarks = Number(keyEntry?.correctMarks ?? eq?.marks ?? 1);
-        const negMarks = Number(keyEntry?.negativeMarks ?? eq?.negativeMarks ?? 0);
-        maxMarks += posMarks;
-
-        const marked = (resp.finalOption || resp.detectedOption || '').trim().toUpperCase();
-        const isBlank = !marked || marked === 'BLANK';
-
-        let isCorrect = false;
-        let marksAwarded = 0;
-
-        if (isBlank) {
-          unansweredCount += 1;
-        } else if (correctOptions.includes(marked)) {
-          isCorrect = true;
-          correctCount += 1;
-          marksAwarded = posMarks;
-        } else {
-          incorrectCount += 1;
-          marksAwarded = -negMarks;
-        }
-        obtainedMarks += marksAwarded;
-
-        return {
-          printedQuestionNumber: resp.printedQuestionNumber,
-          markedOption: isBlank ? null : marked,
-          correctOptions,
-          isCorrect,
-          isBlank,
-          marksAwarded: Number(marksAwarded.toFixed(2)),
-        };
-      });
-
-      const percentage =
-        maxMarks > 0 ? Number(((obtainedMarks / maxMarks) * 100).toFixed(2)) : 0;
-
-      return {
-        pageId: page.id,
-        pageIndex: page.pageIndex,
-        studentId: page.studentId,
-        studentExamId: page.studentExamId,
-        studentName: page.student
-          ? `${page.student.firstName} ${page.student.lastName}`.trim()
-          : `Page #${page.pageIndex}`,
-        admissionNo: page.student?.admissionNo || '-',
-        rollNo: page.student?.rollNo || '-',
-        className: page.student?.section?.class?.name || exam.class?.name || '-',
-        sectionName: page.student?.section?.name || '-',
-        paperSetCode: page.paperSetCode || 'MASTER',
-        correctCount,
-        incorrectCount,
-        unansweredCount,
-        obtainedMarks: Number(obtainedMarks.toFixed(2)),
-        maxMarks: Number(maxMarks.toFixed(2)),
-        percentage,
-        questions,
-      };
-    });
-
-    // Sort descending by percentage -> obtainedMarks -> fewer wrong -> admissionNo
-    const sorted = [...gradedPages].sort((a, b) => {
-      if (b.percentage !== a.percentage) return b.percentage - a.percentage;
-      if (b.obtainedMarks !== a.obtainedMarks) return b.obtainedMarks - a.obtainedMarks;
-      if (a.incorrectCount !== b.incorrectCount) return a.incorrectCount - b.incorrectCount;
-      return String(a.admissionNo || '').localeCompare(String(b.admissionNo || ''));
-    });
-
-    // Standard competition ranking (1, 1, 3)
-    const rankByPageId = new Map<string, number>();
-    let currentRank = 1;
-    sorted.forEach((s, idx) => {
-      if (idx > 0) {
-        const prev = sorted[idx - 1];
-        if (s.percentage !== prev.percentage || s.obtainedMarks !== prev.obtainedMarks) {
-          currentRank = idx + 1;
-        }
+      const dedupedPages: typeof pages = [];
+      const seenKeys = new Set<string>();
+      for (const p of pages) {
+        const key = p.studentExamId || p.studentId || p.id;
+        if (seenKeys.has(key)) continue;
+        seenKeys.add(key);
+        dedupedPages.push(p);
       }
-      rankByPageId.set(s.pageId, currentRank);
-    });
 
-    const students = sorted.map((s) => ({
-      ...s,
-      rank: rankByPageId.get(s.pageId) || 1,
-      isBlankSheet: s.questions.length > 0 && s.unansweredCount === s.questions.length,
-    }));
+      if (dedupedPages.length === 0) {
+        examSummaries.push({
+          examId: ex.id,
+          examTitle: ex.title,
+          className: ex.class?.name || '-',
+          gradedCount: 0,
+          publishedCount: 0,
+          avgPct: 0,
+        });
+        continue;
+      }
 
-    let publishedCount = 0;
-    if (options.publish && students.length > 0) {
-      const validStudents = students.filter((s) => s.studentId && s.studentExamId);
-      if (validStudents.length > 0) {
-        await this.prisma.$transaction(async (tx) => {
-          const latestEval = await tx.examEvaluation.findFirst({
-            where: { tenantId, examId: exam.id },
-            orderBy: { version: 'desc' },
-            select: { version: true },
-          });
-          const nextVersion = (latestEval?.version || 0) + 1;
+      const examResult = await this.scoreAndRankOmrPages(
+        tenantId,
+        ex.id,
+        dedupedPages,
+        actor,
+        {
+          publish: Boolean(body?.publish),
+          classLabel: ex.class?.name || undefined,
+          publishSource: 'CONSOLIDATED_MERIT_HUB',
+        }
+      );
 
-          const evaluation = await tx.examEvaluation.create({
-            data: {
-              tenantId,
-              examId: exam.id,
-              version: nextVersion,
-              answerKeyVersion: exam.answerKeys?.[0]?.version || 1,
-              answerKeySnapshot: {},
-              status: 'PUBLISHED',
-              evaluatedCount: validStudents.length,
-              approvedByUserId: actor.sub || null,
-              approvedAt: new Date(),
-              publishedAt: new Date(),
-            },
-          });
+      if (body?.publish && examResult.publishedCount > 0) {
+        await this.prisma.omrTeacherDuty.updateMany({
+          where: { tenantId, examId: ex.id },
+          data: { status: 'EVALUATED' },
+        });
+      }
 
-          for (const st of validStudents) {
-            await tx.studentExamResult.create({
-              data: {
-                tenantId,
-                examId: exam.id,
-                examEvaluationId: evaluation.id,
-                studentExamId: st.studentExamId!,
-                studentId: st.studentId!,
-                paperSetCode: st.paperSetCode,
-                evaluationVersion: nextVersion,
-                answerKeyVersion: exam.answerKeys?.[0]?.version || 1,
-                sectionScores: [],
-                totalMarks: st.maxMarks,
-                maxMarks: st.maxMarks,
-                obtainedMarks: st.obtainedMarks,
-                percentage: st.percentage,
-                grade:
-                  st.percentage >= 90
-                    ? 'A+'
-                    : st.percentage >= 80
-                    ? 'A'
-                    : st.percentage >= 70
-                    ? 'B'
-                    : st.percentage >= 60
-                    ? 'C'
-                    : st.percentage >= 40
-                    ? 'D'
-                    : 'F',
-                isPassed: st.percentage >= 33,
-                passingMarks: Number((st.maxMarks * 0.33).toFixed(2)),
-                correctCount: st.correctCount,
-                incorrectCount: st.incorrectCount,
-                unansweredCount: st.unansweredCount,
-                isPublished: true,
-                publishedAt: new Date(),
-              },
-            });
-          }
+      totalPublishedCount += examResult.publishedCount;
+      const pctSum = examResult.students.reduce((sum, st) => sum + st.percentage, 0);
+      examSummaries.push({
+        examId: ex.id,
+        examTitle: ex.title,
+        className: ex.class?.name || '-',
+        gradedCount: examResult.students.length,
+        publishedCount: examResult.publishedCount,
+        avgPct: examResult.students.length
+          ? Number((pctSum / examResult.students.length).toFixed(2))
+          : 0,
+      });
 
-          await tx.resultPublication.updateMany({
-            where: { tenantId, examId: exam.id, isActive: true },
-            data: { isActive: false },
-          });
-          await tx.resultPublication.create({
-            data: {
-              tenantId,
-              examId: exam.id,
-              examEvaluationId: evaluation.id,
-              version: nextVersion,
-              isActive: true,
-              publishedByUserId: actor.sub || 'system',
-              summarySnapshot: {
-                publishedCount: validStudents.length,
-                source: 'OMR_SCANNER',
-              },
-              notes: 'Published directly from OMR Scanner',
-            },
-          });
-
-          publishedCount = validStudents.length;
+      for (const st of examResult.students) {
+        allGradedStudents.push({
+          pageId: st.pageId,
+          examId: st.examId,
+          examTitle: st.examTitle,
+          studentId: st.studentId,
+          studentExamId: st.studentExamId,
+          studentName: st.studentName,
+          admissionNo: st.admissionNo,
+          rollNo: st.rollNo,
+          gender: st.gender,
+          schoolName: st.schoolName,
+          classId: st.classId,
+          className: st.className,
+          sectionName: st.sectionName,
+          paperSetCode: st.paperSetCode,
+          correctCount: st.correctCount,
+          incorrectCount: st.incorrectCount,
+          unansweredCount: st.unansweredCount,
+          obtainedMarks: st.obtainedMarks,
+          maxMarks: st.maxMarks,
+          percentage: st.percentage,
+          isPassed: st.isPassed,
+          isBlankSheet: st.isBlankSheet,
+          classRank: 1,
+          overallRank: 1,
         });
       }
     }
 
+    const compareMerit = (
+      a: (typeof allGradedStudents)[number],
+      b: (typeof allGradedStudents)[number]
+    ) => {
+      if (b.percentage !== a.percentage) return b.percentage - a.percentage;
+      if (b.obtainedMarks !== a.obtainedMarks) return b.obtainedMarks - a.obtainedMarks;
+      if (a.incorrectCount !== b.incorrectCount) return a.incorrectCount - b.incorrectCount;
+      return String(a.admissionNo || '').localeCompare(String(b.admissionNo || ''));
+    };
+
+    // 1. Overall combined merit across ALL selected exams & classes
+    const overallSorted = [...allGradedStudents].sort(compareMerit);
+    let currentOverallRank = 1;
+    overallSorted.forEach((s, idx) => {
+      if (idx > 0) {
+        const prev = overallSorted[idx - 1];
+        if (s.percentage !== prev.percentage || s.obtainedMarks !== prev.obtainedMarks) {
+          currentOverallRank = idx + 1;
+        }
+      }
+      s.overallRank = currentOverallRank;
+    });
+
+    // 2. Class-wise grouping & Top 3 per class
+    const byClass = new Map<string, typeof overallSorted>();
+    for (const s of overallSorted) {
+      const clsKey = s.className || 'Unassigned';
+      const arr = byClass.get(clsKey) || [];
+      arr.push(s);
+      byClass.set(clsKey, arr);
+    }
+
+    const classSummaries = Array.from(byClass.entries())
+      .map(([className, list]) => {
+        const classSorted = [...list].sort(compareMerit);
+        let cRank = 1;
+        classSorted.forEach((s, idx) => {
+          if (idx > 0) {
+            const prev = classSorted[idx - 1];
+            if (s.percentage !== prev.percentage || s.obtainedMarks !== prev.obtainedMarks) {
+              cRank = idx + 1;
+            }
+          }
+          s.classRank = cRank;
+        });
+
+        const passedCount = classSorted.filter((s) => s.isPassed).length;
+        const avgPct = classSorted.length
+          ? Number(
+              (classSorted.reduce((sum, s) => sum + s.percentage, 0) / classSorted.length).toFixed(2)
+            )
+          : 0;
+
+        return {
+          className,
+          totalStudents: classSorted.length,
+          passedCount,
+          boysCount: classSorted.filter((s) => s.gender === 'BOY').length,
+          girlsCount: classSorted.filter((s) => s.gender === 'GIRL').length,
+          avgPct,
+          topScorePct: classSorted[0]?.percentage ?? 0,
+          classTop3: classSorted.slice(0, 3),
+        };
+      })
+      .sort((a, b) =>
+        a.className.localeCompare(b.className, undefined, { numeric: true })
+      );
+
+    const overallTop3 = overallSorted.slice(0, 3);
+    const schools = Array.from(
+      new Set(overallSorted.map((s) => s.schoolName).filter(Boolean))
+    ).sort();
+
     return {
       success: true,
-      published: Boolean(options.publish),
-      publishedCount,
-      school: {
-        name: exam.tenant?.name || 'School',
-        schoolCode: exam.tenant?.schoolCode || '',
-        city: exam.tenant?.city || '',
-        state: exam.tenant?.state || '',
-        logoUrl: exam.tenant?.logoUrl || null,
-      },
-      examTitle: exam.title,
-      subjectName: exam.subject?.name || '',
-      className: exam.class?.name || '',
-      gradedCount: students.length,
-      students,
+      published: Boolean(body?.publish),
+      publishedCount: totalPublishedCount,
+      totalStudents: overallSorted.length,
+      passedCount: overallSorted.filter((s) => s.isPassed).length,
+      boysCount: overallSorted.filter((s) => s.gender === 'BOY').length,
+      girlsCount: overallSorted.filter((s) => s.gender === 'GIRL').length,
+      avgPct: overallSorted.length
+        ? Number(
+            (overallSorted.reduce((sum, s) => sum + s.percentage, 0) / overallSorted.length).toFixed(2)
+          )
+        : 0,
+      examCount: targetExams.length,
+      examSummaries,
+      schools,
+      overallTop3,
+      classSummaries,
+      students: overallSorted,
     };
   }
 

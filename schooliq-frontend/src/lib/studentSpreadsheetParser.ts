@@ -69,6 +69,8 @@ const HEADER_ALIAS_MAP: Record<string, keyof ParsedStudentRow> = {
   rollnumber: "rollNo",
   gender: "gender",
   sex: "gender",
+  mf: "gender",
+  boygirl: "gender",
   dob: "dateOfBirth",
   dateofbirth: "dateOfBirth",
   birthdate: "dateOfBirth",
@@ -79,10 +81,46 @@ const HEADER_ALIAS_MAP: Record<string, keyof ParsedStudentRow> = {
   schoolname: "externalSchoolName",
   externalschool: "externalSchoolName",
   externalschoolname: "externalSchoolName",
+  fromschool: "externalSchoolName",
+  schoolcollege: "externalSchoolName",
+  schoolacademy: "externalSchoolName",
+  schoolinstitution: "externalSchoolName",
   institution: "externalSchoolName",
   institutename: "externalSchoolName",
+  college: "externalSchoolName",
+  academy: "externalSchoolName",
+  coaching: "externalSchoolName",
+  vidyalaya: "externalSchoolName",
+  org: "externalSchoolName",
+  organization: "externalSchoolName",
   center: "externalSchoolName",
+  centre: "externalSchoolName",
+  centername: "externalSchoolName",
+  centrename: "externalSchoolName",
 };
+
+export const STUDENT_IMPORT_FIELD_OPTIONS: Array<{
+  value: "" | keyof ParsedStudentRow;
+  label: string;
+}> = [
+  { value: "", label: "Ignore Column" },
+  { value: "studentName", label: "Student Name" },
+  { value: "firstName", label: "First Name" },
+  { value: "lastName", label: "Last Name" },
+  { value: "className", label: "Class" },
+  { value: "sectionName", label: "Section" },
+  { value: "externalSchoolName", label: "Participating / External School" },
+  { value: "gender", label: "Gender (Boy/Girl)" },
+  { value: "rollNo", label: "Roll No" },
+  { value: "admissionNo", label: "Admission / Reg No" },
+  { value: "fatherName", label: "Father / Guardian Name" },
+  { value: "motherName", label: "Mother Name" },
+  { value: "guardianMobile", label: "Mobile / Phone" },
+  { value: "guardianEmail", label: "Email" },
+  { value: "dateOfBirth", label: "Date of Birth" },
+  { value: "houseName", label: "House" },
+  { value: "category", label: "Category" },
+];
 
 function normalizeHeaderKey(raw: string): string {
   return raw
@@ -116,18 +154,22 @@ function parseDelimitedLine(line: string, delimiter: string): string[] {
   return cells;
 }
 
-export function parseTabularStudentsText(rawText: string): {
+export function parseTabularStudentsText(
+  rawText: string,
+  columnOverrides?: Record<number, keyof ParsedStudentRow | "IGNORE" | "">
+): {
   headers: string[];
+  mappedFields: Array<keyof ParsedStudentRow | null>;
   rows: ParsedStudentRow[];
 } {
   const clean = rawText.replace(/^\uFEFF/, "").trim();
-  if (!clean) return { headers: [], rows: [] };
+  if (!clean) return { headers: [], mappedFields: [], rows: [] };
 
   const lines = clean
     .split(/\r?\n/)
     .map((l) => l.trimEnd())
     .filter((l) => l.trim().length > 0);
-  if (lines.length < 2) return { headers: [], rows: [] };
+  if (lines.length < 2) return { headers: [], mappedFields: [], rows: [] };
 
   // Find actual header row across top 5 non-empty lines (handles templates with title banner in row 1)
   let headerRowIdx = 0;
@@ -152,9 +194,14 @@ export function parseTabularStudentsText(rawText: string): {
   }
 
   const rawHeaders = bestHeaders;
-  const mappedFields = rawHeaders.map(
-    (h) => HEADER_ALIAS_MAP[normalizeHeaderKey(h)] || null
-  );
+  const mappedFields: Array<keyof ParsedStudentRow | null> = rawHeaders.map((h, idx) => {
+    if (columnOverrides && Object.prototype.hasOwnProperty.call(columnOverrides, idx)) {
+      const ov = columnOverrides[idx];
+      if (!ov || ov === "IGNORE") return null;
+      return ov;
+    }
+    return HEADER_ALIAS_MAP[normalizeHeaderKey(h)] || null;
+  });
 
   const rows: ParsedStudentRow[] = [];
   for (let i = headerRowIdx + 1; i < lines.length; i += 1) {
@@ -176,7 +223,24 @@ export function parseTabularStudentsText(rawText: string): {
     rows.push(entry);
   }
 
-  return { headers: rawHeaders, rows };
+  return { headers: rawHeaders, mappedFields, rows };
+}
+
+export function normalizePreviewGenderBucket(
+  raw?: string | null
+): "BOY" | "GIRL" | "UNSPECIFIED" {
+  const g = String(raw || "")
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "");
+  if (!g) return "UNSPECIFIED";
+  if (["F", "FEMALE", "GIRL", "GIRLS", "G", "MS", "MRS", "MISS", "WOMAN"].includes(g)) {
+    return "GIRL";
+  }
+  if (["M", "MALE", "BOY", "BOYS", "B", "MR", "MAN"].includes(g)) {
+    return "BOY";
+  }
+  return "UNSPECIFIED";
 }
 
 export async function readSpreadsheetFileToTabularText(file: File): Promise<string> {

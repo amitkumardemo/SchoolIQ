@@ -476,6 +476,11 @@ export interface OmrScanPageDto {
 export interface OmrScanJobDto {
   id: string;
   examId: string;
+  classId?: string | null;
+  dutyId?: string | null;
+  assignedClass?: string | null;
+  uploadedByName?: string;
+  uploadedByEmail?: string | null;
   originalFileName: string;
   mimeType: string;
   fileSizeBytes: number;
@@ -794,5 +799,129 @@ export interface StudentPublishedResultDto {
     marksAwarded: number;
     feedback?: string | null;
   }>;
+}
+
+export interface OmrHubExamOption {
+  id: string;
+  title: string;
+  paperCode?: string | null;
+  status: ExamStatus;
+  examDate?: string | null;
+  classId: string;
+  maxMarks?: number;
+  passingMarks?: number;
+  class?: { id: string; name: string } | null;
+  subject?: { id: string; name: string; code: string } | null;
+}
+
+export interface OmrHubTeacherDto {
+  dutyId: string;
+  teacherId: string;
+  teacherName: string;
+  teacherEmail: string;
+  status: string;
+  uploadedCount: number;
+  scanCount: number;
+  lastUploadedAt?: string | null;
+}
+
+export interface OmrHubSchoolStatDto {
+  schoolName: string;
+  totalCount: number;
+  uploadedCount: number;
+  pendingCount: number;
+  boysCount: number;
+  girlsCount: number;
+  otherCount?: number;
+}
+
+export interface OmrHubStudentDto {
+  id: string;
+  name: string;
+  admissionNo: string;
+  rollNo?: string | null;
+  gender: "BOY" | "GIRL" | "OTHER";
+  rawGender?: string;
+  schoolName: string;
+  externalSchoolName?: string | null;
+  sectionName: string;
+  classId: string;
+  className: string;
+  paperSetCode?: string | null;
+  recordType?: string;
+  uploaded: boolean;
+}
+
+export interface OmrHubMissingStudentDto {
+  id: string;
+  name: string;
+  admissionNo: string;
+  rollNo?: string | null;
+  gender: "BOY" | "GIRL" | "OTHER";
+  schoolName: string;
+  sectionName: string;
+}
+
+export interface OmrHubScanSummaryDto {
+  id: string;
+  originalFileName: string;
+  status: OmrScanJobStatus;
+  totalPages: number;
+  processedPages: number;
+  flaggedPages: number;
+  failedPages: number;
+  uploadedByName: string;
+  uploadedByEmail?: string | null;
+  createdAt: string;
+  completedAt?: string | null;
+}
+
+export interface OmrHubClassSummaryDto {
+  classId: string;
+  className: string;
+  teachers: OmrHubTeacherDto[];
+  totalStudents: number;
+  uploadedStudents: number;
+  pendingStudents: number;
+  flaggedPages: number;
+  failedPages: number;
+  boysTotal: number;
+  girlsTotal: number;
+  otherTotal: number;
+  boysUploaded: number;
+  girlsUploaded: number;
+  otherUploaded: number;
+  schools: OmrHubSchoolStatDto[];
+  missingStudents: OmrHubMissingStudentDto[];
+  students?: OmrHubStudentDto[];
+  scans: OmrHubScanSummaryDto[];
+  evaluation: {
+    evaluatedCount: number;
+    passedCount: number;
+    avgPercentage: number;
+    latestVersion: number | null;
+    status: "PUBLISHED" | "READY" | "PENDING";
+  };
+}
+
+export interface OmrCentralHubResponseDto {
+  exams: OmrHubExamOption[];
+  selectedExam: OmrHubExamOption | null;
+  totals: {
+    totalClasses: number;
+    totalStudents: number;
+    uploadedStudents: number;
+    pendingStudents: number;
+    flaggedPages: number;
+    boysTotal: number;
+    girlsTotal: number;
+    otherTotal: number;
+    boysUploaded: number;
+    girlsUploaded: number;
+    otherUploaded?: number;
+    schoolCount: number;
+  };
+  schools: OmrHubSchoolStatDto[];
+  classes: OmrHubClassSummaryDto[];
 }
 

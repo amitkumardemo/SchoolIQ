@@ -1109,8 +1109,8 @@ export const QuestionPaperDesignerView: React.FC = () => {
                       onClick={() => setActiveSectionId(sec.id)}
                       className={`flex w-full items-center justify-between rounded-lg border px-2.5 py-1.5 text-left text-xs transition-colors ${
                         active
-                          ? "border-blue-500 bg-blue-50/70 text-blue-900"
-                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                          ? "border-blue-500 bg-blue-50/70 dark:bg-blue-500/20 text-blue-900 dark:text-sky-300"
+                          : "border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182542]"
                       }`}
                     >
                       <span className="truncate font-semibold">
@@ -1444,8 +1444,8 @@ export const QuestionPaperDesignerView: React.FC = () => {
                                         key={opt.id || opt.label}
                                         className={`truncate rounded border px-2 py-1 text-[11px] ${
                                           opt.isCorrect
-                                            ? "border-emerald-200 bg-emerald-50/70 text-emerald-900"
-                                            : "border-slate-200 bg-white text-slate-600"
+                                            ? "border-emerald-200 dark:border-emerald-500/40 bg-emerald-50/70 dark:bg-emerald-500/15 text-emerald-900 dark:text-emerald-300"
+                                            : "border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] text-slate-600 dark:text-slate-300"
                                         }`}
                                       >
                                         <strong>({opt.label})</strong> {opt.optionText}
@@ -1475,7 +1475,7 @@ export const QuestionPaperDesignerView: React.FC = () => {
                                           void handleUpdateExamQuestion(eq.id, { marks: val });
                                         }
                                       }}
-                                      className="w-14 rounded border border-slate-200 px-1.5 py-0.5 text-xs text-slate-900 disabled:bg-slate-50"
+                                      className="w-14 rounded border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] px-1.5 py-0.5 text-xs text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-[#182542] dark:disabled:text-slate-300"
                                     />
                                   </label>
 
@@ -1500,7 +1500,7 @@ export const QuestionPaperDesignerView: React.FC = () => {
                                           });
                                         }
                                       }}
-                                      className="w-14 rounded border border-slate-200 px-1.5 py-0.5 text-xs text-slate-900 disabled:bg-slate-50"
+                                      className="w-14 rounded border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] px-1.5 py-0.5 text-xs text-slate-900 dark:text-slate-100 disabled:bg-slate-50 dark:disabled:bg-[#182542] dark:disabled:text-slate-300"
                                     />
                                   </label>
 
@@ -1527,7 +1527,7 @@ export const QuestionPaperDesignerView: React.FC = () => {
                                           sectionId: e.target.value,
                                         })
                                       }
-                                      className="rounded border border-slate-200 bg-white px-1.5 py-0.5 text-[11px]"
+                                      className="rounded border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] px-1.5 py-0.5 text-[11px] text-slate-800 dark:text-slate-100"
                                       aria-label={`Section for question ${idx + 1}`}
                                     >
                                       {exam.sections.map((s) => (

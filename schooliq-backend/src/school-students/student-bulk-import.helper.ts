@@ -43,6 +43,7 @@ export interface BulkImportStudentsDto {
   defaultClassName?: string;
   defaultSectionName?: string;
   defaultSessionName?: string;
+  defaultExternalSchoolName?: string;
   branchName?: string;
   assignToExamId?: string;
   distributePaperSets?: boolean;
@@ -51,7 +52,7 @@ export interface BulkImportStudentsDto {
   expoCampaign?: string;
 }
 
-const MAX_BULK_IMPORT_ROWS = 500;
+const MAX_BULK_IMPORT_ROWS = 1000;
 
 function parseFlexibleDob(raw?: string | null): Date | 'INVALID' {
   const value = String(raw || '').trim();
@@ -76,10 +77,18 @@ function parseFlexibleDob(raw?: string | null): Date | 'INVALID' {
 }
 
 function normalizeImportedGender(raw?: string | null): 'MALE' | 'FEMALE' | 'OTHER' {
-  const g = String(raw || '').trim().toUpperCase();
-  if (g === 'F' || g === 'FEMALE' || g === 'GIRL') return 'FEMALE';
-  if (g === 'O' || g === 'OTHER') return 'OTHER';
-  return 'MALE';
+  const g = String(raw || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[^A-Z]/g, '');
+  if (!g) return 'OTHER';
+  if (['F', 'FEMALE', 'GIRL', 'GIRLS', 'G', 'MS', 'MRS', 'MISS', 'WOMAN'].includes(g)) {
+    return 'FEMALE';
+  }
+  if (['M', 'MALE', 'BOY', 'BOYS', 'B', 'MR', 'MAN'].includes(g)) {
+    return 'MALE';
+  }
+  return 'OTHER';
 }
 
 export async function executeStudentBulkImport(
@@ -105,6 +114,7 @@ export async function executeStudentBulkImport(
 
   const defaultClassName = String(body?.defaultClassName || '').trim();
   const defaultSectionName = String(body?.defaultSectionName || 'A').trim() || 'A';
+  const defaultExternalSchool = String(body?.defaultExternalSchoolName || '').trim() || null;
   const assignToExamId = String(body?.assignToExamId || '').trim() || null;
   const distributePaperSets = body?.distributePaperSets !== false;
   const expoCampaign = String(body?.expoCampaign || '').trim() || null;
@@ -282,7 +292,7 @@ export async function executeStudentBulkImport(
           houseName: String(row.houseName || '').trim() || null,
           category: String(row.category || '').trim() || null,
           externalSchoolName:
-            String(row.externalSchoolName || '').trim() || null,
+            String(row.externalSchoolName || '').trim() || defaultExternalSchool,
           registrationType:
             String(row.registrationType || sourceLabel).trim() || sourceLabel,
         });
@@ -374,7 +384,7 @@ export async function executeStudentBulkImport(
           sectionId: secMeta.sectionId,
           recordType,
           expoCampaign: isExpoCandidate ? expoCampaign || sourceLabel : null,
-          externalSchoolName: isExpoCandidate ? item.externalSchoolName : null,
+          externalSchoolName: item.externalSchoolName,
           admissionNo,
           rollNo: item.rollNo,
           firstName: item.firstName,

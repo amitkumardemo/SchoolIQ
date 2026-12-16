@@ -522,6 +522,60 @@ export class ExaminationsController {
     return this.omrScannerService.ingestScanUpload(tenantId, user, file, body);
   }
 
+  @Get('omr/central-hub')
+  @Roles(...EXAM_STAFF_ROLES)
+  async getCentralOmrHub(
+    @CurrentUser() user: JwtPayload,
+    @Query('examId') examId?: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = resolveSchoolTenantId(user, queryTenantId);
+    return this.omrScannerService.getCentralOmrHub(tenantId, examId);
+  }
+
+  @Patch('omr/students/quick-meta')
+  @Roles(...EXAM_STAFF_ROLES)
+  @HttpCode(HttpStatus.OK)
+  async quickUpdateOmrStudentsMeta(
+    @CurrentUser() user: JwtPayload,
+    @Body() body: any
+  ) {
+    const tenantId = resolveSchoolTenantId(user, body?.tenantId);
+    return this.omrScannerService.bulkUpdateStudentMeta(tenantId, user, body);
+  }
+
+  @Post('omr/classes/:classId/results')
+  @Roles(...EXAM_STAFF_ROLES)
+  @HttpCode(HttpStatus.OK)
+  async gradeClassOmrBatch(
+    @CurrentUser() user: JwtPayload,
+    @Param('classId') classId: string,
+    @Body() body: any
+  ) {
+    const tenantId = resolveSchoolTenantId(user, body?.tenantId);
+    return this.omrScannerService.gradeClassBatch(
+      tenantId,
+      String(body?.examId || ''),
+      classId,
+      user,
+      { publish: Boolean(body?.publish) }
+    );
+  }
+
+  @Post('omr/consolidated-merit')
+  @Roles(...EXAM_STAFF_ROLES)
+  @HttpCode(HttpStatus.OK)
+  async computeConsolidatedMerit(
+    @CurrentUser() user: JwtPayload,
+    @Body() body: any
+  ) {
+    const tenantId = resolveSchoolTenantId(user, body?.tenantId);
+    return this.omrScannerService.computeConsolidatedMerit(tenantId, user, {
+      examIds: Array.isArray(body?.examIds) ? body.examIds : undefined,
+      publish: Boolean(body?.publish),
+    });
+  }
+
   @Get('omr/scans')
   @Roles(...EXAM_STAFF_ROLES)
   async listOmrScans(@CurrentUser() user: JwtPayload, @Query() query: any) {

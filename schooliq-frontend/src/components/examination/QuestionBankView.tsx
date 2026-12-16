@@ -157,7 +157,6 @@ export const QuestionBankView: React.FC = () => {
 
       <PageHeader
         title="Question Bank"
-        subtitle="Multi-tenant repository of versioned MCQ, numerical, diagram, and board-style questions."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <Button

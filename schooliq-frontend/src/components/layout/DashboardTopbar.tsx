@@ -3,11 +3,12 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search, Command, ShieldCheck, School, Sun, Moon } from "lucide-react";
+import { Menu, Search, Command, ShieldCheck, School, Sun, Moon, Smartphone } from "lucide-react";
 import { GlobalSearch } from "./GlobalSearch";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { ProfileDropdown } from "./ProfileDropdown";
 import { DigitalClockWatch } from "./DigitalClockWatch";
+import { DownloadAppModal } from "./DownloadAppModal";
 import { useTheme } from "@/components/theme/ThemeProvider";
 import { getActiveAuthSession } from "@/services/masterAdminStore";
 import { AuthSession } from "@/types/masterAdmin";
@@ -25,6 +26,7 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   const pathname = usePathname();
   const { resolvedTheme, toggleTheme } = useTheme();
   const [showSearchModal, setShowSearchModal] = useState(false);
+  const [showDownloadAppModal, setShowDownloadAppModal] = useState(false);
   const [activeSession, setActiveSession] = useState<AuthSession | null>(null);
 
   const isMasterAdminRoute = pathname.startsWith("/master-admin");
@@ -139,6 +141,20 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             </Link>
           ) : null}
 
+          {/* Download School App Button */}
+          {!isMasterAdminRoute ? (
+            <button
+              type="button"
+              onClick={() => setShowDownloadAppModal(true)}
+              aria-label="Download School App"
+              title="Download App"
+              className="flex h-8.5 items-center gap-1.5 rounded-xl border border-blue-200/80 dark:border-sky-500/30 bg-blue-50/70 dark:bg-sky-500/15 px-2 sm:px-2.5 text-xs font-bold text-blue-700 dark:text-sky-300 hover:bg-blue-100 dark:hover:bg-sky-500/25 transition-colors cursor-pointer shrink-0"
+            >
+              <Smartphone className="h-4 w-4 shrink-0" />
+              <span className="hidden xl:inline">Download App</span>
+            </button>
+          ) : null}
+
           {/* Quick Theme Switcher (Light / Dark) */}
           <button
             type="button"
@@ -188,6 +204,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
         isOpen={showSearchModal}
         onClose={() => setShowSearchModal(false)}
       />
+
+      {/* Download Branded School App Modal */}
+      {showDownloadAppModal ? (
+        <DownloadAppModal
+          isOpen={showDownloadAppModal}
+          onClose={() => setShowDownloadAppModal(false)}
+        />
+      ) : null}
     </>
   );
 };

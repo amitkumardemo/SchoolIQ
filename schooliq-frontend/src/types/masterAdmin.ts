@@ -152,6 +152,7 @@ export interface SchoolBranding {
 export interface SchoolTenant {
   id: string; // Internal UUID
   schoolCode: string; // Unique tenant identifier, e.g. "ANVAYROBO-01", "DPS-RKP"
+  subdomain?: string;
   name: string;
   legalName?: string;
   trustSocietyName?: string;
@@ -217,6 +218,17 @@ export interface SchoolTenant {
   // Financials & Branding
   bankDetails?: BankDetails;
   branding?: SchoolBranding;
+  systemSettings?: {
+    general?: Record<string, string>;
+    loginPage?: Record<string, unknown>;
+    printing?: Record<string, unknown>;
+    receiptSettings?: Record<string, unknown>;
+    idAutoNumber?: Record<string, unknown>;
+    feeStructure?: Record<string, unknown>;
+    menuVisibility?: { hiddenGroups?: string[] };
+    mobileApp?: { appName?: string; apkUrl?: string; customDomain?: string };
+    ai?: Record<string, unknown>;
+  } | null;
 
   // Super Admin Credentials
   adminUserId?: string;

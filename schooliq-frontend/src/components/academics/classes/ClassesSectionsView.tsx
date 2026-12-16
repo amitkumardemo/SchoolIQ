@@ -4,7 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Building2,
-  DoorOpen,
+  CalendarClock,
   Eye,
   Plus,
   RefreshCw,
@@ -14,7 +14,8 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { Card } from "@/components/ui/Card";
+import { Select } from "@/components/ui/Select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { AcademicsNav } from "@/components/academics/AcademicsNav";
 import { useToast } from "@/components/ui/Toast";
@@ -272,12 +273,11 @@ export const ClassesSectionsView: React.FC = () => {
   });
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <PageHeader
         title="Classes & Sections"
-        subtitle="Create grades, configure sections and capacities, and assign Class Teachers from active school staff."
         badge={
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-xs font-bold">
+          <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-blue-50 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 text-blue-700 dark:text-sky-300 text-xs font-bold">
             <Building2 className="h-3.5 w-3.5" /> {classes.length} Classes · {totalSectionsCount} Sections
           </span>
         }
@@ -314,47 +314,48 @@ export const ClassesSectionsView: React.FC = () => {
 
       <AcademicsNav />
 
-      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs flex flex-col md:flex-row items-center justify-between gap-4">
-        <div className="flex flex-wrap items-center gap-3 w-full md:w-auto">
-          <div className="relative">
-            <Search className="absolute left-2.5 top-2 h-3.5 w-3.5 text-slate-400" />
+      <div className="bg-white dark:bg-[#111B30] px-3.5 py-2.5 rounded-xl border border-slate-200 dark:border-[#253456] shadow-2xs flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-2.5 w-full md:w-auto">
+          <div className="relative flex-1 md:flex-initial">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by class, section, or teacher..."
-              className="pl-8 pr-3 py-1.5 text-xs rounded-lg border border-slate-200 w-64"
+              placeholder="Search class, section, teacher..."
+              className="h-9 pl-8 pr-3 text-xs rounded-xl border border-slate-200/90 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100 w-full md:w-60 focus:border-blue-500 focus:outline-none"
             />
           </div>
 
-          <select
+          <Select
             value={selectedLevel}
             onChange={(e) => setSelectedLevel(e.target.value)}
-            className="py-1.5 px-3 text-xs rounded-lg border border-slate-200 bg-white"
-          >
-            <option value="all">All Academic Levels</option>
-            <option value="Pre-Primary">Pre-Primary (Nursery, KG)</option>
-            <option value="Primary">Primary (1 - 5)</option>
-            <option value="Middle">Middle (6 - 8)</option>
-            <option value="Secondary">Secondary (9 - 10)</option>
-            <option value="Senior Secondary">Senior Secondary (11 - 12)</option>
-          </select>
+            className="w-48"
+            options={[
+              { value: "all", label: "All Academic Levels" },
+              { value: "Pre-Primary", label: "Pre-Primary (Nursery, KG)" },
+              { value: "Primary", label: "Primary (1 - 5)" },
+              { value: "Middle", label: "Middle (6 - 8)" },
+              { value: "Secondary", label: "Secondary (9 - 10)" },
+              { value: "Senior Secondary", label: "Senior Secondary (11 - 12)" },
+            ]}
+          />
         </div>
 
-        <div className="text-xs text-slate-500 font-medium">
-          Showing <strong>{filteredClasses.length}</strong> classes
+        <div className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+          Showing <strong className="text-slate-900 dark:text-slate-100">{filteredClasses.length}</strong> classes
         </div>
       </div>
 
       {loading ? (
-        <Card className="p-8 text-center text-xs text-slate-500">
+        <Card className="p-8 text-center text-xs text-slate-500 dark:text-slate-400">
           Loading classes and sections...
         </Card>
       ) : filteredClasses.length === 0 ? (
         <Card className="p-8 text-center space-y-3">
-          <Building2 className="h-10 w-10 text-slate-300 mx-auto" />
-          <div className="text-sm font-bold text-slate-700">No classes configured yet</div>
-          <p className="text-xs text-slate-500 max-w-md mx-auto">
+          <Building2 className="h-10 w-10 text-slate-300 dark:text-slate-600 mx-auto" />
+          <div className="text-sm font-bold text-slate-700 dark:text-slate-200">No classes configured yet</div>
+          <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
             Create your school&apos;s Classes &amp; Sections first (e.g., Nursery, Class 1 to Class 12) so they appear immediately in Admissions, Registration, and Attendance.
           </p>
           <Button variant="primary" size="sm" onClick={() => setIsClassModalOpen(true)} leftIcon={<Plus className="w-4 h-4" />}>
@@ -362,87 +363,118 @@ export const ClassesSectionsView: React.FC = () => {
           </Button>
         </Card>
       ) : (
-        <div className="space-y-6">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
           {filteredClasses.map((cls) => {
             const pct =
               cls.totalCapacity > 0
                 ? Math.min(100, Math.round((cls.totalStudents / cls.totalCapacity) * 100))
                 : 0;
+            const shortCode = cls.name.replace(/^Class\s+/i, "").slice(0, 3).toUpperCase();
             return (
-              <Card key={cls.id} className="shadow-2xs border-slate-200 overflow-hidden">
-                <CardHeader className="bg-slate-50/70 border-b pb-3">
-                  <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-2">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-blue-100 text-blue-700 font-bold flex items-center justify-center text-xs font-mono">
-                        {cls.name.slice(0, 3).toUpperCase()}
+              <Card
+                key={cls.id}
+                className="p-3 flex flex-col justify-between gap-2.5 border-slate-200 dark:border-[#253456] hover:border-blue-400/70 dark:hover:border-sky-500/60 transition-colors"
+              >
+                {/* Compact Header */}
+                <div className="space-y-2">
+                  <div className="flex items-start justify-between gap-1.5">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <div className="w-7 h-7 rounded-lg bg-blue-50 dark:bg-blue-500/15 border border-blue-200/70 dark:border-blue-500/30 text-blue-700 dark:text-sky-300 font-bold flex items-center justify-center text-[10px] font-mono shrink-0">
+                        {shortCode}
                       </div>
-                      <div>
-                        <CardTitle className="text-base font-bold text-slate-900 flex items-center gap-2">
-                          {cls.name}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1">
+                          <h3 className="text-sm font-bold text-slate-900 dark:text-slate-100 truncate" title={cls.name}>
+                            {cls.name}
+                          </h3>
                           {cls.stream && (
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
+                            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-indigo-50 dark:bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 shrink-0">
                               {cls.stream}
                             </span>
                           )}
-                        </CardTitle>
-                        <span className="text-xs text-slate-400">
-                          {levelForGrade(cls.numericGrade)} · {cls.academicSessionName} · {cls.sections.length} Section(s)
-                        </span>
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                          {levelForGrade(cls.numericGrade)} · {cls.sections.length} Sec
+                        </div>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-4 text-xs">
-                      <div>
-                        <span className="text-slate-400">Enrolled: </span>
-                        <strong className="text-slate-900">{cls.totalStudents}</strong> / {cls.totalCapacity}
-                      </div>
-                      <div className="w-24 bg-slate-200 rounded-full h-2 overflow-hidden">
-                        <div className="bg-emerald-500 h-2 rounded-full" style={{ width: `${pct}%` }} />
-                      </div>
-                      <span className="text-emerald-600 font-bold">{pct}%</span>
+                    <button
+                      type="button"
+                      title={`Add section to ${cls.name}`}
+                      onClick={() => {
+                        setSectionForm((prev) => ({ ...prev, classId: cls.id }));
+                        setIsSectionModalOpen(true);
+                      }}
+                      className="h-6 w-6 rounded-md border border-slate-200 dark:border-[#253456] bg-slate-50 dark:bg-[#0B1222] text-slate-500 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 hover:border-blue-400 flex items-center justify-center shrink-0 cursor-pointer"
+                    >
+                      <Plus className="h-3 w-3" />
+                    </button>
+                  </div>
+
+                  {/* Enrollment Strip */}
+                  <div className="space-y-1">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="text-slate-500 dark:text-slate-400">
+                        Enrolled:{" "}
+                        <strong className="text-slate-800 dark:text-slate-100">
+                          {cls.totalStudents}
+                        </strong>
+                        /{cls.totalCapacity}
+                      </span>
+                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                        {pct}%
+                      </span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-emerald-500 transition-all"
+                        style={{ width: `${pct}%` }}
+                      />
                     </div>
                   </div>
-                </CardHeader>
 
-                <CardContent className="p-4">
-                  <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                    {cls.sections.map((sec) => (
-                      <div
-                        key={sec.id}
-                        className="p-3.5 rounded-xl border border-slate-200 bg-white hover:border-blue-200 transition-all flex flex-col justify-between"
-                      >
-                        <div>
-                          <div className="flex items-center justify-between">
-                            <span className="font-bold text-slate-900 text-xs">{sec.fullName}</span>
-                            <div className="flex items-center gap-1">
-                              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-700">
-                                Sec {sec.name}
+                  {/* Compact Sections List */}
+                  <div className="space-y-1.5 pt-0.5">
+                    {cls.sections.map((sec) => {
+                      const isAssigned = sec.classTeacherName !== "Unassigned";
+                      return (
+                        <div
+                          key={sec.id}
+                          className="rounded-lg border border-slate-100 dark:border-[#253456] bg-slate-50/70 dark:bg-[#0B1222]/80 p-2 space-y-1.5"
+                        >
+                          <div className="flex items-center justify-between gap-1">
+                            <span className="text-[11px] font-bold text-slate-800 dark:text-slate-100 truncate">
+                              Sec {sec.name}
+                            </span>
+                            <div className="flex items-center gap-1 shrink-0">
+                              <span className="text-[10px] font-semibold text-slate-500 dark:text-slate-400">
+                                {sec.enrolledStudentsCount}/{sec.capacity}
                               </span>
                               {sec.enrolledStudentsCount === 0 && (
                                 <button
                                   type="button"
                                   onClick={() => handleDeleteSection(sec)}
                                   title="Delete empty section"
-                                  className="text-rose-400 hover:text-rose-600 p-1 cursor-pointer"
+                                  className="text-rose-400 hover:text-rose-600 p-0.5 cursor-pointer"
                                 >
-                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <Trash2 className="w-3 h-3" />
                                 </button>
                               )}
                             </div>
                           </div>
 
-                          <div className="mt-3 p-2.5 rounded-lg bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <div className="w-8 h-8 rounded-full bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-xs shrink-0">
-                                {sec.classTeacherName.charAt(0)}
-                              </div>
-                              <div className="min-w-0">
-                                <div className="text-[10px] text-slate-400 font-medium">Class Teacher</div>
-                                <div className="font-bold text-slate-900 text-xs truncate">
-                                  {sec.classTeacherName}
-                                </div>
-                              </div>
-                            </div>
+                          <div className="flex items-center justify-between gap-1 text-[10px]">
+                            <span
+                              className={`truncate ${
+                                isAssigned
+                                  ? "font-semibold text-slate-700 dark:text-slate-200"
+                                  : "text-amber-700 dark:text-amber-400"
+                              }`}
+                              title={sec.classTeacherName}
+                            >
+                              {sec.classTeacherName}
+                            </span>
                             <button
                               type="button"
                               onClick={() => {
@@ -451,47 +483,35 @@ export const ClassesSectionsView: React.FC = () => {
                                 setAssignRoom(sec.roomNumber || "");
                                 setAssignCapacity(sec.capacity);
                               }}
-                              className="text-[10px] font-bold text-blue-600 hover:underline shrink-0 cursor-pointer"
+                              className="font-bold text-blue-600 dark:text-sky-400 hover:underline shrink-0 cursor-pointer"
                             >
-                              Assign
+                              {isAssigned ? "Edit" : "Assign"}
                             </button>
                           </div>
 
-                          <div className="mt-2.5 flex items-center justify-between text-xs text-slate-600">
-                            <span className="flex items-center gap-1 text-[11px] text-slate-500">
-                              <DoorOpen className="h-3.5 w-3.5 text-slate-400" />
-                              {sec.roomNumber || "Room not set"}
-                            </span>
-                            <span className="font-semibold text-[11px] text-slate-700">
-                              Enrolled: {sec.enrolledStudentsCount} / {sec.capacity}
-                            </span>
+                          <div className="flex items-center justify-between gap-1 pt-1 border-t border-slate-200/70 dark:border-[#253456]">
+                            <button
+                              type="button"
+                              onClick={() => handleOpenRoster(sec)}
+                              className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 cursor-pointer"
+                            >
+                              <Eye className="h-3 w-3" />
+                              Students ({sec.enrolledStudentsCount})
+                            </button>
+                            <Link
+                              href="/attendance/periods"
+                              title="Class Timetable"
+                              className="inline-flex items-center gap-0.5 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline"
+                            >
+                              <CalendarClock className="h-3 w-3" />
+                              Timetable
+                            </Link>
                           </div>
                         </div>
-
-                        <div className="mt-3 pt-3 border-t border-slate-100 flex items-center justify-between">
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="h-7 text-[11px]"
-                            onClick={() => handleOpenRoster(sec)}
-                            leftIcon={<Eye className="h-3 w-3" />}
-                          >
-                            Students ({sec.enrolledStudentsCount})
-                          </Button>
-
-                          <Button
-                            href="/attendance/periods"
-                            variant="secondary"
-                            size="sm"
-                            className="h-7 text-[11px]"
-                          >
-                            Timetable
-                          </Button>
-                        </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
-                </CardContent>
+                </div>
               </Card>
             );
           })}
@@ -501,24 +521,24 @@ export const ClassesSectionsView: React.FC = () => {
       {/* Student Roster Modal */}
       {activeSectionRoster && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
-          <div className="bg-white rounded-2xl max-w-2xl w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b pb-3">
+          <div className="bg-white dark:bg-[#111B30] border border-slate-200 dark:border-[#253456] rounded-2xl max-w-2xl w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#253456] pb-3">
               <div>
-                <h3 className="font-bold text-slate-900 text-base">
+                <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">
                   {activeSectionRoster.fullName} — Enrolled Students
                 </h3>
-                <span className="text-xs text-slate-400">
-                  Class Teacher: <strong>{activeSectionRoster.classTeacherName}</strong>
+                <span className="text-xs text-slate-500 dark:text-slate-400">
+                  Class Teacher: <strong className="text-slate-800 dark:text-slate-200">{activeSectionRoster.classTeacherName}</strong>
                 </span>
               </div>
-              <button onClick={() => setActiveSectionRoster(null)} className="text-slate-400 hover:text-slate-600 cursor-pointer">
+              <button onClick={() => setActiveSectionRoster(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
                 ✕
               </button>
             </div>
 
-            <div className="max-h-80 overflow-y-auto">
+            <div className="max-h-80 overflow-y-auto rounded-xl border border-slate-200 dark:border-[#253456]">
               {loadingRoster ? (
-                <div className="p-6 text-center text-xs text-slate-500">Loading students...</div>
+                <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">Loading students...</div>
               ) : sectionStudents.length === 0 ? (
                 <div className="p-6 text-center text-xs text-slate-400">
                   No active students enrolled in this section yet.
@@ -526,7 +546,7 @@ export const ClassesSectionsView: React.FC = () => {
               ) : (
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50 border-b text-slate-500 font-semibold uppercase text-[10px]">
+                    <tr className="bg-slate-50 dark:bg-[#182542] border-b border-slate-200 dark:border-[#253456] text-slate-500 dark:text-slate-300 font-semibold uppercase text-[10px]">
                       <th className="py-2.5 px-3">Roll</th>
                       <th className="py-2.5 px-3">Student Name</th>
                       <th className="py-2.5 px-3">Admission No</th>
@@ -535,22 +555,22 @@ export const ClassesSectionsView: React.FC = () => {
                       <th className="py-2.5 px-3 text-right">Profile</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-[#253456]">
                     {sectionStudents.map((stu, idx) => (
-                      <tr key={stu.id} className="hover:bg-slate-50/60">
-                        <td className="py-2 px-3 font-mono font-bold text-slate-600">
+                      <tr key={stu.id} className="hover:bg-slate-50/60 dark:hover:bg-[#182542]/50">
+                        <td className="py-2 px-3 font-mono font-bold text-slate-600 dark:text-slate-300">
                           {stu.rollNo || String(idx + 1).padStart(2, "0")}
                         </td>
-                        <td className="py-2 px-3 font-bold text-slate-900">{stu.fullName}</td>
-                        <td className="py-2 px-3 font-mono text-slate-500">{stu.admissionNo}</td>
-                        <td className="py-2 px-3 text-slate-600">{stu.gender}</td>
+                        <td className="py-2 px-3 font-bold text-slate-900 dark:text-slate-100">{stu.fullName}</td>
+                        <td className="py-2 px-3 font-mono text-slate-500 dark:text-slate-400">{stu.admissionNo}</td>
+                        <td className="py-2 px-3 text-slate-600 dark:text-slate-300">{stu.gender}</td>
                         <td className="py-2 px-3">
                           <StatusBadge status="success" label="Active" />
                         </td>
                         <td className="py-2 px-3 text-right">
                           <Link
                             href={`/academics/students/${stu.id}`}
-                            className="text-blue-600 hover:underline font-semibold"
+                            className="text-blue-600 dark:text-sky-400 hover:underline font-semibold"
                           >
                             View SIS
                           </Link>
@@ -562,7 +582,7 @@ export const ClassesSectionsView: React.FC = () => {
               )}
             </div>
 
-            <div className="pt-2 flex justify-end border-t">
+            <div className="pt-2 flex justify-end border-t border-slate-100 dark:border-[#253456]">
               <Button variant="primary" size="sm" onClick={() => setActiveSectionRoster(null)}>
                 Close
               </Button>
@@ -574,43 +594,43 @@ export const ClassesSectionsView: React.FC = () => {
       {/* Create Class Modal */}
       {isClassModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleCreateClass} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-bold text-slate-900 text-base">Create New Class</h3>
-              <button type="button" onClick={() => setIsClassModalOpen(false)} className="text-slate-400 cursor-pointer">
+          <form onSubmit={handleCreateClass} className="bg-white dark:bg-[#111B30] border border-slate-200 dark:border-[#253456] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#253456] pb-3">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">Create New Class</h3>
+              <button type="button" onClick={() => setIsClassModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
                 ✕
               </button>
             </div>
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Class Name *</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Class Name *</label>
                 <input
                   type="text"
                   required
                   value={classForm.name}
                   onChange={(e) => setClassForm({ ...classForm, name: e.target.value })}
                   placeholder="e.g. Nursery, Class 5, Class 10"
-                  className="w-full p-2.5 rounded-lg border border-slate-200"
+                  className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Initial Sections (comma separated)</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Initial Sections (comma separated)</label>
                 <input
                   type="text"
                   value={classForm.sectionsText}
                   onChange={(e) => setClassForm({ ...classForm, sectionsText: e.target.value })}
                   placeholder="e.g. A, B, Mars"
-                  className="w-full p-2.5 rounded-lg border border-slate-200"
+                  className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                 />
               </div>
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Stream (Optional, for XI-XII)</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Stream (Optional, for XI-XII)</label>
                 <input
                   type="text"
                   value={classForm.stream}
                   onChange={(e) => setClassForm({ ...classForm, stream: e.target.value })}
                   placeholder="e.g. Science, Commerce"
-                  className="w-full p-2.5 rounded-lg border border-slate-200"
+                  className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -629,21 +649,21 @@ export const ClassesSectionsView: React.FC = () => {
       {/* Create Section Modal */}
       {isSectionModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleCreateSection} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-bold text-slate-900 text-base">Add Section to Class</h3>
-              <button type="button" onClick={() => setIsSectionModalOpen(false)} className="text-slate-400 cursor-pointer">
+          <form onSubmit={handleCreateSection} className="bg-white dark:bg-[#111B30] border border-slate-200 dark:border-[#253456] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#253456] pb-3">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base">Add Section to Class</h3>
+              <button type="button" onClick={() => setIsSectionModalOpen(false)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
                 ✕
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Select Class *</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Select Class *</label>
                 <select
                   value={sectionForm.classId}
                   onChange={(e) => setSectionForm({ ...sectionForm, classId: e.target.value })}
-                  className="w-full p-2.5 rounded-lg border border-slate-200 bg-white"
+                  className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                 >
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -655,34 +675,34 @@ export const ClassesSectionsView: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Section Name *</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Section Name *</label>
                   <input
                     type="text"
                     required
                     value={sectionForm.name}
                     onChange={(e) => setSectionForm({ ...sectionForm, name: e.target.value })}
                     placeholder="e.g. A, Mars, Lotus"
-                    className="w-full p-2 rounded-lg border border-slate-200 font-bold"
+                    className="w-full p-2 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100 font-bold"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Max Capacity</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Max Capacity</label>
                   <input
                     type="number"
                     min={1}
                     value={sectionForm.capacity}
                     onChange={(e) => setSectionForm({ ...sectionForm, capacity: Number(e.target.value) })}
-                    className="w-full p-2 rounded-lg border border-slate-200"
+                    className="w-full p-2 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Class Teacher (Optional)</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Class Teacher (Optional)</label>
                 <select
                   value={sectionForm.classTeacherMembershipId}
                   onChange={(e) => setSectionForm({ ...sectionForm, classTeacherMembershipId: e.target.value })}
-                  className="w-full p-2.5 rounded-lg border border-slate-200 bg-white"
+                  className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                 >
                   <option value="">Unassigned</option>
                   {teachers.map((t) => (
@@ -692,7 +712,7 @@ export const ClassesSectionsView: React.FC = () => {
                   ))}
                 </select>
                 {teachers.length === 0 && (
-                  <p className="text-[11px] text-amber-700 mt-1">
+                  <p className="text-[11px] text-amber-700 dark:text-amber-400 mt-1">
                     No teachers found yet. Add teachers in{" "}
                     <Link href="/settings/user-management" className="underline font-bold">
                       User Management
@@ -703,13 +723,13 @@ export const ClassesSectionsView: React.FC = () => {
               </div>
 
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Room Number</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Room Number</label>
                 <input
                   type="text"
                   value={sectionForm.roomNumber}
                   onChange={(e) => setSectionForm({ ...sectionForm, roomNumber: e.target.value })}
                   placeholder="e.g. Block A Room 102"
-                  className="w-full p-2 rounded-lg border border-slate-200"
+                  className="w-full p-2 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                 />
               </div>
             </div>
@@ -729,24 +749,24 @@ export const ClassesSectionsView: React.FC = () => {
       {/* Assign Class Teacher Modal */}
       {assignSectionTarget && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <form onSubmit={handleSaveSectionUpdate} className="bg-white rounded-2xl max-w-md w-full p-6 space-y-4 shadow-xl">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-bold text-slate-900 text-base flex items-center gap-2">
-                <UserCheck className="w-4 h-4 text-blue-600" />
+          <form onSubmit={handleSaveSectionUpdate} className="bg-white dark:bg-[#111B30] border border-slate-200 dark:border-[#253456] rounded-2xl max-w-md w-full p-5 space-y-4 shadow-xl">
+            <div className="flex items-center justify-between border-b border-slate-100 dark:border-[#253456] pb-3">
+              <h3 className="font-bold text-slate-900 dark:text-slate-100 text-base flex items-center gap-2">
+                <UserCheck className="w-4 h-4 text-blue-600 dark:text-sky-400" />
                 Update {assignSectionTarget.fullName}
               </h3>
-              <button type="button" onClick={() => setAssignSectionTarget(null)} className="text-slate-400 cursor-pointer">
+              <button type="button" onClick={() => setAssignSectionTarget(null)} className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 cursor-pointer">
                 ✕
               </button>
             </div>
 
             <div className="space-y-3 text-xs">
               <div>
-                <label className="block font-semibold text-slate-700 mb-1">Assign Class Teacher</label>
+                <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Assign Class Teacher</label>
                 <select
                   value={assignTeacherId}
                   onChange={(e) => setAssignTeacherId(e.target.value)}
-                  className="w-full p-2.5 rounded-lg border border-slate-200 bg-white"
+                  className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                 >
                   <option value="">Unassigned</option>
                   {teachers.map((t) => (
@@ -758,22 +778,22 @@ export const ClassesSectionsView: React.FC = () => {
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Room Number</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Room Number</label>
                   <input
                     type="text"
                     value={assignRoom}
                     onChange={(e) => setAssignRoom(e.target.value)}
-                    className="w-full p-2 rounded-lg border border-slate-200"
+                    className="w-full p-2 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                   />
                 </div>
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">Capacity</label>
+                  <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">Capacity</label>
                   <input
                     type="number"
                     min={1}
                     value={assignCapacity}
                     onChange={(e) => setAssignCapacity(Number(e.target.value))}
-                    className="w-full p-2 rounded-lg border border-slate-200"
+                    className="w-full p-2 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-900 dark:text-slate-100"
                   />
                 </div>
               </div>

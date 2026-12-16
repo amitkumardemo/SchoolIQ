@@ -15,6 +15,7 @@ export interface NavigationItem {
   label: string;
   href: string;
   iconName: string;
+  iconColorClass?: string;
   groupId: string;
   requiredPermission?: string;
   featureEntitlement?: string;

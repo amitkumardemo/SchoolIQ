@@ -12,13 +12,11 @@ import {
   Search,
   Download,
   Plus,
-  ArrowUpRight,
   IdCard,
   Eye,
   CheckCircle2,
   Users,
   GraduationCap,
-  Sparkles,
   Phone,
 } from "lucide-react";
 import { BloodGroup, Student } from "@/types/students";
@@ -494,49 +492,6 @@ export const StudentsDirectoryView: React.FC = () => {
           </Button>
         </div>
       )}
-
-      {/* Admissions CRM Handoff Banner */}
-      <div className="relative overflow-hidden rounded-2xl bg-gradient-to-r from-[#081B4B] via-[#0E357E] to-[#00BFA6] p-3.5 sm:p-4 text-white shadow-md">
-        <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="h-10 w-10 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center shrink-0 border border-white/20">
-              <Sparkles className="h-5 w-5 text-teal-300" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm text-white">
-                  Admissions CRM Single-Source Handoff
-                </h3>
-                <span className="rounded-full bg-teal-400/20 px-2 py-0.5 text-[10.5px] font-semibold text-teal-200 border border-teal-400/30">
-                  {loading ? "Syncing..." : `${students.length} Live Enrolled`}
-                </span>
-              </div>
-              <p className="text-xs text-slate-200 mt-0.5">
-                Students confirmed through Admissions CRM automatically inherit their admission number, R2 photo, guardians, and QR token without re-entry.
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <Button
-              href="/admissions/admissions"
-              variant="outline"
-              size="sm"
-              className="bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white text-xs"
-            >
-              Review Admissions CRM
-            </Button>
-            <Button
-              href="/academics/students/promotion"
-              variant="secondary"
-              size="sm"
-              className="bg-teal-400 text-slate-950 font-bold hover:bg-teal-300 text-xs"
-              rightIcon={<ArrowUpRight className="h-3.5 w-3.5" />}
-            >
-              Promotion Hub
-            </Button>
-          </div>
-        </div>
-      </div>
 
       {/* Metric KPI Overview Cards */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-4">

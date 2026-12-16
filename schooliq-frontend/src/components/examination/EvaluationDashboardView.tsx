@@ -277,25 +277,19 @@ export const EvaluationDashboardView: React.FC = () => {
         <ExaminationNav />
 
         {/* Top Header */}
-        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <ClipboardCheck className="h-5 w-5 text-blue-600" />
-              <h1 className="text-lg font-bold text-slate-900">
-                Examination Evaluation, Grading & Result Publication
-              </h1>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Deterministic scoring against Paper Set mappings & frozen Answer Keys, subjective
-              moderation, analytics, and versioned publication.
-            </p>
+        <div className="flex flex-col gap-4 rounded-2xl border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] p-4 shadow-xs md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-2">
+            <ClipboardCheck className="h-5 w-5 text-blue-600 dark:text-sky-400" />
+            <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">
+              Exam Evaluation
+            </h1>
           </div>
 
           <div className="flex flex-wrap items-center gap-2.5">
             <select
               value={selectedExamId}
               onChange={(e) => setSelectedExamId(e.target.value)}
-              className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 focus:border-blue-500 focus:outline-hidden"
+              className="rounded-lg border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#0B1222] px-3 py-2 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:border-blue-500 focus:outline-hidden"
             >
               <option value="">Select Examination...</option>
               {exams.map((ex) => (
@@ -307,12 +301,12 @@ export const EvaluationDashboardView: React.FC = () => {
 
             <button
               type="button"
+              title="Refresh Evaluation"
               onClick={() => selectedExamId && loadOverviewAndAnalytics(selectedExamId)}
               disabled={loading || !selectedExamId}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182542] disabled:opacity-50 cursor-pointer"
             >
-              <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-              Refresh
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
             </button>
           </div>
         </div>

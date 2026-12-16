@@ -47,7 +47,7 @@ const GROUP_MODULE_MAP: Record<string, ModuleKey[]> = {
   "ai-intelligence": ["ai-intelligence", "reports"],
   operations: ["operations", "library"],
   reports: ["reports"],
-  settings: ["settings"],
+  settings: [],
 };
 
 interface DashboardSidebarProps {
@@ -64,6 +64,7 @@ function findActiveGroupId(pathname: string): string | null {
     pathname.startsWith("/attendance/settings") ||
     pathname.startsWith("/attendance/devices") ||
     pathname.startsWith("/academics/configuration") ||
+    pathname.startsWith("/finance/settings") ||
     pathname.startsWith("/settings")
   ) {
     return "settings";
@@ -178,11 +179,22 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     () => activeSession?.tenant?.enabledModules || [],
     [activeSession]
   );
+  const hiddenSidebarGroups = useMemo(
+    () => activeSession?.tenant?.systemSettings?.menuVisibility?.hiddenGroups || [],
+    [activeSession]
+  );
   const activeRole = activeSession?.user?.role;
 
   const isGroupAllowedForTenant = React.useCallback(
     (groupId: string) => {
       if (!isGroupAllowedForRole(activeRole, groupId)) {
+        return false;
+      }
+      if (
+        groupId !== "settings" &&
+        groupId !== "overview" &&
+        hiddenSidebarGroups.includes(groupId)
+      ) {
         return false;
       }
       if (activeSession?.userType === "MASTER_ADMIN" && schoolEnabledModules.length === 0) {
@@ -192,7 +204,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (!required || required.length === 0) return true;
       return required.some((mod) => schoolEnabledModules.includes(mod as ModuleKey));
     },
-    [activeRole, activeSession?.userType, schoolEnabledModules]
+    [activeRole, activeSession?.userType, schoolEnabledModules, hiddenSidebarGroups]
   );
 
   const toggleMasterSubItem = (id: string) => {
@@ -210,9 +222,25 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     });
   };
 
-  // Safe icon component resolver
-  const renderIcon = (iconName: string, isCutoutActive: boolean) => {
+  // Safe icon component resolver (supports colored icon badges in Settings group)
+  const renderIcon = (
+    iconName: string,
+    isCutoutActive: boolean,
+    iconColorClass?: string
+  ) => {
     const IconComponent = resolveLucideIcon(iconName, Circle);
+    if (iconColorClass && !isCutoutActive) {
+      return (
+        <span
+          className={cn(
+            "inline-flex h-6 w-6 items-center justify-center rounded-lg shrink-0 transition-transform group-hover:scale-105",
+            iconColorClass
+          )}
+        >
+          <IconComponent className="h-3.5 w-3.5 shrink-0" />
+        </span>
+      );
+    }
     return (
       <IconComponent
         className={cn(
@@ -225,13 +253,17 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     );
   };
 
-  // Filter items by role path permissions and search bar
+  // Filter items by role & module permissions and search bar
   const filteredGroups = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
+    const tenantModules =
+      activeSession?.userType === "MASTER_ADMIN" ? undefined : schoolEnabledModules;
 
     return SIDEBAR_NAVIGATION.map((group) => {
       const matchingItems = group.items.filter((item) => {
-        if (!isPathAllowedForRole(activeRole, undefined, item.href)) return false;
+        if (!isPathAllowedForRole(activeRole, activeSession?.userType, item.href, tenantModules)) {
+          return false;
+        }
         if (query && !item.label.toLowerCase().includes(query)) return false;
         return true;
       });
@@ -240,7 +272,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         items: matchingItems,
       };
     }).filter((group) => group.items.length > 0);
-  }, [searchQuery, activeRole]);
+  }, [searchQuery, activeRole, activeSession?.userType, schoolEnabledModules]);
 
   // Master Admin filtered navigation items
   const filteredMasterItems = useMemo(() => {
@@ -657,7 +689,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       (pathname.startsWith("/settings") ||
                         pathname.startsWith("/attendance/settings") ||
                         pathname.startsWith("/attendance/devices") ||
-                        pathname.startsWith("/academics/configuration"))) ||
+                        pathname.startsWith("/academics/configuration") ||
+                        pathname.startsWith("/finance/settings"))) ||
                     group.items.some(
                       (item) =>
                         pathname === item.href ||
@@ -729,7 +762,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                                       : "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
                                 )}
                               >
-                                {renderIcon(item.iconName, isActive)}
+                                {renderIcon(item.iconName, isActive, item.iconColorClass)}
                                 <span className={cn("truncate", !isOpen && "lg:hidden")}>
                                   {item.label}
                                 </span>

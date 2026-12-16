@@ -189,6 +189,7 @@ def process_scan_file(
             continue
 
         omr_sheet_id = resolved["omrSheetId"]
+        resolved_exam_id = resolved.get("examId")
         student_exam_id = resolved.get("studentExamId")
         student_id = resolved.get("studentId")
         paper_set_code = resolved.get("paperSetCode")
@@ -205,6 +206,7 @@ def process_scan_file(
                     "pageIndex": p_idx,
                     "status": "MARKER_FAILED",
                     "omrSheetId": omr_sheet_id,
+                    "examId": resolved_exam_id,
                     "studentExamId": student_exam_id,
                     "studentId": student_id,
                     "paperSetCode": paper_set_code,
@@ -244,6 +246,7 @@ def process_scan_file(
                 "detectedOmrPage": detection["omr_page_number"],
                 "status": "PROCESSED",
                 "omrSheetId": omr_sheet_id,
+                "examId": resolved_exam_id,
                 "studentExamId": student_exam_id,
                 "studentId": student_id,
                 "paperSetCode": paper_set_code,

@@ -96,6 +96,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   return (
     <div className="min-h-screen bg-[var(--app-canvas)] flex font-sans antialiased text-[var(--app-text)]">
       <DynamicTabBranding
+        schoolCode={
+          activeSession?.userType === "SCHOOL_USER"
+            ? activeSession.tenant?.schoolCode
+            : undefined
+        }
         schoolName={
           activeSession?.userType === "SCHOOL_USER"
             ? activeSession.tenant?.name

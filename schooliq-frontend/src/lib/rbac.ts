@@ -243,7 +243,7 @@ export const GROUP_MODULE_REQUIREMENTS: Record<string, string[]> = {
   "ai-intelligence": ["ai-intelligence", "reports"],
   operations: ["operations", "library"],
   reports: ["reports"],
-  settings: ["settings"],
+  settings: [],
   support: [],
 };
 
@@ -263,8 +263,7 @@ const PATH_MODULE_REQUIREMENTS: Array<{ prefix: string; modules: string[] }> = [
   { prefix: "/operations", modules: ["operations", "library"] },
   { prefix: "/reports", modules: ["reports"] },
   { prefix: "/settings/exam-branding", modules: ["examinations"] },
-  { prefix: "/settings/school-profile", modules: ["examinations"] },
-  { prefix: "/settings", modules: ["settings"] },
+  { prefix: "/settings", modules: [] },
 ];
 
 export function isGroupAllowedForTenant(
@@ -317,7 +316,7 @@ export function isPathAllowedForRole(
     const matchedRule = PATH_MODULE_REQUIREMENTS.find(
       (rule) => pathname === rule.prefix || pathname.startsWith(`${rule.prefix}/`)
     );
-    if (matchedRule) {
+    if (matchedRule && matchedRule.modules.length > 0) {
       return matchedRule.modules.some((m) => enabledModules.includes(m));
     }
   }

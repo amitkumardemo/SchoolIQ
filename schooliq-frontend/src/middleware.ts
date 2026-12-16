@@ -20,6 +20,10 @@ function isStaticAsset(pathname: string): boolean {
   return (
     pathname.startsWith("/_next") ||
     pathname === "/favicon.ico" ||
+    pathname === "/manifest.json" ||
+    pathname === "/manifest.webmanifest" ||
+    pathname === "/robots.txt" ||
+    pathname === "/sitemap.xml" ||
     /\.(png|jpg|jpeg|gif|svg|webp|ico|css|js|woff|woff2)$/i.test(pathname)
   );
 }

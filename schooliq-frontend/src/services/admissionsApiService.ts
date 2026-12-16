@@ -1186,6 +1186,7 @@ export async function apiBulkImportSchoolStudents(payload: {
   rows: BulkImportStudentRowPayload[];
   defaultClassName?: string;
   defaultSectionName?: string;
+  defaultExternalSchoolName?: string;
   assignToExamId?: string;
   distributePaperSets?: boolean;
   sourceLabel?: string;

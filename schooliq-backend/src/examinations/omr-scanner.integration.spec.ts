@@ -450,8 +450,7 @@ describe('Phase 4 Live NestJS <-> Python OpenCV Worker E2E Integration', () => {
       '..',
       'schooliq-omr-worker',
       '.venv',
-      'Scripts',
-      'python.exe'
+      ...(process.platform === 'win32' ? ['Scripts', 'python.exe'] : ['bin', 'python'])
     );
     const workerRoot = path.resolve(process.cwd(), '..', 'schooliq-omr-worker');
     const qrA = formatOmrQrVerificationUrl(tokenA.rawToken);
@@ -553,7 +552,7 @@ doc.close()
     expect(imgBytes[0]).toBe(0x89);
     // Save annotated overlay artifact for visual inspection
     fs.writeFileSync(
-      'C:/Users/adity/.gemini/antigravity/brain/ca623961-5d30-4cbe-8de2-3f022770b8eb/sample_scanner_overlay.png',
+      path.join(tmpPdfDir, 'sample_scanner_overlay.png'),
       imgBytes
     );
 

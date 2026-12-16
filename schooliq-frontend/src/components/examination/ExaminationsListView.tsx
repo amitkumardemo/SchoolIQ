@@ -13,6 +13,7 @@ import {
   CheckCircle2,
   ArrowRight,
   AlertCircle,
+  BookOpen,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
@@ -84,9 +85,13 @@ export const ExaminationsListView: React.FC = () => {
         actions={
           <div className="flex items-center gap-2">
             <Link href="/examination/question-bank">
-              <Button variant="outline" size="sm">
-                Question Bank
-              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                iconOnly
+                tooltip="Question Bank"
+                leftIcon={<BookOpen className="h-4 w-4" />}
+              />
             </Link>
             <Button
               variant="primary"

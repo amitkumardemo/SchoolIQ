@@ -36,8 +36,8 @@ export const ModuleIconNav: React.FC<ModuleIconNavProps> = ({
   const pathname = usePathname() || "";
 
   return (
-    <nav aria-label={ariaLabel} className={cn("mb-5", className)}>
-      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl border border-slate-200/80 dark:border-[#253456] bg-white dark:bg-[#111B30] p-1 shadow-2xs">
+    <nav aria-label={ariaLabel} className={cn("mb-5 flex justify-center", className)}>
+      <div className="inline-flex flex-wrap items-center justify-center gap-1 rounded-xl border border-slate-200/80 dark:border-[#253456] bg-white dark:bg-[#111B30] p-1 shadow-2xs">
         {items.map((item, idx) => {
           const Icon = item.icon;
           const isActive = isItemActive

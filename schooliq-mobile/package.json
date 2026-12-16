@@ -1,0 +1,19 @@
+{
+  "name": "schooliq-mobile",
+  "version": "1.0.0",
+  "private": true,
+  "description": "White-Label Live WebView Android APK Shell for SchoolIQ Multi-Tenant Portals",
+  "scripts": {
+    "configure": "node scripts/configure-school.mjs",
+    "patch-android": "node scripts/patch-android-shell.mjs",
+    "sync": "npx cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^7.4.0",
+    "@capacitor/cli": "^7.4.0",
+    "@capacitor/core": "^7.4.0"
+  },
+  "devDependencies": {
+    "sharp": "^0.34.1"
+  }
+}

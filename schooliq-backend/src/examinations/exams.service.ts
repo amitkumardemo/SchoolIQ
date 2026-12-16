@@ -1685,7 +1685,8 @@ export class ExamsService {
         },
       });
       return rows;
-    });
+    },
+    { maxWait: 10000, timeout: 60000 });
 
     return {
       success: true,
@@ -2161,15 +2162,31 @@ export class ExamsService {
         select: {
           id: true,
           schoolCode: true,
+          subdomain: true,
           name: true,
+          legalName: true,
           campusAddress: true,
           city: true,
           state: true,
+          postalCode: true,
           affiliationBoard: true,
+          affiliationNo: true,
+          udiseNumber: true,
           contactPhone: true,
           contactEmail: true,
+          schoolWebsite: true,
+          sessionStartMonth: true,
           logoUrl: true,
           crestUrl: true,
+          olympiadLogoUrl: true,
+          coordinatorSignatureUrl: true,
+          coordinatorName: true,
+          coordinatorDesignation: true,
+          resultCardTemplate: true,
+          primaryColor: true,
+          secondaryColor: true,
+          tagline: true,
+          systemSettings: true,
         },
       }),
       actor?.sub
@@ -2194,28 +2211,131 @@ export class ExamsService {
     actor: JwtPayload,
     body: {
       name?: string;
+      legalName?: string | null;
       campusAddress?: string | null;
       city?: string | null;
       state?: string | null;
+      postalCode?: string | null;
       board?: string | null;
+      affiliationNo?: string | null;
+      udiseNumber?: string | null;
       phone?: string | null;
       email?: string | null;
+      schoolWebsite?: string | null;
+      subdomain?: string | null;
+      sessionStartMonth?: string | null;
       logoUrl?: string | null;
       crestUrl?: string | null;
+      olympiadLogoUrl?: string | null;
+      coordinatorSignatureUrl?: string | null;
+      coordinatorName?: string | null;
+      coordinatorDesignation?: string | null;
+      resultCardTemplate?: string | null;
+      primaryColor?: string | null;
+      secondaryColor?: string | null;
+      tagline?: string | null;
+      systemSettings?: Record<string, any>;
       adminName?: string;
       adminImage?: string | null;
     }
   ) {
+    const existing = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true, systemSettings: true },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Tenant "${tenantId}" not found.`);
+    }
+
     const data: Record<string, any> = {};
     if (body.name !== undefined && body.name.trim()) data.name = body.name.trim();
-    if (body.campusAddress !== undefined) data.campusAddress = body.campusAddress?.trim() || null;
-    if (body.city !== undefined) data.city = body.city?.trim() || null;
-    if (body.state !== undefined) data.state = body.state?.trim() || null;
-    if (body.board !== undefined) data.affiliationBoard = body.board?.trim() || null;
-    if (body.phone !== undefined) data.contactPhone = body.phone?.trim() || null;
-    if (body.email !== undefined) data.contactEmail = body.email?.trim() || null;
+    if (body.legalName !== undefined) data.legalName = body.legalName?.trim() || null;
+    if (body.campusAddress !== undefined && body.campusAddress?.trim()) {
+      data.campusAddress = body.campusAddress.trim();
+    }
+    if (body.city !== undefined && body.city?.trim()) data.city = body.city.trim();
+    if (body.state !== undefined && body.state?.trim()) data.state = body.state.trim();
+    if (body.postalCode !== undefined && body.postalCode?.trim()) {
+      data.postalCode = body.postalCode.trim();
+    }
+    if (body.board !== undefined && body.board?.trim()) {
+      data.affiliationBoard = body.board.trim();
+    }
+    if (body.affiliationNo !== undefined) data.affiliationNo = body.affiliationNo?.trim() || null;
+    if (body.udiseNumber !== undefined) data.udiseNumber = body.udiseNumber?.trim() || null;
+    if (body.phone !== undefined && body.phone?.trim()) data.contactPhone = body.phone.trim();
+    if (body.email !== undefined && body.email?.trim()) data.contactEmail = body.email.trim();
+    if (body.schoolWebsite !== undefined) data.schoolWebsite = body.schoolWebsite?.trim() || null;
+    if (body.subdomain !== undefined) {
+      const normalizedSubdomain = (body.subdomain || '')
+        .trim()
+        .toLowerCase()
+        .replace(/^https?:\/\//i, '')
+        .replace(/\/.*$/, '')
+        .replace(/:\d+$/, '');
+      if (normalizedSubdomain) {
+        const conflict = await this.prisma.tenant.findFirst({
+          where: {
+            id: { not: tenantId },
+            subdomain: { equals: normalizedSubdomain, mode: 'insensitive' },
+          },
+          select: { id: true },
+        });
+        if (conflict) {
+          throw new ConflictException(
+            `Domain/Subdomain "${normalizedSubdomain}" is already mapped to another school.`
+          );
+        }
+        data.subdomain = normalizedSubdomain;
+      } else {
+        data.subdomain = null;
+      }
+    }
+    if (body.sessionStartMonth !== undefined && body.sessionStartMonth?.trim()) {
+      data.sessionStartMonth = body.sessionStartMonth.trim();
+    }
     if (body.logoUrl !== undefined) data.logoUrl = body.logoUrl?.trim() || null;
     if (body.crestUrl !== undefined) data.crestUrl = body.crestUrl?.trim() || null;
+    if (body.olympiadLogoUrl !== undefined) {
+      data.olympiadLogoUrl = body.olympiadLogoUrl?.trim() || null;
+    }
+    if (body.coordinatorSignatureUrl !== undefined) {
+      data.coordinatorSignatureUrl = body.coordinatorSignatureUrl?.trim() || null;
+    }
+    if (body.coordinatorName !== undefined) {
+      data.coordinatorName = body.coordinatorName?.trim() || null;
+    }
+    if (body.coordinatorDesignation !== undefined) {
+      data.coordinatorDesignation = body.coordinatorDesignation?.trim() || null;
+    }
+    if (body.resultCardTemplate !== undefined && body.resultCardTemplate?.trim()) {
+      data.resultCardTemplate = body.resultCardTemplate.trim();
+    }
+    if (body.primaryColor !== undefined && body.primaryColor?.trim()) {
+      data.primaryColor = body.primaryColor.trim();
+    }
+    if (body.secondaryColor !== undefined && body.secondaryColor?.trim()) {
+      data.secondaryColor = body.secondaryColor.trim();
+    }
+    if (body.tagline !== undefined) data.tagline = body.tagline?.trim() || null;
+
+    if (body.systemSettings && typeof body.systemSettings === 'object') {
+      const prevSettings =
+        existing.systemSettings &&
+        typeof existing.systemSettings === 'object' &&
+        !Array.isArray(existing.systemSettings)
+          ? (existing.systemSettings as Record<string, any>)
+          : {};
+      const merged: Record<string, any> = { ...prevSettings };
+      for (const [k, v] of Object.entries(body.systemSettings)) {
+        if (v && typeof v === 'object' && !Array.isArray(v) && prevSettings[k] && typeof prevSettings[k] === 'object' && !Array.isArray(prevSettings[k])) {
+          merged[k] = { ...prevSettings[k], ...v };
+        } else {
+          merged[k] = v;
+        }
+      }
+      data.systemSettings = merged;
+    }
 
     const updated = await this.prisma.tenant.update({
       where: { id: tenantId },
@@ -2224,14 +2344,29 @@ export class ExamsService {
         id: true,
         schoolCode: true,
         name: true,
+        legalName: true,
         campusAddress: true,
         city: true,
         state: true,
+        postalCode: true,
         affiliationBoard: true,
+        affiliationNo: true,
+        udiseNumber: true,
         contactPhone: true,
         contactEmail: true,
+        schoolWebsite: true,
+        sessionStartMonth: true,
         logoUrl: true,
         crestUrl: true,
+        olympiadLogoUrl: true,
+        coordinatorSignatureUrl: true,
+        coordinatorName: true,
+        coordinatorDesignation: true,
+        resultCardTemplate: true,
+        primaryColor: true,
+        secondaryColor: true,
+        tagline: true,
+        systemSettings: true,
       },
     });
 
@@ -2249,9 +2384,13 @@ export class ExamsService {
       data: {
         tenantId,
         userId: actor.sub || null,
-        action: 'SCHOOL_PROFILE_UPDATED',
+        action: 'SCHOOL_GENERAL_SETTINGS_UPDATED',
         resource: 'Tenant',
-        details: { schoolCode: updated.schoolCode, name: updated.name },
+        details: {
+          schoolCode: updated.schoolCode,
+          name: updated.name,
+          updatedKeys: Object.keys(data),
+        },
       },
     });
 
@@ -2472,13 +2611,81 @@ export class ExamsService {
       where: { tenantId, teacherId: actor.sub },
       orderBy: { createdAt: 'desc' },
     });
-    return { success: true, duties };
+    if (duties.length === 0) {
+      return { success: true, duties: [] };
+    }
+
+    const examIds = Array.from(new Set(duties.map((d) => d.examId)));
+    const [exams, studentExams, scanPages] = await Promise.all([
+      this.prisma.exam.findMany({
+        where: { id: { in: examIds }, tenantId },
+        select: { id: true, title: true, examDate: true },
+      }),
+      this.prisma.studentExam.findMany({
+        where: { tenantId, examId: { in: examIds } },
+        select: {
+          examId: true,
+          studentId: true,
+          student: { select: { section: { select: { classId: true } } } },
+        },
+      }),
+      this.prisma.omrScanPage.findMany({
+        where: {
+          tenantId,
+          examId: { in: examIds },
+          status: { in: ['PROCESSED', 'ALIGNED'] },
+        },
+        select: {
+          examId: true,
+          studentId: true,
+          scanJob: { select: { classId: true } },
+          student: { select: { section: { select: { classId: true } } } },
+        },
+      }),
+    ]);
+
+    const examMap = new Map(exams.map((e) => [e.id, e]));
+    const totalByKey = new Map<string, Set<string>>();
+    for (const se of studentExams) {
+      const clsId = se.student?.section?.classId;
+      if (!clsId) continue;
+      const k = `${se.examId}:${clsId}`;
+      const set = totalByKey.get(k) || new Set<string>();
+      set.add(se.studentId);
+      totalByKey.set(k, set);
+    }
+
+    const uploadedByKey = new Map<string, Set<string>>();
+    for (const p of scanPages) {
+      const clsId = p.student?.section?.classId || p.scanJob?.classId;
+      if (!clsId || !p.studentId) continue;
+      const k = `${p.examId}:${clsId}`;
+      const set = uploadedByKey.get(k) || new Set<string>();
+      set.add(p.studentId);
+      uploadedByKey.set(k, set);
+    }
+
+    return {
+      success: true,
+      duties: duties.map((d) => {
+        const k = `${d.examId}:${d.classId}`;
+        const exam = examMap.get(d.examId);
+        const uploadedStudents = uploadedByKey.get(k)?.size ?? d.uploadedCount;
+        return {
+          ...d,
+          examTitle: exam?.title || null,
+          examDate: exam?.examDate || null,
+          totalStudents: totalByKey.get(k)?.size ?? 0,
+          uploadedStudents,
+        };
+      }),
+    };
   }
 
   async getAdminOmrDutyTracker(tenantId: string, examId?: string) {
     const where: any = { tenantId };
     if (examId) where.examId = examId;
-    const [duties, classes] = await Promise.all([
+    const [duties, classes, studentExams, scanPages] = await Promise.all([
       this.prisma.omrTeacherDuty.findMany({
         where,
         orderBy: [{ className: 'asc' }, { createdAt: 'desc' }],
@@ -2487,6 +2694,33 @@ export class ExamsService {
         where: { tenantId },
         orderBy: { name: 'asc' },
         select: { id: true, name: true },
+      }),
+      this.prisma.studentExam.findMany({
+        where: { tenantId, ...(examId ? { examId } : {}) },
+        select: {
+          examId: true,
+          studentId: true,
+          student: {
+            select: {
+              gender: true,
+              externalSchoolName: true,
+              section: { select: { classId: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.omrScanPage.findMany({
+        where: {
+          tenantId,
+          ...(examId ? { examId } : {}),
+          status: { in: ['PROCESSED', 'ALIGNED'] },
+        },
+        select: {
+          examId: true,
+          studentId: true,
+          scanJob: { select: { classId: true } },
+          student: { select: { section: { select: { classId: true } } } },
+        },
       }),
     ]);
 
@@ -2499,12 +2733,64 @@ export class ExamsService {
       : [];
     const activeMap = new Map(users.map((u) => [u.id, u.emailVerified]));
 
+    const statsByKey = new Map<
+      string,
+      {
+        studentIds: Set<string>;
+        boys: number;
+        girls: number;
+        schools: Set<string>;
+      }
+    >();
+
+    for (const se of studentExams) {
+      const clsId = se.student?.section?.classId;
+      if (!clsId) continue;
+      const k = `${se.examId}:${clsId}`;
+      const entry = statsByKey.get(k) || {
+        studentIds: new Set<string>(),
+        boys: 0,
+        girls: 0,
+        schools: new Set<string>(),
+      };
+      if (!entry.studentIds.has(se.studentId)) {
+        entry.studentIds.add(se.studentId);
+        const g = String(se.student?.gender || '').trim().toUpperCase();
+        if (g === 'MALE' || g === 'M' || g === 'BOY') entry.boys += 1;
+        else if (g === 'FEMALE' || g === 'F' || g === 'GIRL') entry.girls += 1;
+        if (se.student?.externalSchoolName?.trim()) {
+          entry.schools.add(se.student.externalSchoolName.trim());
+        }
+      }
+      statsByKey.set(k, entry);
+    }
+
+    const uploadedByKey = new Map<string, Set<string>>();
+    for (const p of scanPages) {
+      const clsId = p.student?.section?.classId || p.scanJob?.classId;
+      if (!clsId || !p.studentId) continue;
+      const k = `${p.examId}:${clsId}`;
+      const set = uploadedByKey.get(k) || new Set<string>();
+      set.add(p.studentId);
+      uploadedByKey.set(k, set);
+    }
+
     return {
       success: true,
-      duties: duties.map((d) => ({
-        ...d,
-        teacherActive: activeMap.get(d.teacherId) ?? true,
-      })),
+      duties: duties.map((d) => {
+        const k = `${d.examId}:${d.classId}`;
+        const st = statsByKey.get(k);
+        const uploadedStudents = uploadedByKey.get(k)?.size ?? d.uploadedCount;
+        return {
+          ...d,
+          teacherActive: activeMap.get(d.teacherId) ?? true,
+          totalStudents: st?.studentIds.size ?? 0,
+          uploadedStudents,
+          boysCount: st?.boys ?? 0,
+          girlsCount: st?.girls ?? 0,
+          schoolCount: st?.schools.size ?? 0,
+        };
+      }),
       classes,
     };
   }

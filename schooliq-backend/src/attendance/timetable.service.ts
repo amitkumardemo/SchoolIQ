@@ -17,9 +17,10 @@ export interface CreateTimetableDto {
 }
 
 export interface UpsertTimetablePeriodDto {
-  timetableId: string;
+  timetableId?: string;
   sectionId: string;
   subjectId: string;
+  membershipId?: string;
   dayOfWeek: number;
   periodNumber: number;
   startTime: string;
@@ -241,8 +242,14 @@ export class TimetableService {
       throw new BadRequestException('endTime must be strictly after startTime.');
     }
 
+    let resolvedTimetableId = (dto.timetableId || '').trim();
+    if (!resolvedTimetableId) {
+      const auto = await this.ensureDefaultTimetable(tenantId);
+      resolvedTimetableId = auto.id;
+    }
+
     const [timetable, section, subject] = await Promise.all([
-      this.prisma.timetable.findFirst({ where: { id: dto.timetableId, tenantId }, select: { id: true } }),
+      this.prisma.timetable.findFirst({ where: { id: resolvedTimetableId, tenantId }, select: { id: true } }),
       this.prisma.section.findFirst({ where: { id: dto.sectionId, tenantId }, select: { id: true } }),
       this.prisma.subject.findFirst({ where: { id: dto.subjectId, tenantId }, select: { id: true } }),
     ]);
@@ -305,7 +312,235 @@ export class TimetableService {
       },
     });
 
+    if (dto.membershipId?.trim()) {
+      const mem = await this.prisma.tenantMembership.findFirst({
+        where: { id: dto.membershipId.trim(), tenantId, isActive: true },
+        select: { id: true },
+      });
+      if (!mem) {
+        throw new NotFoundException('Selected teacher membership is inactive or not found.');
+      }
+      await this.prisma.teacherAllocation.deleteMany({
+        where: {
+          tenantId,
+          timetableId: timetable.id,
+          sectionId: section.id,
+          subjectId: subject.id,
+          membershipId: { not: mem.id },
+        },
+      });
+      await this.prisma.teacherAllocation.upsert({
+        where: {
+          timetableId_membershipId_sectionId_subjectId: {
+            timetableId: timetable.id,
+            membershipId: mem.id,
+            sectionId: section.id,
+            subjectId: subject.id,
+          },
+        },
+        update: { isPrimary: true },
+        create: {
+          tenantId,
+          timetableId: timetable.id,
+          membershipId: mem.id,
+          sectionId: section.id,
+          subjectId: subject.id,
+          isPrimary: true,
+        },
+      });
+    }
+
     return { success: true, period };
+  }
+
+  private async ensureDefaultTimetable(tenantId: string) {
+    const existing = await this.prisma.timetable.findFirst({
+      where: { tenantId },
+      orderBy: [{ isActive: 'desc' }, { validFrom: 'desc' }],
+    });
+    if (existing) return existing;
+
+    const sessionId = await this.resolveAcademicSessionId(tenantId);
+    const session = await this.prisma.academicSession.findUnique({
+      where: { id: sessionId },
+      select: { id: true, name: true, startDate: true, endDate: true },
+    });
+    const now = new Date();
+    const validFrom = session?.startDate || new Date(Date.UTC(now.getUTCFullYear(), 3, 1));
+    const validUntil = session?.endDate || new Date(Date.UTC(now.getUTCFullYear() + 1, 2, 31));
+    return this.prisma.timetable.create({
+      data: {
+        tenantId,
+        academicSessionId: sessionId,
+        name: `Master Timetable ${session?.name || now.getUTCFullYear()}`,
+        validFrom,
+        validUntil,
+        isActive: true,
+      },
+    });
+  }
+
+  async getMasterMatrix(tenantId: string, requestedTimetableId?: string) {
+    const [sessions, classes, subjects, teachers, existingTimetables, sectionRooms] =
+      await Promise.all([
+        this.prisma.academicSession.findMany({
+          where: { tenantId },
+          orderBy: [{ isCurrent: 'desc' }, { startDate: 'desc' }],
+          select: { id: true, name: true, startDate: true, endDate: true, isCurrent: true },
+        }),
+        this.prisma.class.findMany({
+          where: { tenantId },
+          orderBy: [{ numericGrade: 'asc' }, { name: 'asc' }],
+          select: {
+            id: true,
+            name: true,
+            numericGrade: true,
+            sections: {
+              orderBy: { name: 'asc' },
+              select: { id: true, name: true, roomNumber: true, capacity: true },
+            },
+          },
+        }),
+        this.prisma.subject.findMany({
+          where: { tenantId, isActive: true },
+          orderBy: { name: 'asc' },
+          select: { id: true, name: true, code: true },
+        }),
+        this.prisma.tenantMembership.findMany({
+          where: {
+            tenantId,
+            isActive: true,
+            role: { in: ['TEACHER', 'VICE_PRINCIPAL', 'PRINCIPAL'] },
+          },
+          include: {
+            user: { select: { id: true, name: true, email: true } },
+          },
+        }),
+        this.prisma.timetable.findMany({
+          where: { tenantId },
+          orderBy: [{ isActive: 'desc' }, { validFrom: 'desc' }],
+        }),
+        this.prisma.section.findMany({
+          where: { tenantId, roomNumber: { not: null } },
+          select: { roomNumber: true },
+          distinct: ['roomNumber'],
+        }),
+      ]);
+
+    let timetables = existingTimetables;
+    if (timetables.length === 0 && sessions.length > 0) {
+      const created = await this.ensureDefaultTimetable(tenantId);
+      timetables = [created];
+    }
+
+    const activeTimetable =
+      (requestedTimetableId
+        ? timetables.find((t) => t.id === requestedTimetableId)
+        : undefined) ||
+      timetables.find((t) => t.isActive) ||
+      timetables[0] ||
+      null;
+
+    if (!activeTimetable) {
+      return {
+        success: true,
+        timetable: null,
+        timetables: [],
+        sessions,
+        classes,
+        subjects,
+        teachers: teachers.map((t) => ({
+          membershipId: t.id,
+          userId: t.userId,
+          name: t.user.name,
+          email: t.user.email,
+          role: t.role,
+          designation: t.designation,
+        })),
+        rooms: sectionRooms
+          .map((r) => (r.roomNumber || '').trim())
+          .filter(Boolean)
+          .sort(),
+        periods: [],
+        allocations: [],
+      };
+    }
+
+    const [periods, allocations] = await Promise.all([
+      this.prisma.timetablePeriod.findMany({
+        where: { tenantId, timetableId: activeTimetable.id },
+        orderBy: [{ dayOfWeek: 'asc' }, { periodNumber: 'asc' }],
+        include: {
+          subject: { select: { id: true, name: true, code: true } },
+          section: {
+            select: {
+              id: true,
+              name: true,
+              roomNumber: true,
+              class: { select: { id: true, name: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.teacherAllocation.findMany({
+        where: { tenantId, timetableId: activeTimetable.id },
+        include: {
+          subject: { select: { id: true, name: true, code: true } },
+          section: {
+            select: {
+              id: true,
+              name: true,
+              class: { select: { id: true, name: true } },
+            },
+          },
+          membership: {
+            include: { user: { select: { id: true, name: true, email: true } } },
+          },
+        },
+      }),
+    ]);
+
+    const roomSet = new Set<string>();
+    for (const r of sectionRooms) {
+      if (r.roomNumber?.trim()) roomSet.add(r.roomNumber.trim());
+    }
+    for (const p of periods) {
+      if (p.roomNumber?.trim()) roomSet.add(p.roomNumber.trim());
+    }
+
+    return {
+      success: true,
+      timetable: activeTimetable,
+      timetables,
+      sessions,
+      classes,
+      subjects,
+      teachers: teachers.map((t) => ({
+        membershipId: t.id,
+        userId: t.userId,
+        name: t.user.name,
+        email: t.user.email,
+        role: t.role,
+        designation: t.designation,
+      })),
+      rooms: Array.from(roomSet).sort(),
+      periods,
+      allocations: allocations.map((a) => ({
+        id: a.id,
+        timetableId: a.timetableId,
+        membershipId: a.membershipId,
+        teacherName: a.membership.user.name,
+        teacherEmail: a.membership.user.email,
+        sectionId: a.sectionId,
+        sectionName: a.section.name,
+        classId: a.section.class.id,
+        className: a.section.class.name,
+        subjectId: a.subjectId,
+        subjectName: a.subject.name,
+        subjectCode: a.subject.code,
+        isPrimary: a.isPrimary,
+      })),
+    };
   }
 
   async deletePeriod(tenantId: string, periodId: string) {

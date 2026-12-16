@@ -304,6 +304,9 @@ export class AuthService {
         affiliationBoard: tenant.affiliationBoard,
         city: tenant.city,
         state: tenant.state,
+        tagline: tenant.tagline,
+        sessionStartMonth: tenant.sessionStartMonth,
+        systemSettings: tenant.systemSettings || null,
         enabledModules,
       },
       schoolCode: tenant.schoolCode,
@@ -408,6 +411,9 @@ export class AuthService {
         affiliationBoard: tenant.affiliationBoard,
         city: tenant.city,
         state: tenant.state,
+        tagline: tenant.tagline,
+        sessionStartMonth: tenant.sessionStartMonth,
+        systemSettings: tenant.systemSettings || null,
         enabledModules,
       },
       academicSession: tenant.academicSessions?.[0]?.name || '2026 – 2027',
@@ -415,22 +421,50 @@ export class AuthService {
   }
 
   async getTenantBranding(codeOrSubdomain: string) {
-    const clean = (codeOrSubdomain || '').trim();
+    const clean = (codeOrSubdomain || '')
+      .trim()
+      .replace(/^https?:\/\//i, '')
+      .replace(/\/.*$/, '')
+      .replace(/:\d+$/, '');
     if (!clean) {
       throw new BadRequestException('Query parameter "code" is required.');
+    }
+
+    const reservedLabels = new Set([
+      'www',
+      'schooliq',
+      'schooliqcrm',
+      'app',
+      'crm',
+      'portal',
+      'login',
+      'master',
+      'admin',
+      'api',
+      'staging',
+      'dev',
+    ]);
+    const firstLabel = clean.includes('.') ? clean.split('.')[0].toLowerCase() : '';
+    const subFallback =
+      firstLabel && !reservedLabels.has(firstLabel) ? firstLabel : null;
+
+    const orClauses: any[] = [
+      { schoolCode: clean.toUpperCase() },
+      { subdomain: { equals: clean, mode: 'insensitive' } },
+    ];
+    if (subFallback) {
+      orClauses.push({ subdomain: { equals: subFallback, mode: 'insensitive' } });
     }
 
     const tenant = await this.prisma.tenant.findFirst({
       where: {
         status: 'ACTIVE',
-        OR: [
-          { schoolCode: clean.toUpperCase() },
-          { subdomain: { equals: clean, mode: 'insensitive' } },
-        ],
+        OR: orClauses,
       },
       select: {
         id: true,
         schoolCode: true,
+        subdomain: true,
         name: true,
         logoUrl: true,
         crestUrl: true,
@@ -439,6 +473,8 @@ export class AuthService {
         affiliationBoard: true,
         city: true,
         state: true,
+        tagline: true,
+        systemSettings: true,
         academicSessions: {
           where: { isCurrent: true },
           take: 1,
@@ -451,11 +487,19 @@ export class AuthService {
       throw new NotFoundException('Active school tenant not found.');
     }
 
+    const sysSettings =
+      tenant.systemSettings &&
+      typeof tenant.systemSettings === 'object' &&
+      !Array.isArray(tenant.systemSettings)
+        ? (tenant.systemSettings as Record<string, any>)
+        : null;
+
     return {
       success: true,
       tenant: {
         id: tenant.id,
         schoolCode: tenant.schoolCode,
+        subdomain: tenant.subdomain || null,
         name: tenant.name,
         logoUrl: tenant.logoUrl,
         crestUrl: tenant.crestUrl,
@@ -464,6 +508,9 @@ export class AuthService {
         affiliationBoard: tenant.affiliationBoard,
         city: tenant.city,
         state: tenant.state,
+        tagline: tenant.tagline || null,
+        loginPage: sysSettings?.loginPage || null,
+        mobileApp: sysSettings?.mobileApp || null,
         academicSession: tenant.academicSessions?.[0]?.name || '2026 – 2027',
       },
     };

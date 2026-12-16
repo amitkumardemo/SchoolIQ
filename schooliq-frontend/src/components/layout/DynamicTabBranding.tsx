@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { resolveMediaSrc } from "@/lib/studentMappers";
 
 export interface DynamicTabBrandingProps {
+  schoolCode?: string | null;
   schoolName?: string | null;
   logoUrl?: string | null;
   crestUrl?: string | null;
@@ -92,6 +93,7 @@ function applyFavicon(href: string) {
  * document title (putting the logged-in school name first) across all routes.
  */
 export const DynamicTabBranding: React.FC<DynamicTabBrandingProps> = ({
+  schoolCode,
   schoolName,
   logoUrl,
   crestUrl,
@@ -99,6 +101,23 @@ export const DynamicTabBranding: React.FC<DynamicTabBrandingProps> = ({
   fallbackPageTitle,
 }) => {
   const pathname = usePathname();
+
+  useEffect(() => {
+    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => undefined);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === "undefined" || !document.head) return;
+    const manifestHref = schoolCode
+      ? `/api/portal/manifest.webmanifest?code=${encodeURIComponent(schoolCode)}`
+      : "/api/portal/manifest.webmanifest";
+    const manifestLink = document.head.querySelector<HTMLLinkElement>('link[rel="manifest"]');
+    if (manifestLink && manifestLink.getAttribute("href") !== manifestHref) {
+      manifestLink.href = manifestHref;
+    }
+  }, [schoolCode]);
 
   useEffect(() => {
     const cleanName = (schoolName || "").trim();

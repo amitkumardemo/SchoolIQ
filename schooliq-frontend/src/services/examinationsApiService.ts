@@ -24,6 +24,7 @@ import type {
   ExamEvaluationDto,
   ExamAnalyticsDto,
   StudentPublishedResultDto,
+  OmrCentralHubResponseDto,
 } from "@/types/examinations";
 import type { OmrRenderPayloadInput } from "@/lib/omrSheetRenderer";
 
@@ -588,6 +589,23 @@ export async function apiFetchExamAssignedStudents(
   }
 }
 
+export async function apiFetchAllExamAssignedStudents(
+  examId: string
+): Promise<ApiEnvelope<{ assignments: ExamAssignedStudentDto[]; total: number }>> {
+  const first = await apiFetchExamAssignedStudents(examId, 1, 100);
+  if (!first.success || !first.data) return first;
+  const all = [...first.data.assignments];
+  const total = first.data.total || all.length;
+  const totalPages = Math.ceil(total / 100);
+  for (let p = 2; p <= totalPages; p += 1) {
+    const next = await apiFetchExamAssignedStudents(examId, p, 100);
+    if (next.success && next.data) {
+      all.push(...next.data.assignments);
+    }
+  }
+  return { success: true, data: { assignments: all, total } };
+}
+
 export async function apiFetchEligibleStudents(
   examId: string,
   sectionId?: string,
@@ -618,6 +636,7 @@ export async function apiImportExpoCandidates(
     rows: Array<Record<string, unknown>>;
     defaultClassName?: string;
     defaultSectionName?: string;
+    defaultExternalSchoolName?: string;
     expoCampaign?: string;
     distributePaperSets?: boolean;
     sourceLabel?: string;
@@ -759,6 +778,29 @@ export async function apiFetchOmrSheets(params: {
   }
 }
 
+export async function apiFetchAllOmrSheets(params: {
+  examId?: string;
+  sectionId?: string;
+  paperSetId?: string;
+  status?: string;
+  search?: string;
+}): Promise<ApiEnvelope<{ sheets: OmrSheetSummaryDto[]; total: number; totalPages: number }>> {
+  const first = await apiFetchOmrSheets({ ...params, page: 1, limit: 100 });
+  if (!first.success || !first.data) return first;
+  const all = [...first.data.sheets];
+  const totalPages = first.data.totalPages || 1;
+  for (let p = 2; p <= totalPages; p += 1) {
+    const next = await apiFetchOmrSheets({ ...params, page: p, limit: 100 });
+    if (next.success && next.data) {
+      all.push(...next.data.sheets);
+    }
+  }
+  return {
+    success: true,
+    data: { sheets: all, total: first.data.total || all.length, totalPages },
+  };
+}
+
 export async function apiFetchOmrRenderPayload(
   sheetId: string
 ): Promise<ApiEnvelope<OmrRenderPayloadInput>> {
@@ -820,12 +862,16 @@ export async function apiRevokeOmrSheet(
 export async function apiUploadOmrScan(params: {
   examId: string;
   file: File;
+  classId?: string;
+  dutyId?: string;
   allowDuplicate?: boolean;
   calibrationConfig?: Partial<OmrCalibrationConfig>;
 }): Promise<ApiEnvelope<OmrScanJobDto>> {
   try {
     const formData = new FormData();
     formData.append("examId", params.examId);
+    if (params.classId) formData.append("classId", params.classId);
+    if (params.dutyId) formData.append("dutyId", params.dutyId);
     formData.append("file", params.file);
     if (params.allowDuplicate) formData.append("allowDuplicate", "true");
     if (params.calibrationConfig) {
@@ -851,6 +897,8 @@ export async function apiUploadOmrScan(params: {
 
 export async function apiFetchOmrScans(params?: {
   examId?: string;
+  classId?: string;
+  dutyId?: string;
   status?: string;
   page?: number;
   limit?: number;
@@ -858,6 +906,8 @@ export async function apiFetchOmrScans(params?: {
   try {
     const qs = new URLSearchParams();
     if (params?.examId) qs.set("examId", params.examId);
+    if (params?.classId) qs.set("classId", params.classId);
+    if (params?.dutyId) qs.set("dutyId", params.dutyId);
     if (params?.status) qs.set("status", params.status);
     if (params?.page) qs.set("page", String(params.page));
     if (params?.limit) qs.set("limit", String(params.limit));
@@ -1234,6 +1284,8 @@ export interface BatchOmrStudentResultDto {
   studentName: string;
   admissionNo: string;
   rollNo: string;
+  gender?: "BOY" | "GIRL" | "OTHER";
+  schoolName?: string;
   className: string;
   sectionName: string;
   paperSetCode: string;
@@ -1243,6 +1295,8 @@ export interface BatchOmrStudentResultDto {
   obtainedMarks: number;
   maxMarks: number;
   percentage: number;
+  isPassed?: boolean;
+  isBlankSheet?: boolean;
   rank: number;
   questions: Array<{
     printedQuestionNumber: number;
@@ -1255,6 +1309,7 @@ export interface BatchOmrStudentResultDto {
 }
 
 export interface BatchOmrScanResponseDto {
+  classId?: string;
   published: boolean;
   publishedCount: number;
   school: {
@@ -1269,6 +1324,68 @@ export interface BatchOmrScanResponseDto {
   className: string;
   gradedCount: number;
   students: BatchOmrStudentResultDto[];
+}
+
+export async function apiFetchCentralOmrHub(
+  examId?: string
+): Promise<ApiEnvelope<OmrCentralHubResponseDto>> {
+  try {
+    const qs = examId ? `?examId=${encodeURIComponent(examId)}` : "";
+    const { ok, status, json } = await requestJson<OmrCentralHubResponseDto>(
+      `/api/examinations/omr/central-hub${qs}`
+    );
+    if (!ok || !json?.success) {
+      return { success: false, error: json?.message || json?.error || `HTTP ${status}` };
+    }
+    return { success: true, data: json };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Network error" };
+  }
+}
+
+export async function apiBulkUpdateOmrStudentMeta(payload: {
+  studentIds: string[];
+  gender?: "MALE" | "FEMALE" | "OTHER";
+  externalSchoolName?: string | null;
+  clearExternalSchool?: boolean;
+}): Promise<ApiEnvelope<{ updatedCount: number }>> {
+  try {
+    const { ok, status, json } = await requestJson<{ updatedCount: number }>(
+      `/api/examinations/omr/students/quick-meta`,
+      {
+        method: "PATCH",
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!ok || !json?.success) {
+      return { success: false, error: json?.message || json?.error || `HTTP ${status}` };
+    }
+    return { success: true, data: { updatedCount: json.updatedCount ?? 0 } };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Network error" };
+  }
+}
+
+export async function apiGradeClassOmrBatch(
+  examId: string,
+  classId: string,
+  options?: { publish?: boolean }
+): Promise<ApiEnvelope<BatchOmrScanResponseDto>> {
+  try {
+    const { ok, status, json } = await requestJson<BatchOmrScanResponseDto>(
+      `/api/examinations/omr/classes/${encodeURIComponent(classId)}/results`,
+      {
+        method: "POST",
+        body: JSON.stringify({ examId, publish: Boolean(options?.publish) }),
+      }
+    );
+    if (!ok || !json?.success) {
+      return { success: false, error: json?.message || json?.error || `HTTP ${status}` };
+    }
+    return { success: true, data: json };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Network error" };
+  }
 }
 
 export async function apiBatchGradeOmrScan(
@@ -1359,5 +1476,88 @@ export async function apiUpdateExamBranding(payload: {
 
 export function getOmrPageResultCardPdfUrl(scanId: string, pageId: string): string {
   return `/api/examinations/omr/scans/${encodeURIComponent(scanId)}/pages/${encodeURIComponent(pageId)}/result-card.pdf`;
+}
+
+export interface ConsolidatedMeritStudentDto {
+  pageId: string;
+  examId: string;
+  examTitle: string;
+  studentId: string | null;
+  studentExamId: string | null;
+  studentName: string;
+  admissionNo: string;
+  rollNo: string;
+  gender: "BOY" | "GIRL" | "OTHER";
+  schoolName: string;
+  classId: string | null;
+  className: string;
+  sectionName: string;
+  paperSetCode: string;
+  correctCount: number;
+  incorrectCount: number;
+  unansweredCount: number;
+  obtainedMarks: number;
+  maxMarks: number;
+  percentage: number;
+  isPassed: boolean;
+  isBlankSheet: boolean;
+  classRank: number;
+  overallRank: number;
+}
+
+export interface ConsolidatedClassMeritDto {
+  className: string;
+  totalStudents: number;
+  passedCount: number;
+  boysCount: number;
+  girlsCount: number;
+  avgPct: number;
+  topScorePct: number;
+  classTop3: ConsolidatedMeritStudentDto[];
+}
+
+export interface ConsolidatedMeritResponseDto {
+  success?: boolean;
+  published: boolean;
+  publishedCount: number;
+  totalStudents: number;
+  passedCount: number;
+  boysCount: number;
+  girlsCount: number;
+  avgPct: number;
+  examCount: number;
+  examSummaries: Array<{
+    examId: string;
+    examTitle: string;
+    className: string;
+    gradedCount: number;
+    publishedCount: number;
+    avgPct: number;
+  }>;
+  schools: string[];
+  overallTop3: ConsolidatedMeritStudentDto[];
+  classSummaries: ConsolidatedClassMeritDto[];
+  students: ConsolidatedMeritStudentDto[];
+}
+
+export async function apiComputeConsolidatedMerit(payload: {
+  examIds?: string[];
+  publish?: boolean;
+}): Promise<ApiEnvelope<ConsolidatedMeritResponseDto>> {
+  try {
+    const { ok, status, json } = await requestJson<ConsolidatedMeritResponseDto & { error?: string; message?: string }>(
+      "/api/examinations/omr/consolidated-merit",
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+    if (!ok || !json?.success) {
+      return { success: false, error: json?.message || json?.error || `HTTP ${status}` };
+    }
+    return { success: true, data: json };
+  } catch (err: unknown) {
+    return { success: false, error: err instanceof Error ? err.message : "Network error" };
+  }
 }
 

@@ -16,10 +16,12 @@ import {
   Phone,
   Mail,
   Globe,
+  Smartphone,
 } from "lucide-react";
 import { setActiveAuthSession } from "@/services/masterAdminStore";
 import { AuthSession, ModuleKey, SchoolTenant } from "@/types/masterAdmin";
 import { DynamicTabBranding } from "@/components/layout/DynamicTabBranding";
+import { DownloadAppModal } from "@/components/layout/DownloadAppModal";
 import { RoboticsBackdrop } from "./RoboticsBackdrop";
 
 const RESERVED_PLATFORM_SUBDOMAINS = new Set([
@@ -40,6 +42,7 @@ const RESERVED_PLATFORM_SUBDOMAINS = new Set([
 interface PublicTenantBranding {
   id: string;
   schoolCode: string;
+  subdomain?: string | null;
   name: string;
   logoUrl?: string | null;
   crestUrl?: string | null;
@@ -48,6 +51,17 @@ interface PublicTenantBranding {
   affiliationBoard?: string;
   city?: string;
   state?: string;
+  tagline?: string | null;
+  loginPage?: {
+    welcomeTitle?: string;
+    welcomeSubtitle?: string;
+    showLogo?: boolean;
+  } | null;
+  mobileApp?: {
+    appName?: string | null;
+    apkUrl?: string | null;
+    customDomain?: string | null;
+  } | null;
   academicSession?: string;
 }
 
@@ -59,6 +73,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
   initialSchoolCode,
 }) => {
   const [showMobileHelp, setShowMobileHelp] = useState(false);
+  const [showDownloadAppModal, setShowDownloadAppModal] = useState(false);
   const [legalModal, setLegalModal] = useState<"terms" | "privacy" | null>(null);
 
   const playFlipSound = () => {
@@ -169,6 +184,12 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
       !host.endsWith(".vercel.app")
     ) {
       const sub = host.split(".")[0];
+      if (!RESERVED_PLATFORM_SUBDOMAINS.has(host) && host !== sub) {
+        const t = setTimeout(() => {
+          void fetchBranding(host, false);
+        }, 0);
+        return () => clearTimeout(t);
+      }
       if (sub && !RESERVED_PLATFORM_SUBDOMAINS.has(sub)) {
         const t = setTimeout(() => {
           void fetchBranding(sub, false);
@@ -306,6 +327,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-[#F0F7FF] via-[#FFFFFF] to-[#ECFDFB] relative flex items-center justify-center p-4 sm:p-8 lg:p-12 overflow-hidden font-sans select-none">
       <DynamicTabBranding
+        schoolCode={tenantBranding?.schoolCode}
         schoolName={tenantBranding?.name}
         logoUrl={tenantBranding?.logoUrl}
         crestUrl={tenantBranding?.crestUrl}
@@ -421,13 +443,15 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
               )}
             </div>
 
-            {/* Official School Name (Automatic) */}
+            {/* Official School Name & Custom Login Greeting */}
             <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#064579] leading-snug">
-              {displaySchoolName}
+              {tenantBranding?.loginPage?.welcomeTitle?.trim() || displaySchoolName}
             </h1>
 
             <p className="mt-1 text-xs font-semibold text-slate-500">
-              {tenantBranding
+              {tenantBranding?.loginPage?.welcomeSubtitle?.trim()
+                ? tenantBranding.loginPage.welcomeSubtitle
+                : tenantBranding
                 ? `${tenantBranding.city ? `${tenantBranding.city}${tenantBranding.state ? `, ${tenantBranding.state}` : ""} • ` : ""}${tenantBranding.affiliationBoard || "Verified"} Campus Portal`
                 : "School CRM & AI Operating System • Principal, Teachers & Staff"}
             </p>
@@ -703,6 +727,15 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
                 >
                   Privacy Policy
                 </button>
+                <span className="text-slate-300">•</span>
+                <button
+                  type="button"
+                  onClick={() => setShowDownloadAppModal(true)}
+                  className="inline-flex items-center gap-1 font-semibold text-[#045B9E] hover:underline cursor-pointer"
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                  Download App
+                </button>
               </div>
 
               <div className="lg:hidden pt-2 text-center">
@@ -774,6 +807,19 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
           </div>
         </div>
       )}
+      {showDownloadAppModal ? (
+        <DownloadAppModal
+          isOpen={showDownloadAppModal}
+          onClose={() => setShowDownloadAppModal(false)}
+          schoolName={tenantBranding?.name}
+          schoolCode={tenantBranding?.schoolCode || schoolCode}
+          logoUrl={tenantBranding?.logoUrl || tenantBranding?.crestUrl}
+          apkUrl={tenantBranding?.mobileApp?.apkUrl}
+          customDomain={
+            tenantBranding?.mobileApp?.customDomain || tenantBranding?.subdomain
+          }
+        />
+      ) : null}
     </div>
   );
 };

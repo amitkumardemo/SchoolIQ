@@ -1,3 +1,4 @@
+import React, { Suspense } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import SchoolProfileSettingsView from "@/components/settings/SchoolProfileSettingsView";
 
@@ -9,7 +10,9 @@ export const metadata = {
 export default function SchoolProfileSettingsPage() {
   return (
     <DashboardLayout>
-      <SchoolProfileSettingsView />
+      <Suspense fallback={null}>
+        <SchoolProfileSettingsView />
+      </Suspense>
     </DashboardLayout>
   );
 }

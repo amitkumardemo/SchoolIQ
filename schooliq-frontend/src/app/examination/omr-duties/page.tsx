@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import OmrDutyManagerView from "@/components/examination/OmrDutyManagerView";
 
@@ -8,7 +9,9 @@ export const metadata = {
 export default function OmrDutiesPage() {
   return (
     <DashboardLayout>
-      <OmrDutyManagerView />
+      <Suspense fallback={null}>
+        <OmrDutyManagerView />
+      </Suspense>
     </DashboardLayout>
   );
 }

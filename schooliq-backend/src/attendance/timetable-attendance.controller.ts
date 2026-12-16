@@ -61,6 +61,19 @@ export class TimetableAttendanceController {
     return this.timetableService.getMetadata(getTenantId(user, queryTenantId));
   }
 
+  @Get('timetable/matrix')
+  @Roles(...ATTENDANCE_ROLES)
+  async getMasterMatrix(
+    @CurrentUser() user: JwtPayload,
+    @Query('timetableId') timetableId?: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    return this.timetableService.getMasterMatrix(
+      getTenantId(user, queryTenantId),
+      timetableId
+    );
+  }
+
   @Get('timetable/section')
   @Roles(...ATTENDANCE_ROLES)
   async getSectionTimetable(

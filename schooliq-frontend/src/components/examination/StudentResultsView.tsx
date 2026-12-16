@@ -55,24 +55,19 @@ export const StudentResultsView: React.FC = () => {
       <div className="mx-auto max-w-6xl space-y-5">
         <ExaminationNav />
 
-        <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs md:flex-row md:items-center md:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <Award className="h-5 w-5 text-blue-600" />
-              <h1 className="text-lg font-bold text-slate-900">Published Examination Results</h1>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Verified school mark sheets and section-wise performance for released examinations.
-            </p>
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] p-4 shadow-xs">
+          <div className="flex items-center gap-2">
+            <Award className="h-5 w-5 text-blue-600 dark:text-sky-400" />
+            <h1 className="text-lg font-bold text-slate-900 dark:text-slate-100">Exam Results</h1>
           </div>
           <button
             type="button"
+            title="Refresh Results"
             onClick={loadResults}
             disabled={loading}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182542] cursor-pointer"
           >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
-            Refresh Results
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
           </button>
         </div>
 

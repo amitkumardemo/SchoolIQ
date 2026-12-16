@@ -38,12 +38,12 @@ import type {
 } from "@/types/examinations";
 import {
   apiAssignStudentsToExam,
+  apiFetchAllExamAssignedStudents,
+  apiFetchAllOmrSheets,
   apiFetchEligibleStudents,
-  apiFetchExamAssignedStudents,
   apiFetchOmrConfig,
   apiFetchOmrJobStatus,
   apiFetchOmrRenderPayload,
-  apiFetchOmrSheets,
   apiRegenerateOmrSheet,
   apiGenerateOmrBatch,
 } from "@/services/examinationsApiService";
@@ -95,8 +95,8 @@ export const OmrGeneratorView: React.FC = () => {
   const loadExamData = useCallback(async (examId: string) => {
     const [cfgRes, assignRes, sheetRes] = await Promise.all([
       apiFetchOmrConfig(examId || undefined),
-      examId ? apiFetchExamAssignedStudents(examId, 1, 200) : Promise.resolve(null),
-      examId ? apiFetchOmrSheets({ examId, limit: 200, status: "ACTIVE" }) : Promise.resolve(null),
+      examId ? apiFetchAllExamAssignedStudents(examId) : Promise.resolve(null),
+      examId ? apiFetchAllOmrSheets({ examId, status: "ACTIVE" }) : Promise.resolve(null),
     ]);
 
     setLoading(false);
@@ -158,8 +158,8 @@ export const OmrGeneratorView: React.FC = () => {
     let active = true;
     void Promise.all([
       apiFetchOmrConfig(selectedExamId),
-      apiFetchExamAssignedStudents(selectedExamId, 1, 200),
-      apiFetchOmrSheets({ examId: selectedExamId, limit: 200, status: "ACTIVE" }),
+      apiFetchAllExamAssignedStudents(selectedExamId),
+      apiFetchAllOmrSheets({ examId: selectedExamId, status: "ACTIVE" }),
     ]).then(([cfgRes, assignRes, sheetRes]) => {
       if (!active) return;
       setLoading(false);
@@ -445,34 +445,46 @@ export const OmrGeneratorView: React.FC = () => {
       toast.error("Generate OMR sheets for selected students first.");
       return;
     }
+    const CHUNK_SIZE = 100;
+    const totalBatches = Math.ceil(selectedActiveSheetIds.length / CHUNK_SIZE);
     setExportingBulk(mode);
     try {
-      const res = await fetch("/api/examinations/omr/export-bulk", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ sheetIds: selectedActiveSheetIds, mode }),
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => null);
-        toast.error(err?.error || "Bulk export failed.");
-        return;
+      for (let b = 0; b < totalBatches; b += 1) {
+        const chunkIds = selectedActiveSheetIds.slice(
+          b * CHUNK_SIZE,
+          (b + 1) * CHUNK_SIZE
+        );
+        if (totalBatches > 1) {
+          toast.info(`Exporting batch ${b + 1} of ${totalBatches} (${chunkIds.length} sheets)...`);
+        }
+        const res = await fetch("/api/examinations/omr/export-bulk", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ sheetIds: chunkIds, mode }),
+        });
+        if (!res.ok) {
+          const err = await res.json().catch(() => null);
+          toast.error(err?.error || `Bulk export failed on batch ${b + 1}.`);
+          return;
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        const partSuffix = totalBatches > 1 ? `-part${b + 1}of${totalBatches}` : "";
+        a.download =
+          mode === "zip"
+            ? `omr-sheets-${chunkIds.length}${partSuffix}.zip`
+            : `omr-sheets-batch-${chunkIds.length}${partSuffix}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
       }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download =
-        mode === "zip"
-          ? `omr-sheets-${selectedActiveSheetIds.length}.zip`
-          : `omr-sheets-batch-${selectedActiveSheetIds.length}.pdf`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
       toast.success(
         mode === "zip"
-          ? `Exported ${selectedActiveSheetIds.length} individual PDFs in ZIP`
-          : `Exported combined print PDF (${selectedActiveSheetIds.length} sheets)`
+          ? `Exported ${selectedActiveSheetIds.length} individual PDFs in ${totalBatches} ZIP file(s)`
+          : `Exported ${selectedActiveSheetIds.length} sheets across ${totalBatches} PDF file(s)`
       );
     } catch {
       toast.error("Bulk export error");
@@ -509,6 +521,13 @@ export const OmrGeneratorView: React.FC = () => {
       toast.warning("Select at least one student with an active generated OMR sheet to print.");
       return;
     }
+    if (selectedActiveSheetIds.length > 100) {
+      toast.info(
+        `Browser direct print supports up to 100 sheets at a time; downloading all ${selectedActiveSheetIds.length} sheets in PDF batches instead.`
+      );
+      await handleBulkExport("combined_pdf");
+      return;
+    }
 
     setExportingBulk("print");
     try {
@@ -518,7 +537,7 @@ export const OmrGeneratorView: React.FC = () => {
         body: JSON.stringify({
           examId: selectedExamId,
           sheetIds: selectedActiveSheetIds,
-          format: "combined_pdf",
+          mode: "combined_pdf",
         }),
       });
       if (!res.ok) {
@@ -565,71 +584,78 @@ export const OmrGeneratorView: React.FC = () => {
       <ExaminationNav />
 
       <PageHeader
-        title="Personalized OMR Sheet Generator"
-        subtitle="Generate deterministic, QR-secured A4 OMR answer sheets mapped cleanly to each student's assigned Paper Set."
+        title="OMR Sheets"
         actions={
           selectedExam ? (
             <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
+                iconOnly
+                tooltip={`Assign School Students (${assignments.length})`}
                 onClick={handleOpenAssignModal}
-                className="text-xs"
-              >
-                <UserPlus className="mr-1.5 h-3.5 w-3.5" />
-                Assign School Students ({assignments.length})
-              </Button>
+                leftIcon={<UserPlus className="h-4 w-4" />}
+              />
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
+                iconOnly
+                tooltip="Upload Expo Candidates"
                 onClick={() => setShowExpoImportModal(true)}
-                className="border-indigo-200 bg-indigo-50/70 text-xs text-indigo-800 hover:bg-indigo-100"
-              >
-                <Upload className="mr-1.5 h-3.5 w-3.5 text-indigo-600" />
-                Upload Expo Candidates
-              </Button>
+                className="border-indigo-200 dark:border-indigo-500/30 bg-indigo-50/70 dark:bg-indigo-500/15 text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-500/25"
+                leftIcon={<Upload className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />}
+              />
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
+                iconOnly
+                tooltip={`Bulk Print (${selectedActiveSheetIds.length})`}
                 disabled={Boolean(exportingBulk) || selectedActiveSheetIds.length === 0}
                 onClick={() => void handleBulkPrint()}
-                className="border-emerald-200 bg-emerald-50/70 text-xs text-emerald-800 hover:bg-emerald-100"
-              >
-                {exportingBulk === "print" ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Printer className="mr-1.5 h-3.5 w-3.5 text-emerald-700" />
-                )}
-                Bulk Print ({selectedActiveSheetIds.length})
-              </Button>
+                className="border-emerald-200 dark:border-emerald-500/30 bg-emerald-50/70 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-500/25"
+                leftIcon={
+                  exportingBulk === "print" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Printer className="h-4 w-4 text-emerald-700 dark:text-emerald-400" />
+                  )
+                }
+              />
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
+                iconOnly
+                tooltip={`Bulk PDF (${selectedActiveSheetIds.length})`}
                 disabled={Boolean(exportingBulk) || selectedActiveSheetIds.length === 0}
                 onClick={() => void handleBulkExport("combined_pdf")}
-                className="text-xs"
-              >
-                {exportingBulk === "combined_pdf" ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="mr-1.5 h-3.5 w-3.5 text-blue-600" />
-                )}
-                Bulk PDF ({selectedActiveSheetIds.length})
-              </Button>
+                leftIcon={
+                  exportingBulk === "combined_pdf" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="h-4 w-4 text-blue-600 dark:text-sky-400" />
+                  )
+                }
+              />
               <Button
                 type="button"
                 variant="outline"
+                size="sm"
+                iconOnly
+                tooltip={`Bulk ZIP (${selectedActiveSheetIds.length})`}
                 disabled={Boolean(exportingBulk) || selectedActiveSheetIds.length === 0}
                 onClick={() => void handleBulkExport("zip")}
-                className="text-xs"
-              >
-                {exportingBulk === "zip" ? (
-                  <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <FileArchive className="mr-1.5 h-3.5 w-3.5 text-purple-600" />
-                )}
-                Bulk ZIP ({selectedActiveSheetIds.length})
-              </Button>
+                leftIcon={
+                  exportingBulk === "zip" ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <FileArchive className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                  )
+                }
+              />
             </div>
           ) : null
         }
@@ -711,17 +737,20 @@ export const OmrGeneratorView: React.FC = () => {
           <div className="flex items-end md:col-span-2">
             <Button
               type="button"
+              size="sm"
+              iconOnly
+              tooltip="Generate OMR"
               onClick={handleGenerateBatch}
               disabled={submittingJob || !isExamPublished}
-              className="w-full bg-blue-600 text-xs text-white hover:bg-blue-700 disabled:bg-slate-300"
-            >
-              {submittingJob ? (
-                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-              ) : (
-                <QrCode className="mr-1.5 h-3.5 w-3.5" />
-              )}
-              Generate OMR
-            </Button>
+              className="w-full md:w-auto bg-blue-600 text-white hover:bg-blue-700 disabled:bg-slate-300 dark:disabled:bg-slate-700"
+              leftIcon={
+                submittingJob ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <QrCode className="h-4 w-4" />
+                )
+              }
+            />
           </div>
         </div>
 

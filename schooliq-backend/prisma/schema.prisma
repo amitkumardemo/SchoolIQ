@@ -159,6 +159,7 @@ model Tenant {
   primaryColor                String    @default("#051336")
   secondaryColor              String    @default("#00BFA6")
   tagline                     String?
+  systemSettings              Json?
   subdomain                   String?   @unique
   dedicatedTableName          String?   @unique
   isDemo                      Boolean   @default(false)
@@ -1687,6 +1688,8 @@ model OmrScanJob {
   id                  String           @id @default(uuid())
   tenantId            String
   examId              String
+  classId             String?
+  dutyId              String?
   uploadedByUserId    String?
   originalFileName    String
   mimeType            String
@@ -1713,6 +1716,7 @@ model OmrScanJob {
   studentResults StudentExamResult[]
 
   @@index([tenantId, examId, fileSha256])
+  @@index([tenantId, examId, classId])
   @@index([tenantId, status, createdAt])
   @@map("omr_scan_jobs")
 }
