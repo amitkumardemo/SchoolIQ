@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import {
   Camera,
   CheckCircle2,
@@ -107,7 +108,12 @@ export const OmrCameraCaptureModal: React.FC<OmrCameraCaptureModalProps> = ({
   const [statusText, setStatusText] = useState("Place A4 OMR inside the 4 corner brackets");
   const [corners, setCorners] = useState<OmrAlignmentResult["corners"]>(INITIAL_CORNERS);
   const [isAlignedLocked, setIsAlignedLocked] = useState(false);
-  const [autoCaptureOnLock, setAutoCaptureOnLock] = useState(false);
+  const [autoCaptureOnLock, setAutoCaptureOnLock] = useState(true);
+  const autoCaptureOnLockRef = useRef(true);
+
+  useEffect(() => {
+    autoCaptureOnLockRef.current = autoCaptureOnLock;
+  }, [autoCaptureOnLock]);
 
   const performCapture = useCallback(() => {
     const video = videoRef.current;
@@ -212,7 +218,11 @@ export const OmrCameraCaptureModal: React.FC<OmrCameraCaptureModalProps> = ({
             lockStreakRef.current += 1;
             if (lockStreakRef.current >= LOCK_STREAK_REQUIRED) {
               setIsAlignedLocked(true);
-              setStatusText("4 Corners Locked — 100% Aligned & Ready");
+              setStatusText(
+                autoCaptureOnLockRef.current
+                  ? "4 Corners Locked — Auto-Capturing..."
+                  : "4 Corners Locked — 100% Aligned & Ready"
+              );
             } else {
               setIsAlignedLocked(false);
               setStatusText("Hold steady — locking 4 corner alignment...");
@@ -252,11 +262,11 @@ export const OmrCameraCaptureModal: React.FC<OmrCameraCaptureModalProps> = ({
     autoCapturedRef.current = true;
     const t = setTimeout(() => {
       performCapture();
-    }, 220);
+    }, 180);
     return () => clearTimeout(t);
   }, [open, isAlignedLocked, autoCaptureOnLock, performCapture]);
 
-  if (!open) return null;
+  if (!open || typeof document === "undefined") return null;
 
   const handleManualCapture = () => {
     if (!isAlignedLocked || cameraError) return;
@@ -265,8 +275,8 @@ export const OmrCameraCaptureModal: React.FC<OmrCameraCaptureModalProps> = ({
 
   const cornerList: CornerId[] = ["TL", "TR", "BL", "BR"];
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-3 sm:p-4">
+  return createPortal(
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/85 p-3 sm:p-4">
       <div className="w-full max-w-xl overflow-hidden rounded-2xl border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] shadow-2xl">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-slate-200 dark:border-[#253456] px-4 py-3">
@@ -463,6 +473,7 @@ export const OmrCameraCaptureModal: React.FC<OmrCameraCaptureModalProps> = ({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };

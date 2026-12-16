@@ -2468,7 +2468,8 @@ export class ExamsService {
       teacherName: string;
       email: string;
       password: string;
-      otp: string;
+      otp?: string;
+      skipOtp?: boolean;
       examId: string;
       classes: Array<{ classId: string; className: string }>;
     }
@@ -2477,14 +2478,17 @@ export class ExamsService {
     const teacherName = String(body.teacherName || '').trim();
     const password = String(body.password || '');
     const otp = String(body.otp || '').trim();
+    const skipOtp = Boolean(body.skipOtp) || !otp;
 
-    if (!teacherName || !email || !password || !otp || !body.examId || !body.classes?.length) {
-      throw new BadRequestException('Name, email, password, OTP, exam, and at least one class are required.');
+    if (!teacherName || !email || !password || !body.examId || !body.classes?.length) {
+      throw new BadRequestException('Name, email, password, exam, and at least one class are required.');
     }
 
-    const record = this.dutyOtpStore.get(`${tenantId}:${email}`);
-    if (!record || record.expiresAt < Date.now() || record.otp !== otp) {
-      throw new BadRequestException('Invalid or expired OTP. Please verify OTP first.');
+    if (!skipOtp) {
+      const record = this.dutyOtpStore.get(`${tenantId}:${email}`);
+      if (!record || record.expiresAt < Date.now() || record.otp !== otp) {
+        throw new BadRequestException('Invalid or expired OTP. Please verify OTP first.');
+      }
     }
 
     const [tenant, exam] = await Promise.all([
@@ -2572,34 +2576,56 @@ export class ExamsService {
       ? new Date(exam.examDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
       : 'As scheduled';
 
-    await this.sendResendEmail(
-      email,
-      `Exam Duty & Login Details — ${exam.title} (${tenant?.name || 'SchoolIQ'})`,
-      `<div style="font-family:Arial,sans-serif;padding:24px;max-width:560px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
-        <h2 style="color:#12345A;margin-top:0;">${tenant?.name || 'SchoolIQ'} — OMR Exam Duty</h2>
-        <p>Hello <strong>${teacherName}</strong>,</p>
-        <p>Your teacher account has been created for OMR sheet scanning &amp; upload.</p>
-        <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:14px;margin:16px 0;">
-          <p style="margin:4px 0;"><strong>Exam:</strong> ${exam.title}</p>
-          <p style="margin:4px 0;"><strong>Exam Date:</strong> ${examDateText}</p>
-          <p style="margin:4px 0;"><strong>Assigned Class(es):</strong> ${classListText}</p>
-          <hr style="border:none;border-top:1px solid #e2e8f0;margin:10px 0;"/>
-          <p style="margin:4px 0;"><strong>School Login URL:</strong> <a href="${loginUrl}">${loginUrl}</a></p>
-          <p style="margin:4px 0;"><strong>Email:</strong> ${email}</p>
-          <p style="margin:4px 0;"><strong>Password:</strong> ${password}</p>
-        </div>
-        <h3 style="color:#12345A;font-size:15px;">Exam ke baad OMR Upload kaise karein (Step-by-Step):</h3>
-        <ol style="padding-left:18px;line-height:1.6;font-size:14px;">
-          <li>Apne phone browser mein <a href="${loginUrl}">Login URL</a> open karein aur upar diye Email &amp; Password se login karein.</li>
-          <li><strong>OMR Upload</strong> screen par apni assigned Class select karein.</li>
-          <li><strong>Scan with Camera</strong> (ya <strong>Upload PDF/Photo</strong>) par tap karke OMR sheet capture karein.</li>
-          <li>Green confirmation aane par aapka kaam complete ho jayega — results Admin ke paas automatically pahunch jayenge.</li>
-        </ol>
-      </div>`
-    );
+    let emailSent = false;
+    let emailWarning: string | null = null;
+    try {
+      await this.sendResendEmail(
+        email,
+        `Exam Duty & Login Details — ${exam.title} (${tenant?.name || 'SchoolIQ'})`,
+        `<div style="font-family:Arial,sans-serif;padding:24px;max-width:560px;margin:auto;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
+          <h2 style="color:#12345A;margin-top:0;">${tenant?.name || 'SchoolIQ'} — OMR Exam Duty</h2>
+          <p>Hello <strong>${teacherName}</strong>,</p>
+          <p>Your teacher account has been created for OMR sheet scanning &amp; upload.</p>
+          <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:14px;margin:16px 0;">
+            <p style="margin:4px 0;"><strong>Exam:</strong> ${exam.title}</p>
+            <p style="margin:4px 0;"><strong>Exam Date:</strong> ${examDateText}</p>
+            <p style="margin:4px 0;"><strong>Assigned Class(es):</strong> ${classListText}</p>
+            <hr style="border:none;border-top:1px solid #e2e8f0;margin:10px 0;"/>
+            <p style="margin:4px 0;"><strong>School Login URL:</strong> <a href="${loginUrl}">${loginUrl}</a></p>
+            <p style="margin:4px 0;"><strong>Email:</strong> ${email}</p>
+            <p style="margin:4px 0;"><strong>Password:</strong> ${password}</p>
+          </div>
+          <h3 style="color:#12345A;font-size:15px;">Exam ke baad OMR Upload kaise karein (Step-by-Step):</h3>
+          <ol style="padding-left:18px;line-height:1.6;font-size:14px;">
+            <li>Apne phone browser mein <a href="${loginUrl}">Login URL</a> open karein aur upar diye Email &amp; Password se login karein.</li>
+            <li><strong>OMR Upload</strong> screen par apni assigned Class select karein.</li>
+            <li><strong>Scan with Camera</strong> (ya <strong>Upload PDF/Photo</strong>) par tap karke OMR sheet capture karein.</li>
+            <li>Green confirmation aane par aapka kaam complete ho jayega — results Admin ke paas automatically pahunch jayenge.</li>
+          </ol>
+        </div>`
+      );
+      emailSent = true;
+    } catch (mailErr: unknown) {
+      emailWarning = mailErr instanceof Error ? mailErr.message : 'Email notification skipped';
+    }
 
       this.dutyOtpStore.delete(`${tenantId}:${email}`);
-      return { success: true, message: `Teacher created, assigned to ${classListText}, and onboarding email sent!` };
+      return {
+        success: true,
+        emailSent,
+        emailWarning,
+        credentials: {
+          teacherName,
+          email,
+          password,
+          loginUrl,
+          examTitle: exam.title,
+          classes: classListText,
+        },
+        message: emailSent
+          ? `Teacher created, assigned to ${classListText}, and onboarding email sent!`
+          : `Teacher assigned to ${classListText}! Email could not be sent — share the login credentials below directly.`,
+      };
     } catch (err: any) {
       if (err instanceof BadRequestException || err instanceof NotFoundException) throw err;
       throw new BadRequestException(err?.message || 'Failed to assign teacher duty.');

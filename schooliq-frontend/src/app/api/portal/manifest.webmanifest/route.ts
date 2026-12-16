@@ -12,20 +12,26 @@ function resolvePublicIconUrl(rawLogo: string | null | undefined, origin: string
 }
 
 export async function GET(req: NextRequest) {
-  const hostHeader = (
+  const hostWithPort = (
     req.headers.get("x-forwarded-host") ||
     req.headers.get("host") ||
     ""
   )
     .split(",")[0]
-    .trim()
-    .replace(/:\d+$/, "")
-    .toLowerCase();
+    .trim();
+  const hostHeader = hostWithPort.replace(/:\d+$/, "").toLowerCase();
 
-  const proto = (req.headers.get("x-forwarded-proto") || "https")
+  const isLocalHost =
+    hostHeader === "localhost" ||
+    hostHeader.startsWith("127.0.0.1") ||
+    hostHeader === "::1";
+  const defaultProto = isLocalHost
+    ? "http"
+    : req.nextUrl.protocol.replace(":", "") || "https";
+  const proto = (req.headers.get("x-forwarded-proto") || defaultProto)
     .split(",")[0]
     .trim();
-  const origin = hostHeader ? `${proto}://${hostHeader}` : req.nextUrl.origin;
+  const origin = hostWithPort ? `${proto}://${hostWithPort}` : req.nextUrl.origin;
 
   const queryCode = (req.nextUrl.searchParams.get("code") || "").trim();
   let lookupKey = queryCode;

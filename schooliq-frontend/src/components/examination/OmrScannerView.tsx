@@ -153,6 +153,8 @@ export const OmrScannerView: React.FC = () => {
 
   const [imageKind, setImageKind] = useState<"aligned" | "raw">("aligned");
   const [imageZoom, setImageZoom] = useState(1);
+  const [failedImageSrc, setFailedImageSrc] = useState<string | null>(null);
+  const [imageRetryNonce, setImageRetryNonce] = useState(0);
   const [onlyNeedsReview, setOnlyNeedsReview] = useState(false);
 
   const [editingResponse, setEditingResponse] = useState<OmrScanResponseDto | null>(null);
@@ -1838,17 +1840,50 @@ export const OmrScannerView: React.FC = () => {
                           </div>
                         ) : null}
 
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
-                          src={`/api/examinations/omr/scans/${encodeURIComponent(
+                        {(() => {
+                          const pageImageSrc = `/api/examinations/omr/scans/${encodeURIComponent(
                             selectedPage.scanJobId
                           )}/pages/${encodeURIComponent(
                             selectedPage.id
-                          )}/image?kind=${imageKind}`}
-                          alt={`Scanned OMR Page ${selectedPage.pageIndex}`}
-                          style={{ width: `${Math.round(100 * imageZoom)}%` }}
-                          className="mx-auto max-w-none rounded bg-white shadow ring-1 ring-slate-300"
-                        />
+                          )}/image?kind=${imageKind}${imageRetryNonce ? `&v=${imageRetryNonce}` : ""}`;
+
+                          if (failedImageSrc === pageImageSrc) {
+                            return (
+                              <div className="mx-auto flex min-h-[260px] max-w-md flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 dark:border-[#253456] bg-white dark:bg-[#111B30] p-6 text-center">
+                                <ScanLine className="mb-2 h-8 w-8 text-slate-400 dark:text-slate-500" />
+                                <p className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                                  Scan image not yet in cloud storage
+                                </p>
+                                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                                  This scan was uploaded before R2 cloud sync was enabled (for example from your VPS). Deploy the latest backend update on the uploading server to auto-sync it, or re-scan here. Extracted answers and scores remain intact.
+                                </p>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setFailedImageSrc(null);
+                                    setImageRetryNonce((n) => n + 1);
+                                  }}
+                                  className="mt-3 rounded-lg border border-slate-200 dark:border-[#253456] bg-slate-50 dark:bg-[#182542] px-3 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2E4E] cursor-pointer"
+                                >
+                                  Retry Loading Image
+                                </button>
+                              </div>
+                            );
+                          }
+
+                          return (
+                            <>
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={pageImageSrc}
+                                alt={`Scanned OMR Page ${selectedPage.pageIndex}`}
+                                style={{ width: `${Math.round(100 * imageZoom)}%` }}
+                                onError={() => setFailedImageSrc(pageImageSrc)}
+                                className="mx-auto max-w-none rounded bg-white shadow ring-1 ring-slate-300 dark:ring-[#253456]"
+                              />
+                            </>
+                          );
+                        })()}
                       </div>
                     </Card>
                   </div>

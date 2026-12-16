@@ -1,6 +1,57 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 
+function resolveActivityHref(
+  action: string,
+  resource: string,
+  details?: unknown
+): string {
+  const act = String(action || '').toUpperCase();
+  const res = String(resource || '').toLowerCase();
+  const det =
+    details && typeof details === 'object' && !Array.isArray(details)
+      ? (details as Record<string, unknown>)
+      : {};
+  const examId = typeof det.examId === 'string' ? det.examId.trim() : '';
+
+  if (act.includes('OMR_SCAN') || res === 'omrscanjob' || res === 'omrscanpage') {
+    return examId
+      ? `/examination/omr-scanner?examId=${encodeURIComponent(examId)}`
+      : '/examination/omr-scanner';
+  }
+  if (act.includes('OMR_BATCH') || act.includes('OMR_SHEET') || res === 'omrsheet' || res === 'omrgenerationjob') {
+    return '/examination/omr-generator';
+  }
+  if (act.includes('OMR_DUTY') || res.includes('duty')) {
+    return '/examination/omr-duties';
+  }
+  if (act.includes('EVALUATION') || act.includes('RESULT') || res.includes('evaluation') || res.includes('result')) {
+    return '/examination/evaluation';
+  }
+  if (act.includes('EXAM') || res === 'exam' || res === 'studentexam') {
+    return '/examination/examinations';
+  }
+  if (act.includes('ATTENDANCE') || res.includes('attendance')) {
+    return '/attendance';
+  }
+  if (act.includes('ENQUIRY') || res === 'enquiry') {
+    return '/admissions/enquiries';
+  }
+  if (act.includes('APPLICATION') || res.includes('application')) {
+    return '/admissions/applications';
+  }
+  if (act.includes('STUDENT') || res === 'student') {
+    return '/academics/students';
+  }
+  if (act.includes('SETTINGS') || res === 'tenant') {
+    return '/settings/school-profile';
+  }
+  if (act.includes('LOGIN') || act.includes('LOGOUT') || res === 'session') {
+    return '/settings/user-management';
+  }
+  return '/';
+}
+
 @Injectable()
 export class SchoolDashboardService {
   constructor(private readonly prisma: PrismaService) {}
@@ -116,6 +167,11 @@ export class SchoolDashboardService {
 
     const recentActivities = recentAuditLogs.map((log) => ({
       id: log.id,
+      action: log.action,
+      resource: log.resource,
+      actorName: log.user?.name || 'System',
+      details: log.details ?? null,
+      href: resolveActivityHref(log.action, log.resource, log.details),
       title: log.action.replace(/_/g, ' '),
       description: `${log.user?.name || 'System'} · ${log.resource}`,
       timestamp: log.createdAt.toISOString(),

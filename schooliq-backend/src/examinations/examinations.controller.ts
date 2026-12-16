@@ -627,14 +627,15 @@ export class ExaminationsController {
     @Res() res: Response
   ) {
     const tenantId = resolveSchoolTenantId(user, queryTenantId);
-    const imgPath = await this.omrScannerService.getScanPageImagePath(
+    const { buffer, mimeType } = await this.omrScannerService.getScanPageImageData(
       tenantId,
       id,
       pageId,
       kind === 'raw' ? 'raw' : 'aligned'
     );
+    res.setHeader('Content-Type', mimeType);
     res.setHeader('Cache-Control', 'no-store');
-    res.sendFile(imgPath);
+    res.status(200).send(buffer);
   }
 
   @Get('omr/scans/:id/responses')
