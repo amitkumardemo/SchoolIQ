@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   Users,
   GraduationCap,
@@ -18,32 +18,197 @@ import {
   ShieldCheck,
   Download,
   BookOpen,
+  Loader2,
+  ArrowLeft,
+  Camera,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { StaffNav } from "@/components/staff/StaffNav";
+import { useToast } from "@/components/ui/Toast";
 import {
-  MOCK_EMPLOYEES,
-  MOCK_ATTENDANCE_TODAY,
-  MOCK_TIMETABLE_SLOTS,
-  MOCK_STAFF_DOCUMENTS,
-  MOCK_PERFORMANCE_REVIEWS,
-  MOCK_ACTIVITY_LOGS,
-  MOCK_LEAVE_REQUESTS,
-} from "@/data/staff/mockData";
-import { Employee } from "@/types/staff";
+  ActivityLogItem,
+  Employee,
+  LeaveRequest,
+  PerformanceReview,
+  StaffDocument,
+  TimetableSlot,
+} from "@/types/staff";
+
+interface BackendSchoolUser {
+  membershipId: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  designation?: string | null;
+  assignedScope?: {
+    employeeId?: string;
+    department?: string;
+    phone?: string;
+    employmentType?: string;
+    joiningDate?: string;
+    avatarUrl?: string;
+    biometricId?: string;
+    reportingManager?: string;
+    workLocation?: string;
+    highestQualification?: string;
+    experienceYears?: number;
+    bloodGroup?: string;
+    dateOfBirth?: string;
+    modules?: string[];
+    classes?: string[];
+    subjects?: string[];
+  } | null;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+function mapBackendUserToProfile(u: BackendSchoolUser, idx: number): Employee & { membershipId: string; assignedModules: string[]; assignedClasses: string[] } {
+  const scope = u.assignedScope || {};
+  const empId = scope.employeeId || `EMP-${String(idx + 1).padStart(4, "0")}`;
+  const isTeacher = u.role === "TEACHER";
+  const classes = Array.isArray(scope.classes) ? scope.classes : [];
+  const subjects = Array.isArray(scope.subjects) ? scope.subjects : [];
+  const modules = Array.isArray(scope.modules) ? scope.modules : [];
+  return {
+    membershipId: u.membershipId,
+    id: empId,
+    code: empId.replace(/\D/g, "") || String(idx + 1),
+    fullName: u.name || "Staff Member",
+    email: u.email,
+    phone: scope.phone || "—",
+    avatarUrl: scope.avatarUrl || "",
+    gender: "Other",
+    dateOfBirth: scope.dateOfBirth || "—",
+    bloodGroup: (scope.bloodGroup as Employee["bloodGroup"]) || "O+",
+    emergencyContact: { name: "—", relationship: "—", phone: "—" },
+    residentialAddress: { street: "—", city: "—", state: "—", pincode: "—", country: "India" },
+    permanentAddress: { street: "—", city: "—", state: "—", pincode: "—", country: "India" },
+    category: isTeacher ? "Teaching" : "Administrative",
+    department: scope.department || (isTeacher ? "Academics" : "Administration"),
+    departmentId: "dept-1",
+    designation: u.designation || u.role,
+    designationId: "desig-1",
+    employmentType: (scope.employmentType as Employee["employmentType"]) || "Full-time",
+    status: u.isActive ? "Active" : "Inactive",
+    joiningDate: scope.joiningDate || (u.createdAt ? u.createdAt.slice(0, 10) : "—"),
+    reportingManagerName: scope.reportingManager || "—",
+    workLocation: scope.workLocation || "Main Campus",
+    biometricId: scope.biometricId || "—",
+    highestQualification: scope.highestQualification || "—",
+    qualifications: [],
+    workExperience: [],
+    totalExperienceYears: typeof scope.experienceYears === "number" ? scope.experienceYears : 0,
+    teachingSubjects: subjects,
+    assignedModules: modules,
+    assignedClasses: classes,
+    subjectAllocations: classes.map((cls, cIdx) => ({
+      id: `alloc-${cIdx}`,
+      class: cls,
+      section: "",
+      subject: subjects[cIdx % Math.max(1, subjects.length)] || "General",
+      periodsPerWeek: 6,
+      roomNumber: "—",
+    })),
+    leaveBalances: [
+      { leaveType: "Casual Leave", totalQuota: 12, used: 0, pending: 0, available: 12 },
+      { leaveType: "Sick Leave", totalQuota: 10, used: 0, pending: 0, available: 10 },
+    ],
+  };
+}
 
 interface EmployeeProfileViewProps {
   employeeId: string;
 }
 
 export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employeeId }) => {
-  const employee: Employee | undefined =
-    MOCK_EMPLOYEES.find(
-      (e) => e.id.toLowerCase() === employeeId.toLowerCase() || e.code === employeeId
-    ) || MOCK_EMPLOYEES[0];
+  const { toast } = useToast();
+  const avatarInputRef = useRef<HTMLInputElement>(null);
+  const [employee, setEmployee] = useState<(Employee & { membershipId: string; assignedModules: string[]; assignedClasses: string[] }) | undefined>(undefined);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isUploadingAvatar, setIsUploadingAvatar] = useState(false);
+
+  const handleAvatarUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !employee) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = async () => {
+        const size = 180;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        let dataUrl = typeof reader.result === "string" ? reader.result : "";
+        if (ctx) {
+          const minDim = Math.min(img.width, img.height);
+          const sx = (img.width - minDim) / 2;
+          const sy = (img.height - minDim) / 2;
+          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
+          dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+        }
+        if (!dataUrl) return;
+        setIsUploadingAvatar(true);
+        try {
+          const res = await fetch(`/api/school/users/${encodeURIComponent(employee.membershipId)}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ assignedScope: { avatarUrl: dataUrl } }),
+          });
+          if (!res.ok) throw new Error("Failed to save photo");
+          setEmployee((prev) => (prev ? { ...prev, avatarUrl: dataUrl } : prev));
+          toast({ title: "Teacher photo updated!", variant: "success" });
+        } catch {
+          toast({ title: "Could not save photo to backend", variant: "danger" });
+        } finally {
+          setIsUploadingAvatar(false);
+        }
+      };
+      if (typeof reader.result === "string") {
+        img.src = reader.result;
+      }
+    };
+    reader.readAsDataURL(file);
+  };
+
+  useEffect(() => {
+    let active = true;
+    const loadProfile = async () => {
+      setIsLoading(true);
+      try {
+        const res = await fetch("/api/school/users", { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (active && res.ok && Array.isArray(json?.users)) {
+          const users = json.users as BackendSchoolUser[];
+          const target = employeeId.toLowerCase();
+          const matchedIndex = users.findIndex((u, idx) => {
+            const generatedId = `emp-${String(idx + 1).padStart(4, "0")}`;
+            const scopeEmpId = (u.assignedScope?.employeeId || "").toLowerCase();
+            return (
+              scopeEmpId === target ||
+              generatedId === target ||
+              u.userId.toLowerCase() === target ||
+              u.membershipId.toLowerCase() === target
+            );
+          });
+          if (matchedIndex !== -1) {
+            setEmployee(mapBackendUserToProfile(users[matchedIndex], matchedIndex));
+          }
+        }
+      } catch {
+        // Backend unavailable
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+    void loadProfile();
+    return () => {
+      active = false;
+    };
+  }, [employeeId]);
 
   const [activeTab, setActiveTab] = useState<
     | "overview"
@@ -58,23 +223,42 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
     | "activity"
   >("overview");
 
-  if (!employee) {
+  if (isLoading && !employee) {
     return (
       <div className="space-y-6">
-        <StaffNav />
-        <Card className="p-10 text-center text-xs text-slate-500">
-          No employee profile found in the backend database for this school yet.
+        <Card className="p-12 text-center">
+          <div className="flex flex-col items-center justify-center gap-2 text-slate-500">
+            <Loader2 className="h-6 w-6 animate-spin text-[#2563EB]" />
+            <span className="text-xs font-medium">Loading employee profile...</span>
+          </div>
         </Card>
       </div>
     );
   }
 
-  // Filtered sub-data for this employee
-  const timetable = MOCK_TIMETABLE_SLOTS[employee.id] || [];
-  const documents = MOCK_STAFF_DOCUMENTS.filter((d) => d.employeeId === employee.id);
-  const reviews = MOCK_PERFORMANCE_REVIEWS.filter((r) => r.employeeId === employee.id);
-  const activityLogs = MOCK_ACTIVITY_LOGS.filter((a) => a.employeeId === employee.id);
-  const leaves = MOCK_LEAVE_REQUESTS.filter((l) => l.employeeId === employee.id);
+  if (!employee) {
+    return (
+      <div className="space-y-6">
+        <Card className="p-10 text-center space-y-3">
+          <p className="text-xs text-slate-500">
+            No employee profile found for ID <span className="font-mono font-bold">{employeeId}</span>.
+          </p>
+          <div>
+            <Button href="/staff/directory" variant="outline" size="sm" leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}>
+              Back to Staff Directory
+            </Button>
+          </div>
+        </Card>
+      </div>
+    );
+  }
+
+  // Real sub-data for this employee (empty until backend endpoints populate them)
+  const timetable: TimetableSlot[] = [];
+  const documents: StaffDocument[] = [];
+  const reviews: PerformanceReview[] = [];
+  const activityLogs: ActivityLogItem[] = [];
+  const leaves: LeaveRequest[] = [];
 
   const tabs = [
     { id: "overview", label: "Overview", icon: Users },
@@ -131,12 +315,10 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
         }
       />
 
-      <StaffNav />
-
       {/* Top Profile Hero Card */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-2xs overflow-hidden">
+      <div className="bg-white dark:bg-[#111A2E] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xs overflow-hidden">
         {/* Banner Gradient */}
-        <div className="h-28 bg-linear-to-r from-deep-navy via-slate-900 to-electric-blue relative px-6">
+        <div className="h-28 bg-linear-to-r from-[#081B4B] via-slate-900 to-[#2563EB] relative px-6">
           <div className="absolute right-6 top-4 flex items-center gap-2">
             <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/20 text-white backdrop-blur-xs border border-white/30">
               {employee.category} Cadre
@@ -151,18 +333,47 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
         <div className="px-6 pb-6 pt-0 relative flex flex-col md:flex-row items-start md:items-end justify-between gap-4 -mt-12">
           {/* Avatar & Title */}
           <div className="flex items-end gap-5">
-            <div className="relative">
-              <img
-                src={employee.avatarUrl}
-                alt={employee.fullName}
-                className="w-24 h-24 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
+            <div className="relative group">
+              {employee.avatarUrl ? (
+                <img
+                  src={employee.avatarUrl}
+                  alt={employee.fullName}
+                  className="w-24 h-24 rounded-2xl object-cover border-4 border-white shadow-md bg-white"
+                />
+              ) : (
+                <div className="w-24 h-24 rounded-2xl border-4 border-white shadow-md bg-blue-50 text-[#2563EB] flex flex-col items-center justify-center font-bold">
+                  {employee.category === "Teaching" ? (
+                    <GraduationCap className="h-9 w-9" />
+                  ) : (
+                    <span className="text-2xl">{employee.fullName.charAt(0).toUpperCase()}</span>
+                  )}
+                </div>
+              )}
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleAvatarUpload}
+                className="hidden"
               />
-              <span className="absolute bottom-1 right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-white" title="Active on Biometric Terminal" />
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={isUploadingAvatar}
+                title="Upload / Change Photo"
+                className="absolute -bottom-1 -right-1 w-7 h-7 rounded-full bg-[#2563EB] text-white border-2 border-white shadow-sm flex items-center justify-center hover:bg-[#1D4ED8] transition-colors cursor-pointer"
+              >
+                {isUploadingAvatar ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Camera className="h-3.5 w-3.5" />
+                )}
+              </button>
             </div>
 
             <div className="space-y-1 mb-1">
               <div className="flex items-center gap-3">
-                <h2 className="text-xl font-bold text-deep-navy">{employee.fullName}</h2>
+                <h2 className="text-xl font-bold text-[#081B4B] dark:text-white">{employee.fullName}</h2>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-mono font-bold bg-blue-50 text-blue-700 border border-blue-200">
                   {employee.id}
                 </span>
@@ -202,8 +413,8 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
                 onClick={() => setActiveTab(tab.id as typeof activeTab)}
                 className={`flex items-center gap-2 py-3 px-3.5 text-xs font-semibold border-b-2 transition-all whitespace-nowrap ${
                   isActive
-                    ? "border-electric-blue text-electric-blue font-bold bg-white"
-                    : "border-transparent text-slate-600 hover:text-slate-900"
+                    ? "border-[#2563EB] text-[#2563EB] font-bold bg-white dark:bg-slate-900"
+                    : "border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900"
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -223,31 +434,31 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
             <div className="md:col-span-2 space-y-6">
               {/* 4 Mini Cards */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
-                  <div className="text-[11px] font-semibold text-slate-400 uppercase">Attendance</div>
-                  <div className="text-xl font-bold text-emerald-600 mt-1">98.2%</div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">Biometric verified</div>
+                <div className="p-3.5 rounded-xl bg-white dark:bg-[#111A2E] border border-slate-200 dark:border-slate-800 shadow-2xs">
+                  <div className="text-[11px] font-semibold text-slate-400 uppercase">Status</div>
+                  <div className="text-xl font-bold text-emerald-600 mt-1">{employee.status}</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">{employee.employmentType}</div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
-                  <div className="text-[11px] font-semibold text-slate-400 uppercase">Workload</div>
-                  <div className="text-xl font-bold text-indigo-700 mt-1">
-                    {employee.weeklyTeachingHours || 24} hrs/wk
+                <div className="p-3.5 rounded-xl bg-white dark:bg-[#111A2E] border border-slate-200 dark:border-slate-800 shadow-2xs">
+                  <div className="text-[11px] font-semibold text-slate-400 uppercase">Classes</div>
+                  <div className="text-xl font-bold text-[#2563EB] mt-1">
+                    {employee.assignedClasses.length}
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">Optimal capacity</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">Assigned sections</div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
-                  <div className="text-[11px] font-semibold text-slate-400 uppercase">Leave Balance</div>
+                <div className="p-3.5 rounded-xl bg-white dark:bg-[#111A2E] border border-slate-200 dark:border-slate-800 shadow-2xs">
+                  <div className="text-[11px] font-semibold text-slate-400 uppercase">Modules</div>
                   <div className="text-xl font-bold text-amber-600 mt-1">
-                    {employee.leaveBalances.reduce((acc, l) => acc + l.available, 0)} Days
+                    {employee.assignedModules.length}
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">Available quota</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">Portal permissions</div>
                 </div>
-                <div className="p-3.5 rounded-xl bg-white border border-slate-200 shadow-2xs">
+                <div className="p-3.5 rounded-xl bg-white dark:bg-[#111A2E] border border-slate-200 dark:border-slate-800 shadow-2xs">
                   <div className="text-[11px] font-semibold text-slate-400 uppercase">Experience</div>
-                  <div className="text-xl font-bold text-deep-navy mt-1">
+                  <div className="text-xl font-bold text-[#081B4B] dark:text-white mt-1">
                     {employee.totalExperienceYears} Years
                   </div>
-                  <div className="text-[10px] text-slate-500 mt-0.5">Senior Cadre</div>
+                  <div className="text-[10px] text-slate-500 mt-0.5">Recorded tenure</div>
                 </div>
               </div>
 
@@ -344,7 +555,7 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-slate-100">
                     <span className="text-slate-400">Biometric Device:</span>
-                    <span className="font-mono text-slate-700">{employee.biometricId || "BIO-101"}</span>
+                    <span className="font-mono text-slate-700">{employee.biometricId || "—"}</span>
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-slate-100">
                     <span className="text-slate-400">Blood Group:</span>
@@ -356,7 +567,7 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
                   </div>
                   <div className="flex justify-between py-1.5 border-b border-slate-100">
                     <span className="text-slate-400">Reporting Manager:</span>
-                    <span className="font-medium text-slate-800 text-right">{employee.reportingManagerName || "Principal Office"}</span>
+                    <span className="font-medium text-slate-800 text-right">{employee.reportingManagerName || "—"}</span>
                   </div>
                   <div className="flex justify-between py-1.5">
                     <span className="text-slate-400">Work Location:</span>
@@ -466,7 +677,7 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
                 </div>
                 <div>
                   <span className="text-slate-400 block mb-1">Reporting Officer</span>
-                  <span className="font-semibold text-slate-800">{employee.reportingManagerName || "Principal Office"}</span>
+                  <span className="font-semibold text-slate-800">{employee.reportingManagerName || "—"}</span>
                 </div>
               </div>
             </CardContent>
@@ -528,25 +739,13 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
                 <CardTitle className="text-base font-bold text-deep-navy">Biometric Punch History & Compliance</CardTitle>
                 <p className="text-xs text-slate-500">Device terminal synchronizations for Session 2026-2027</p>
               </div>
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
-                Compliance: 98.2%
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-100 text-slate-600 border border-slate-200">
+                No punches synced yet
               </span>
             </CardHeader>
             <CardContent>
-              <div className="space-y-2 text-xs">
-                {MOCK_ATTENDANCE_TODAY.map((att) => (
-                  <div key={att.id} className="p-3 rounded-lg border border-slate-200 flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono font-bold text-slate-700">{att.date}</span>
-                      <StatusBadge status={att.status === "Present" ? "success" : "warning"} label={att.status} />
-                    </div>
-                    <div className="flex items-center gap-6 text-slate-600">
-                      <span>In: <strong className="text-slate-800">{att.checkIn || "—"}</strong></span>
-                      <span>Out: <strong className="text-slate-800">{att.checkOut || "—"}</strong></span>
-                      <span>Hours: <strong className="text-slate-800">{att.workHours ? `${att.workHours}h` : "—"}</strong></span>
-                    </div>
-                  </div>
-                ))}
+              <div className="py-8 text-center text-xs text-slate-400">
+                No biometric attendance logs recorded for {employee.fullName} yet.
               </div>
             </CardContent>
           </Card>

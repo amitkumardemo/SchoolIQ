@@ -29,7 +29,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
       <div className="flex flex-row items-center justify-between gap-2.5 sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex items-center flex-wrap gap-2 sm:gap-3">
-            <h1 className="text-lg sm:text-2xl lg:text-3xl font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate sm:whitespace-normal">
+            <h1 className="text-base sm:text-xl lg:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100 truncate sm:whitespace-normal">
               {title}
             </h1>
             {badge && <div className="shrink-0">{badge}</div>}

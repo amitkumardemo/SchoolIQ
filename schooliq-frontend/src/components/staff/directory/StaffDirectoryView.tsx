@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
 import {
   Users,
@@ -15,14 +15,83 @@ import {
   Square,
   Eye,
   GraduationCap,
+  Loader2,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { StaffNav } from "@/components/staff/StaffNav";
-import { MOCK_EMPLOYEES, MOCK_DEPARTMENTS, MOCK_DESIGNATIONS } from "@/data/staff/mockData";
+import { MOCK_DEPARTMENTS, MOCK_DESIGNATIONS } from "@/data/staff/mockData";
+
+interface DirectoryEmployee {
+  id: string;
+  code: string;
+  fullName: string;
+  email: string;
+  phone: string;
+  category: string;
+  department: string;
+  designation: string;
+  employmentType: string;
+  status: string;
+  joiningDate: string;
+  teachingSubjects?: string[];
+  assignedClasses?: string[];
+  avatarUrl?: string;
+  isClassTeacher?: boolean;
+  assignedClassTeacherOf?: { class: string; section: string };
+  weeklyTeachingHours?: number;
+  allocatedPeriods?: number;
+}
+
+interface BackendSchoolUser {
+  membershipId: string;
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  designation?: string | null;
+  assignedScope?: {
+    employeeId?: string;
+    department?: string;
+    phone?: string;
+    employmentType?: string;
+    joiningDate?: string;
+    avatarUrl?: string;
+    modules?: string[];
+    classes?: string[];
+    subjects?: string[];
+  } | null;
+  isActive: boolean;
+  createdAt?: string;
+}
+
+function mapBackendUserToEmployee(u: BackendSchoolUser, idx: number): DirectoryEmployee {
+  const scope = u.assignedScope || {};
+  const empId = scope.employeeId || `EMP-${String(idx + 1).padStart(4, "0")}`;
+  const isTeacher = u.role === "TEACHER";
+  return {
+    id: empId,
+    code: empId.replace(/\D/g, "") || String(idx + 1),
+    fullName: u.name || "Staff Member",
+    email: u.email,
+    phone: scope.phone || "—",
+    category: isTeacher ? "Teaching" : "Administrative",
+    department: scope.department || (isTeacher ? "Academics" : "Administration"),
+    designation: u.designation || u.role,
+    employmentType: scope.employmentType || "Full-time",
+    status: u.isActive ? "Active" : "Inactive",
+    joiningDate: scope.joiningDate || (u.createdAt ? u.createdAt.slice(0, 10) : "—"),
+    teachingSubjects: Array.isArray(scope.subjects) ? scope.subjects : [],
+    assignedClasses: Array.isArray(scope.classes) ? scope.classes : [],
+    avatarUrl: scope.avatarUrl || "",
+  };
+}
 
 export const StaffDirectoryView: React.FC = () => {
+  const [backendEmployees, setBackendEmployees] = useState<DirectoryEmployee[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState("all");
   const [selectedDesignation, setSelectedDesignation] = useState("all");
@@ -31,9 +100,36 @@ export const StaffDirectoryView: React.FC = () => {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 8;
 
+  useEffect(() => {
+    let active = true;
+    const loadStaff = async () => {
+      setIsLoading(true);
+      try {
+        const res = await fetch("/api/school/users", { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (active && res.ok && Array.isArray(json?.users)) {
+          const mapped = (json.users as BackendSchoolUser[]).map(mapBackendUserToEmployee);
+          setBackendEmployees(mapped);
+        }
+      } catch {
+        // Fallback to mock list if backend is unreachable
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    };
+    void loadStaff();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const allEmployees = useMemo<DirectoryEmployee[]>(() => {
+    return backendEmployees;
+  }, [backendEmployees]);
+
   // Filter & Search Logic
   const filteredEmployees = useMemo(() => {
-    return MOCK_EMPLOYEES.filter((emp) => {
+    return allEmployees.filter((emp) => {
       const matchesSearch =
         searchQuery === "" ||
         emp.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -49,7 +145,7 @@ export const StaffDirectoryView: React.FC = () => {
 
       return matchesSearch && matchesDept && matchesDesig && matchesStatus;
     }).sort((a, b) => a.fullName.localeCompare(b.fullName));
-  }, [searchQuery, selectedDepartment, selectedDesignation, selectedStatus]);
+  }, [allEmployees, searchQuery, selectedDepartment, selectedDesignation, selectedStatus]);
 
   // Pagination slice
   const paginatedEmployees = useMemo(() => {
@@ -105,103 +201,91 @@ export const StaffDirectoryView: React.FC = () => {
         actions={
           <div className="flex items-center gap-2">
             <Button
+              variant="outline"
+              size="sm"
+              onClick={handleExportCsv}
+              leftIcon={<Download className="h-3.5 w-3.5" />}
+            >
+              Export CSV
+            </Button>
+            <Button
               href="/staff/new"
               variant="primary"
               size="sm"
-              iconOnly
-              tooltip="Add New Staff"
-              leftIcon={<Plus className="h-4 w-4" />}
-            />
-            <Button
-              variant="outline"
-              size="sm"
-              iconOnly
-              tooltip="Export CSV"
-              onClick={handleExportCsv}
-              leftIcon={<Download className="h-4 w-4" />}
-            />
+              leftIcon={<Plus className="h-3.5 w-3.5" />}
+            >
+              Add New Staff
+            </Button>
           </div>
         }
       />
 
-      {/* Staff Nav */}
-      <StaffNav />
-
       {/* Filter and Search Bar */}
-      <div className="bg-white p-4 rounded-xl border border-slate-200/90 shadow-2xs space-y-3">
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+      <div className="bg-white dark:bg-[#111A2E] p-4 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs space-y-3">
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-3 items-center">
           {/* Omnibar Search */}
-          <div className="md:col-span-2 relative">
-            <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-            <input
+          <div className="md:col-span-2">
+            <Input
               type="text"
+              leftIcon={<Search className="h-3.5 w-3.5" />}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
                 setCurrentPage(1);
               }}
               placeholder="Search by name, ID (EMP-0101), subject, or email..."
-              className="w-full pl-9 pr-4 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:ring-2 focus:ring-electric-blue/20 focus:border-electric-blue"
             />
           </div>
 
           {/* Department Filter */}
-          <div>
-            <select
-              value={selectedDepartment}
-              onChange={(e) => {
-                setSelectedDepartment(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-electric-blue/20"
-            >
-              <option value="all">All Departments</option>
-              {MOCK_DEPARTMENTS.map((dept) => (
-                <option key={dept.id} value={dept.name}>
-                  {dept.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            value={selectedDepartment}
+            onChange={(e) => {
+              setSelectedDepartment(e.target.value);
+              setCurrentPage(1);
+            }}
+            options={[
+              { value: "all", label: "All Departments" },
+              ...MOCK_DEPARTMENTS.map((dept) => ({
+                value: dept.name,
+                label: dept.name,
+              })),
+            ]}
+          />
 
           {/* Designation Filter */}
-          <div>
-            <select
-              value={selectedDesignation}
-              onChange={(e) => {
-                setSelectedDesignation(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-electric-blue/20"
-            >
-              <option value="all">All Designations</option>
-              {MOCK_DESIGNATIONS.map((desig) => (
-                <option key={desig.id} value={desig.title}>
-                  {desig.title}
-                </option>
-              ))}
-            </select>
-          </div>
+          <Select
+            value={selectedDesignation}
+            onChange={(e) => {
+              setSelectedDesignation(e.target.value);
+              setCurrentPage(1);
+            }}
+            options={[
+              { value: "all", label: "All Designations" },
+              ...MOCK_DESIGNATIONS.map((desig) => ({
+                value: desig.title,
+                label: desig.title,
+              })),
+            ]}
+          />
 
           {/* Status Filter */}
-          <div>
-            <select
-              value={selectedStatus}
-              onChange={(e) => {
-                setSelectedStatus(e.target.value);
-                setCurrentPage(1);
-              }}
-              className="w-full py-2 px-3 text-xs rounded-lg border border-slate-200 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-electric-blue/20"
-            >
-              <option value="all">All Statuses</option>
-              <option value="Active">Active</option>
-              <option value="On Leave">On Leave</option>
-              <option value="Probation">Probation</option>
-              <option value="Notice Period">Notice Period</option>
-              <option value="Inactive">Inactive</option>
-              <option value="Resigned">Resigned</option>
-            </select>
-          </div>
+          <Select
+            value={selectedStatus}
+            onChange={(e) => {
+              setSelectedStatus(e.target.value);
+              setCurrentPage(1);
+            }}
+            options={[
+              { value: "all", label: "All Statuses" },
+              { value: "Active", label: "Active" },
+              { value: "On Leave", label: "On Leave" },
+              { value: "Probation", label: "Probation" },
+              { value: "Notice Period", label: "Notice Period" },
+              { value: "Inactive", label: "Inactive" },
+              { value: "Resigned", label: "Resigned" },
+            ]}
+          />
         </div>
 
         {/* Selected Items Batch Floating Toolbar */}
@@ -238,15 +322,15 @@ export const StaffDirectoryView: React.FC = () => {
       </div>
 
       {/* Directory Table */}
-      <div className="bg-white rounded-xl border border-slate-200/90 shadow-2xs overflow-hidden">
+      <div className="bg-white dark:bg-[#111A2E] rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-2xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-slate-500 font-semibold uppercase tracking-wider text-[11px]">
+              <tr className="bg-slate-50/90 dark:bg-slate-900/60 border-b border-slate-200/80 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-semibold uppercase tracking-wider text-[10px]">
                 <th className="py-3 px-4 w-10">
-                  <button onClick={toggleSelectAll} className="text-slate-400 hover:text-deep-navy">
+                  <button onClick={toggleSelectAll} className="text-slate-400 hover:text-[#081B4B] dark:hover:text-white cursor-pointer">
                     {selectedEmployees.length === paginatedEmployees.length && paginatedEmployees.length > 0 ? (
-                      <CheckSquare className="h-4 w-4 text-electric-blue" />
+                      <CheckSquare className="h-4 w-4 text-[#2563EB]" />
                     ) : (
                       <Square className="h-4 w-4" />
                     )}
@@ -262,11 +346,49 @@ export const StaffDirectoryView: React.FC = () => {
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-slate-700">
-              {paginatedEmployees.length === 0 ? (
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
+              {isLoading ? (
                 <tr>
-                  <td colSpan={9} className="py-12 text-center text-slate-400">
-                    No employees matched your search query or filters.
+                  <td colSpan={9} className="py-14 px-4 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
+                      <Loader2 className="h-6 w-6 animate-spin text-[#2563EB]" />
+                      <span className="text-xs font-medium">Loading staff directory...</span>
+                    </div>
+                  </td>
+                </tr>
+              ) : paginatedEmployees.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-14 px-4 text-center">
+                    <div className="flex flex-col items-center justify-center gap-2.5 max-w-sm mx-auto">
+                      <div className="w-11 h-11 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-400 flex items-center justify-center">
+                        <Users className="h-5 w-5" />
+                      </div>
+                      <div className="text-xs font-semibold text-slate-700 dark:text-slate-200">
+                        No staff members found
+                      </div>
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                        No employees matched your current search query or filters.
+                      </p>
+                      {(searchQuery || selectedDepartment !== "all" || selectedDesignation !== "all" || selectedStatus !== "all") ? (
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          onClick={() => {
+                            setSearchQuery("");
+                            setSelectedDepartment("all");
+                            setSelectedDesignation("all");
+                            setSelectedStatus("all");
+                            setCurrentPage(1);
+                          }}
+                        >
+                          Clear Filters
+                        </Button>
+                      ) : (
+                        <Button href="/staff/new" variant="primary" size="xs" leftIcon={<Plus className="h-3.5 w-3.5" />}>
+                          Onboard First Staff
+                        </Button>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ) : (
@@ -276,18 +398,17 @@ export const StaffDirectoryView: React.FC = () => {
                   return (
                     <tr
                       key={emp.id}
-                      className={`hover:bg-slate-50/70 transition-colors ${
-                        isSelected ? "bg-blue-50/40" : ""
-                      }`}
+                      className={`hover:bg-slate-50/70 transition-colors ${isSelected ? "bg-blue-50/40" : ""
+                        }`}
                     >
                       {/* Checkbox */}
                       <td className="py-3 px-4">
                         <button
                           onClick={() => toggleSelectEmployee(emp.id)}
-                          className="text-slate-400 hover:text-deep-navy"
+                          className="text-slate-400 hover:text-[#081B4B] dark:hover:text-white cursor-pointer"
                         >
                           {isSelected ? (
-                            <CheckSquare className="h-4 w-4 text-electric-blue" />
+                            <CheckSquare className="h-4 w-4 text-[#2563EB]" />
                           ) : (
                             <Square className="h-4 w-4" />
                           )}
@@ -297,15 +418,27 @@ export const StaffDirectoryView: React.FC = () => {
                       {/* Employee Identification */}
                       <td className="py-3 px-4">
                         <div className="flex items-center gap-3">
-                          <img
-                            src={emp.avatarUrl}
-                            alt={emp.fullName}
-                            className="w-10 h-10 rounded-full object-cover border border-slate-200 shrink-0"
-                          />
+                          <div className="relative shrink-0">
+                            {emp.avatarUrl ? (
+                              <img
+                                src={emp.avatarUrl}
+                                alt={emp.fullName}
+                                className="w-10 h-10 rounded-full object-cover border border-slate-200"
+                              />
+                            ) : (
+                              <div className="w-10 h-10 rounded-full bg-blue-50 dark:bg-blue-500/15 text-[#2563EB] dark:text-blue-300 border border-blue-200/70 dark:border-blue-500/20 flex items-center justify-center font-bold text-xs">
+                                {emp.category === "Teaching" ? (
+                                  <GraduationCap className="h-5 w-5" />
+                                ) : (
+                                  emp.fullName.charAt(0).toUpperCase()
+                                )}
+                              </div>
+                            )}
+                          </div>
                           <div>
                             <Link
                               href={`/staff/${emp.id}`}
-                              className="font-bold text-deep-navy hover:text-electric-blue text-xs flex items-center gap-1.5"
+                              className="font-bold text-[#081B4B] dark:text-white hover:text-[#2563EB] dark:hover:text-blue-400 text-xs flex items-center gap-1.5"
                             >
                               {emp.fullName}
                               {emp.category === "Teaching" && (
@@ -362,12 +495,30 @@ export const StaffDirectoryView: React.FC = () => {
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
                             CT: {emp.assignedClassTeacherOf.class}-{emp.assignedClassTeacherOf.section}
                           </span>
+                        ) : emp.assignedClasses && emp.assignedClasses.length > 0 ? (
+                          <div className="flex flex-wrap gap-1 max-w-[180px]">
+                            {emp.assignedClasses.slice(0, 2).map((cls) => (
+                              <span
+                                key={cls}
+                                className="px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[10px] font-semibold"
+                              >
+                                {cls}
+                              </span>
+                            ))}
+                            {emp.assignedClasses.length > 2 && (
+                              <span className="text-[10px] text-slate-400 font-medium">
+                                +{emp.assignedClasses.length - 2} more
+                              </span>
+                            )}
+                          </div>
                         ) : emp.weeklyTeachingHours ? (
                           <span className="text-[11px] text-slate-600 font-medium">
                             {emp.weeklyTeachingHours} hrs/wk ({emp.allocatedPeriods} periods)
                           </span>
                         ) : (
-                          <span className="text-[11px] text-slate-400 italic">Non-teaching</span>
+                          <span className="text-[11px] text-slate-400 italic">
+                            {emp.category === "Teaching" ? "Teaching Faculty" : "Non-teaching"}
+                          </span>
                         )}
                       </td>
 
@@ -378,10 +529,10 @@ export const StaffDirectoryView: React.FC = () => {
                             emp.status === "Active"
                               ? "success"
                               : emp.status === "On Leave"
-                              ? "warning"
-                              : emp.status === "Probation"
-                              ? "info"
-                              : "neutral"
+                                ? "warning"
+                                : emp.status === "Probation"
+                                  ? "info"
+                                  : "neutral"
                           }
                           label={emp.status}
                         />
@@ -433,7 +584,7 @@ export const StaffDirectoryView: React.FC = () => {
             >
               Previous
             </button>
-            <span className="px-3 py-1 font-semibold text-deep-navy">
+            <span className="px-3 py-1 font-semibold text-[#081B4B] dark:text-slate-200">
               {currentPage} / {Math.max(1, totalPages)}
             </span>
             <button
