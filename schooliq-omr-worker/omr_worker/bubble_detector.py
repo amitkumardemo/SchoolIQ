@@ -205,6 +205,11 @@ def detect_bubbles_on_aligned_page(
         second_ratio = sorted_ratios[1] if len(sorted_ratios) > 1 else 0.0
         margin = max(0.0, top_ratio - second_ratio)
 
+        # Relative row-baseline promotion for dim mobile photos / light pen marks
+        if len(filled_labels) == 0 and len(ambiguous_labels) == 1 and top_ratio >= 0.26 and margin >= 0.18:
+            filled_labels = [ambiguous_labels[0]]
+            ambiguous_labels = []
+
         needs_review = False
         detected_option: Optional[str] = None
 

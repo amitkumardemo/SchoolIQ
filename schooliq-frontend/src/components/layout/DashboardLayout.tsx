@@ -178,7 +178,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
               </div>
             )}
           {isAuthorized ? (
-            children
+            <div key={pathname} className="mac-page-enter">
+              {children}
+            </div>
           ) : (
             <div className="max-w-lg mx-auto mt-14 rounded-2xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900/60 p-7 text-center shadow-sm space-y-3">
               <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400">

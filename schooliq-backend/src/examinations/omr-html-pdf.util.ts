@@ -439,9 +439,10 @@ function renderPage1IdentityAndQrSvg(input: OmrRenderSheetInput): string {
       const digitVal = regDigits[c] || '';
       const bubbles = Array.from({ length: 10 }, (_, d) => {
         const y = 105.5 + 5.2 * d;
+        const isFilled = digitVal === String(d);
         return `
-          <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="1.65" fill="#ffffff" stroke="${GRAYLINE}" stroke-width="0.22" />
-          <text x="${x.toFixed(2)}" y="${(y + 0.7).toFixed(2)}" text-anchor="middle" font-size="1.95" fill="${NAVY}">${d}</text>
+          <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="1.65" fill="${isFilled ? NAVY : '#ffffff'}" stroke="${isFilled ? NAVY : GRAYLINE}" stroke-width="0.22" />
+          ${isFilled ? '' : `<text x="${x.toFixed(2)}" y="${(y + 0.7).toFixed(2)}" text-anchor="middle" font-size="1.95" fill="${NAVY}">${d}</text>`}
         `;
       }).join('');
       return `
@@ -465,9 +466,10 @@ function renderPage1IdentityAndQrSvg(input: OmrRenderSheetInput): string {
   const classBubbles = Array.from({ length: 9 }, (_, idx) => {
     const d = idx + 1;
     const y = 105.5 + 5.5 * idx;
+    const isFilled = classNumLabel === String(d);
     return `
-      <circle cx="66" cy="${y.toFixed(2)}" r="1.65" fill="#ffffff" stroke="${GRAYLINE}" stroke-width="0.22" />
-      <text x="66" y="${(y + 0.7).toFixed(2)}" text-anchor="middle" font-size="1.95" fill="${NAVY}">${d}</text>
+      <circle cx="66" cy="${y.toFixed(2)}" r="1.65" fill="${isFilled ? NAVY : '#ffffff'}" stroke="${isFilled ? NAVY : GRAYLINE}" stroke-width="0.22" />
+      ${isFilled ? '' : `<text x="66" y="${(y + 0.7).toFixed(2)}" text-anchor="middle" font-size="1.95" fill="${NAVY}">${d}</text>`}
     `;
   }).join('');
 
@@ -480,9 +482,10 @@ function renderPage1IdentityAndQrSvg(input: OmrRenderSheetInput): string {
     const mVal = mobileDigits[c] || '';
     const bubbles = Array.from({ length: 10 }, (_, d) => {
       const y = 105.5 + 5.2 * d;
+      const isFilled = mVal === String(d);
       return `
-        <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="1.65" fill="#ffffff" stroke="${GRAYLINE}" stroke-width="0.22" />
-        <text x="${x.toFixed(2)}" y="${(y + 0.7).toFixed(2)}" text-anchor="middle" font-size="1.95" fill="${NAVY}">${d}</text>
+        <circle cx="${x.toFixed(2)}" cy="${y.toFixed(2)}" r="1.65" fill="${isFilled ? NAVY : '#ffffff'}" stroke="${isFilled ? NAVY : GRAYLINE}" stroke-width="0.22" />
+        ${isFilled ? '' : `<text x="${x.toFixed(2)}" y="${(y + 0.7).toFixed(2)}" text-anchor="middle" font-size="1.95" fill="${NAVY}">${d}</text>`}
       `;
     }).join('');
     return `
@@ -507,9 +510,6 @@ function renderPage1IdentityAndQrSvg(input: OmrRenderSheetInput): string {
       <!-- STUDENT NAME - 26 BOXES -->
       <rect x="8" y="34.5" width="194" height="15.5" rx="0.5" fill="#ffffff" stroke="${NAVY}" stroke-width="0.28" />
       <text x="10" y="38.2" font-size="2.35" font-weight="700" fill="${NAVY}">STUDENT NAME (IN ENGLISH CAPITAL LETTERS ONLY)</text>
-      <text x="200" y="38.2" text-anchor="end" font-size="2.15" font-weight="700" fill="${BLUE}">ADM NO: ${escapeXml(
-        student.admissionNo
-      )}  |  SEC: ${escapeXml(student.sectionName || 'A')}</text>
       ${nameBoxes}
 
       <!-- COMBINED CENTER NAME / DATES (LEFT) + INSTRUCTIONS / QR (RIGHT) -->

@@ -228,22 +228,43 @@ export const NotificationDropdown: React.FC = () => {
         }));
       }
       if (Array.isArray(data.recentActivities)) {
-        return data.recentActivities.map((act) => ({
-          id: act.id,
-          rawAction: act.action || act.title,
-          title: formatReadableTitle(act.title),
-          desc: act.description,
-          time: act.timeAgo,
-          timestamp: act.timestamp,
-          actorName: act.actorName,
-          resource: act.resource,
-          href: act.href || "/",
-          details:
+        const activeSession = getActiveAuthSession();
+        const currentRole = String(activeSession?.user?.role || "").toUpperCase();
+        const currentName = String(activeSession?.user?.name || "").trim().toLowerCase();
+        const filteredActivities =
+          currentRole === "TEACHER" && currentName
+            ? data.recentActivities.filter(
+                (act) => String(act.actorName || "").trim().toLowerCase() === currentName
+              )
+            : data.recentActivities;
+        return filteredActivities.map((act) => {
+          const det =
             act.details && typeof act.details === "object"
-              ? act.details
-              : null,
-          unread: !seenSet.has(act.id),
-        }));
+              ? (act.details as Record<string, unknown>)
+              : null;
+          let targetHref = act.href || "/";
+          if (det && targetHref.startsWith("/examination/omr-scanner")) {
+            const params = new URLSearchParams();
+            if (typeof det.examId === "string" && det.examId) params.set("examId", det.examId);
+            if (typeof det.classId === "string" && det.classId) params.set("classId", det.classId);
+            if (typeof det.scanJobId === "string" && det.scanJobId) params.set("scanJobId", det.scanJobId);
+            const qs = params.toString();
+            if (qs) targetHref = `/examination/omr-scanner?${qs}`;
+          }
+          return {
+            id: act.id,
+            rawAction: act.action || act.title,
+            title: formatReadableTitle(act.title),
+            desc: act.description,
+            time: act.timeAgo,
+            timestamp: act.timestamp,
+            actorName: act.actorName,
+            resource: act.resource,
+            href: targetHref,
+            details: det,
+            unread: !seenSet.has(act.id),
+          };
+        });
       }
       return [];
     },

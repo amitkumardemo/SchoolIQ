@@ -14,6 +14,7 @@ import type {
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { JwtPayload } from '../auth/jwt.util.js';
 import { EmailNotificationService } from '../notifications/email-notification.service.js';
+import { compileResultCardPdfBuffer } from './result-card-pdf.util.js';
 import {
   assertExaminationsModuleEnabled,
   EXAM_ADMIN_ROLES,
@@ -2089,8 +2090,29 @@ export class EvaluationService {
           : {}),
       },
       include: {
-        tenant: { select: { name: true } },
-        student: { select: { firstName: true, lastName: true, admissionNo: true, rollNo: true } },
+        tenant: {
+          select: {
+            name: true,
+            schoolCode: true,
+            campusAddress: true,
+            city: true,
+            state: true,
+            logoUrl: true,
+            olympiadLogoUrl: true,
+            coordinatorSignatureUrl: true,
+            coordinatorName: true,
+            coordinatorDesignation: true,
+          },
+        },
+        student: {
+          select: {
+            firstName: true,
+            lastName: true,
+            admissionNo: true,
+            rollNo: true,
+            section: { select: { name: true, class: { select: { name: true } } } },
+          },
+        },
         exam: {
           select: {
             classId: true,
@@ -2111,32 +2133,54 @@ export class EvaluationService {
       await this.assertTeacherScope(tenantId, row.exam, actor);
     }
 
-    const input = buildStudentMarksheetPdfInput({
-      schoolName: row.tenant?.name || 'SchoolIQ Institution',
-      examTitle: row.exam.title,
-      subjectName: row.exam.subject?.name || '-',
-      className: row.exam.class?.name || '-',
-      sessionName: row.exam.academicSession?.name || '-',
-      studentName: `${row.student.firstName} ${row.student.lastName}`.trim(),
-      admissionNo: row.student.admissionNo,
-      rollNo: row.student.rollNo || '-',
-      paperSetCode: row.paperSetCode || 'MASTER',
-      obtainedMarks: Number(row.obtainedMarks),
-      maxMarks: Number(row.maxMarks),
-      passingMarks: Number(row.passingMarks),
-      percentage: Number(row.percentage),
-      grade: row.grade,
-      isPassed: row.isPassed,
-      correctCount: row.correctCount,
-      incorrectCount: row.incorrectCount,
-      unansweredCount: row.unansweredCount,
-      partialCount: row.partialCount,
-      evaluationVersion: row.evaluationVersion,
-      publishedAt: row.publishedAt ? row.publishedAt.toISOString().slice(0, 10) : null,
-      sectionScores: (row.sectionScores as unknown as any[]) || [],
+    const addressParts = [
+      row.tenant?.campusAddress,
+      row.tenant?.city,
+      row.tenant?.state,
+    ].filter((p): p is string => Boolean(p && p.trim()));
+
+    const formatDate = (d: Date) =>
+      d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+
+    const buffer = await compileResultCardPdfBuffer({
+      school: {
+        name: row.tenant?.name || 'School',
+        schoolCode: row.tenant?.schoolCode || '',
+        address: addressParts.join(', '),
+        logoUrl: row.tenant?.logoUrl || null,
+      },
+      branding: {
+        olympiadLogoUrl: row.tenant?.olympiadLogoUrl || null,
+        coordinatorSignatureUrl: row.tenant?.coordinatorSignatureUrl || null,
+        coordinatorName: row.tenant?.coordinatorName || 'Exam Co-ordinator',
+        coordinatorDesignation:
+          row.tenant?.coordinatorDesignation || row.tenant?.name || 'School Administration',
+      },
+      exam: {
+        title: row.exam.title,
+        year: String(new Date().getFullYear()),
+        examDate: formatDate(row.publishedAt || new Date()),
+        resultDate: formatDate(new Date()),
+      },
+      student: {
+        name: `${row.student.firstName} ${row.student.lastName || ''}`.trim(),
+        admissionNo: row.student.admissionNo,
+        className: row.student.section?.class?.name || row.exam.class?.name || '-',
+        sectionName: row.student.section?.name || '-',
+        paperSetCode: row.paperSetCode || 'MASTER',
+        rank: '-',
+      },
+      summary: {
+        obtainedMarks: Number(row.obtainedMarks),
+        maxMarks: Number(row.maxMarks),
+        percentage: Number(row.percentage),
+        correctCount: row.correctCount,
+        incorrectCount: row.incorrectCount,
+        unansweredCount: row.unansweredCount,
+      },
+      questions: [],
     });
 
-    const buffer = await compileReportPdf(input.html, input.title, input.lines);
     return {
       filename: `Marksheet-${row.student.admissionNo}-v${row.evaluationVersion}.pdf`,
       buffer,

@@ -3,6 +3,8 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { getActiveAuthSession } from "@/services/masterAdminStore";
+import OmrTeacherUploadView from "./OmrTeacherUploadView";
 import {
   ScanLine,
   Upload,
@@ -93,7 +95,18 @@ export const OmrScannerView: React.FC = () => {
   const searchParams = useSearchParams();
   const initialExamId = searchParams?.get("examId") || "";
   const initialClassId = searchParams?.get("classId") || "";
+  const initialScanJobId = searchParams?.get("scanJobId") || "";
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [isTeacher, setIsTeacher] = useState(false);
+
+  useEffect(() => {
+    const role = String(getActiveAuthSession()?.user?.role || "").toUpperCase();
+    setIsTeacher(role === "TEACHER");
+  }, []);
+
+  if (isTeacher) {
+    return <OmrTeacherUploadView />;
+  }
 
   // Centralized Class-Wise Hub state (Landing view — zero unrequested CV auto-fetch!)
   const [viewMode, setViewMode] = useState<"hub" | "inspector">("hub");
@@ -239,6 +252,19 @@ export const OmrScannerView: React.FC = () => {
     },
     [selectedScanId, selectedPageId]
   );
+
+  const autoOpenedRef = useRef(false);
+  useEffect(() => {
+    if (autoOpenedRef.current || !hub || !initialClassId || isTeacher) return;
+    const matched = hub.classes?.find((c) => c.classId === initialClassId);
+    if (matched) {
+      autoOpenedRef.current = true;
+      void openClassInspector(
+        { id: matched.classId, name: matched.className },
+        initialScanJobId || undefined
+      );
+    }
+  }, [hub, initialClassId, initialScanJobId, isTeacher]);
 
   const openClassInspector = async (cls: { id: string; name: string }, focusScanId?: string) => {
     setInspectorClass(cls);
