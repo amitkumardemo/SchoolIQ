@@ -463,8 +463,8 @@ export const SchoolAllocationView: React.FC = () => {
               onClick={() => handleToggleModule(mod)}
               className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex flex-col justify-between gap-3 ${
                 isEnabled
-                  ? "bg-white border-teal-300 shadow-sm ring-1 ring-teal-400/30"
-                  : "bg-slate-50/70 border-slate-200/80 opacity-70 hover:opacity-100"
+                  ? "bg-white dark:bg-[#0F172A]/90 border-slate-200/90 dark:border-slate-700/70 hover:border-teal-300 dark:hover:border-teal-500/40 shadow-sm dark:shadow-none"
+                  : "bg-slate-50/70 dark:bg-[#0B1120]/60 border-slate-200/80 dark:border-slate-800/70 opacity-70 hover:opacity-100"
               }`}
             >
               <div>
@@ -473,17 +473,17 @@ export const SchoolAllocationView: React.FC = () => {
                     <div
                       className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 mt-0.5 ${
                         isEnabled
-                          ? "bg-teal-50 text-[#00BFA6] border border-teal-200"
-                          : "bg-slate-200 text-slate-400"
+                          ? "bg-teal-50 dark:bg-teal-500/10 text-[#00BFA6] dark:text-teal-400 border border-teal-200 dark:border-teal-500/20"
+                          : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500"
                       }`}
                     >
                       <Sliders className="w-4 h-4" />
                     </div>
                     <div className="min-w-0">
-                      <h4 className="font-bold text-xs text-slate-900 leading-tight">
+                      <h4 className="font-bold text-xs text-slate-900 dark:text-slate-100 leading-tight">
                         {mod.name}
                       </h4>
-                      <span className="font-mono text-[9.5px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded mt-1 inline-block">
+                      <span className="font-mono text-[9.5px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-1.5 py-0.2 rounded mt-1 inline-block">
                         {mod.shortCode} • {mod.category}
                       </span>
                     </div>
@@ -504,7 +504,7 @@ export const SchoolAllocationView: React.FC = () => {
                 </div>
 
                 {/* Description */}
-                <p className="text-[11px] text-slate-500 line-clamp-2 leading-relaxed mt-2">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed mt-2">
                   {mod.description}
                 </p>
 

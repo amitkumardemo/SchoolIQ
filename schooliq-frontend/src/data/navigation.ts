@@ -533,6 +533,17 @@ export const SIDEBAR_NAVIGATION: NavigationGroup[] = [
         description: "Universal employee directory with single-identity records",
       },
       {
+        id: "staff-teachers-access",
+        label: "Teachers & Module Access",
+        href: "/staff/teachers",
+        iconName: "ShieldCheck",
+        groupId: "staff-hr",
+        requiredPermission: "staff.directory.view",
+        status: "active",
+        roles: ["Principal", "School Admin", "Vice Principal"],
+        description: "Add teachers, assign classes, and control module permissions",
+      },
+      {
         id: "staff-registration",
         label: "Staff Registration",
         href: "/staff/new",

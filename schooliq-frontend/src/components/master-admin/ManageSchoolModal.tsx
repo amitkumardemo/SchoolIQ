@@ -185,19 +185,19 @@ const ManageSchoolModalContent: React.FC<{
     >
       <div className="p-6 space-y-6">
         {/* Header summary banner */}
-        <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+        <div className="bg-slate-50 dark:bg-[#131F38] border border-slate-200/90 dark:border-[#253456] rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center font-bold text-sm">
+            <div className="w-10 h-10 rounded-xl bg-blue-100 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 flex items-center justify-center font-bold text-sm">
               <Building2 className="w-5 h-5" />
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold text-slate-900 text-sm">{school.name}</span>
-                <span className="font-mono text-xs px-2 py-0.5 rounded font-bold bg-blue-50 text-blue-700 border border-blue-200">
+                <span className="font-bold text-slate-900 dark:text-white text-sm">{school.name}</span>
+                <span className="font-mono text-xs px-2 py-0.5 rounded font-bold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-500/30">
                   {school.schoolCode}
                 </span>
               </div>
-              <p className="text-xs text-slate-500 mt-0.5">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                 {school.board} • {school.city}, {school.state} • Plan: {school.plan}
               </p>
             </div>
@@ -207,10 +207,10 @@ const ManageSchoolModalContent: React.FC<{
             <span
               className={`px-2.5 py-1 rounded-full text-xs font-bold border ${
                 status === "Active"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                  ? "bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
                   : status === "Trial"
-                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                  : "bg-rose-50 text-rose-700 border-rose-200"
+                  ? "bg-amber-50 dark:bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
+                  : "bg-rose-50 dark:bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-500/30"
               }`}
             >
               {status}
@@ -219,14 +219,14 @@ const ManageSchoolModalContent: React.FC<{
         </div>
 
         {/* Tab selection */}
-        <div className="flex border-b border-slate-200 text-xs font-bold gap-4">
+        <div className="flex border-b border-slate-200 dark:border-[#1E2B45] text-xs font-bold gap-4">
           <button
             type="button"
             onClick={() => setActiveTab("modules")}
             className={`pb-2 transition-colors border-b-2 ${
               activeTab === "modules"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-900"
+                ? "border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400"
+                : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
             Module Access Control ({selectedModules.length})
@@ -236,8 +236,8 @@ const ManageSchoolModalContent: React.FC<{
             onClick={() => setActiveTab("branding")}
             className={`pb-2 transition-colors border-b-2 ${
               activeTab === "branding"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-900"
+                ? "border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400"
+                : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
             Branding &amp; Customization
@@ -247,8 +247,8 @@ const ManageSchoolModalContent: React.FC<{
             onClick={() => setActiveTab("credentials")}
             className={`pb-2 transition-colors border-b-2 ${
               activeTab === "credentials"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-900"
+                ? "border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400"
+                : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
             Admin Credentials & Login
@@ -258,8 +258,8 @@ const ManageSchoolModalContent: React.FC<{
             onClick={() => setActiveTab("status")}
             className={`pb-2 transition-colors border-b-2 ${
               activeTab === "status"
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-900"
+                ? "border-blue-600 text-blue-600 dark:border-blue-400 dark:text-blue-400"
+                : "border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
             }`}
           >
             Subscription & Status
@@ -285,10 +285,10 @@ const ManageSchoolModalContent: React.FC<{
           <div className="space-y-4">
             <div className="flex items-center justify-between">
               <div>
-                <h4 className="text-xs font-bold text-slate-800 uppercase tracking-wider">
+                <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
                   Permitted ERP & CRM Modules
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
                   Toggle on/off modules for this school. Disabled modules will not appear in their menu.
                 </p>
               </div>
@@ -307,26 +307,26 @@ const ManageSchoolModalContent: React.FC<{
                     onClick={() => toggleModule(mod.key)}
                     className={`flex items-start gap-3 p-3 rounded-xl border transition-all cursor-pointer select-none ${
                       isEnabled
-                        ? "bg-blue-50/70 border-blue-300 shadow-2xs"
-                        : "bg-white border-slate-200 hover:border-slate-300 opacity-60"
+                        ? "bg-blue-50/70 dark:bg-blue-500/10 border-blue-300 dark:border-blue-500/40 shadow-2xs dark:shadow-none"
+                        : "bg-white dark:bg-[#111C33] border-slate-200 dark:border-[#1E2B45] hover:border-slate-300 dark:hover:border-slate-600 opacity-65 dark:opacity-75"
                     }`}
                   >
                     <input
                       type="checkbox"
                       checked={isEnabled}
                       onChange={() => {}} // Controlled by card click
-                      className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4"
+                      className="mt-0.5 rounded text-blue-600 focus:ring-blue-500 w-4 h-4 accent-blue-600"
                     />
                     <div className="flex-1 min-w-0">
-                      <div className="text-xs font-bold text-slate-900 flex items-center justify-between">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center justify-between">
                         <span>{mod.name}</span>
                         {isEnabled ? (
-                          <span className="text-[10px] font-bold text-emerald-600">Active</span>
+                          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400">Active</span>
                         ) : (
-                          <span className="text-[10px] font-bold text-slate-400">Locked</span>
+                          <span className="text-[10px] font-bold text-slate-400 dark:text-slate-500">Locked</span>
                         )}
                       </div>
-                      <p className="text-[11px] text-slate-500 line-clamp-1 mt-0.5">
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-1 mt-0.5">
                         {mod.description}
                       </p>
                     </div>
