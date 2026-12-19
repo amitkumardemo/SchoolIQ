@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { DirectAdmissionFormView } from "@/components/students/direct-admission/DirectAdmissionFormView";
 
@@ -9,7 +10,9 @@ export const metadata = {
 export default function AddNewStudentPage() {
   return (
     <DashboardLayout>
-      <DirectAdmissionFormView />
+      <Suspense fallback={<div className="p-6 text-sm text-slate-500">Loading student registration form...</div>}>
+        <DirectAdmissionFormView />
+      </Suspense>
     </DashboardLayout>
   );
 }
