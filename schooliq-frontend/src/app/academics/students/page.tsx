@@ -1,16 +1,5 @@
-import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { StudentsDirectoryView } from "@/components/students/directory/StudentsDirectoryView";
+import { redirect } from "next/navigation";
 
-export const metadata = {
-  title: "Student Directory — SchoolIQ",
-  description: "Unified Student Information System (SIS) and permanent student identities",
-};
-
-export default function StudentsDirectoryPage() {
-  return (
-    <DashboardLayout>
-      <StudentsDirectoryView />
-    </DashboardLayout>
-  );
+export default function AcademicsStudentsRedirectPage() {
+  redirect("/students");
 }
-

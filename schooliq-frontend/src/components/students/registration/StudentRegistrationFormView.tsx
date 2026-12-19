@@ -28,10 +28,14 @@ import {
   ExternalLink,
   X,
   ChevronDown,
+  KeyRound,
+  Eye,
+  EyeOff,
+  RefreshCw,
+  Mail,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
-import { ErpQuickNav } from "@/components/common/ErpQuickNav";
 import { QRCodeImage } from "@/components/common/QRCodeImage";
 import { useToast } from "@/components/ui/Toast";
 import { Enquiry, ApplicationDocument, DocumentType } from "@/types/admissions";
@@ -246,6 +250,10 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
   const [meta, setMeta] = useState<StudentRegistrationMetaDto | null>(null);
   const [metaError, setMetaError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [parentPortalEmail, setParentPortalEmail] = useState("");
+  const [parentPassword, setParentPassword] = useState("");
+  const [showParentPass, setShowParentPass] = useState(false);
+  const [sendWelcomeEmail, setSendWelcomeEmail] = useState(true);
 
   // Linked enquiry & live enquiry search
   const [linkedEnquiryId, setLinkedEnquiryId] = useState<string | null>(prefillEnquiryId);
@@ -572,6 +580,18 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
       toast.warning("Missing Mobile", "Please enter Guardian Primary Mobile Number.");
       return;
     }
+    if (!form.dob.trim()) {
+      toast.warning("Missing DOB", "Date of Birth is required for the Student ID Card.");
+      return;
+    }
+    if (!(studentPhotoUrl || studentPhotoPreview)) {
+      toast.warning("Missing Student Photo", "Please upload Student Photo for the ID Card.");
+      return;
+    }
+    if (!form.presentAddress.trim()) {
+      toast.warning("Missing Address", "Present Address is required for the Student ID Card.");
+      return;
+    }
     if (!form.classCourse.trim()) {
       toast.warning("Missing Class", "Please enter the Class / Course name for your school.");
       return;
@@ -610,6 +630,9 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
       motherMobile: form.motherMobile.trim() || undefined,
       motherEmail: form.motherEmail.trim() || undefined,
       email: form.email.trim() || undefined,
+      parentPortalEmail: (parentPortalEmail || form.email).trim() || undefined,
+      parentPassword: parentPassword.trim() || undefined,
+      sendWelcomeEmail,
 
       className: form.classCourse.trim(),
       sectionName: form.section.trim() || "A",
@@ -698,6 +721,13 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
     }
 
     setGeneratedAdmissionNo(res.student.admissionNo);
+    const parentPortal = (res as { parentPortal?: { created?: boolean; email?: string; password?: string; emailSent?: boolean } }).parentPortal;
+    if (parentPortal?.created && parentPortal.email) {
+      toast.success(
+        "Parent Portal Credentials Issued",
+        `Login: ${parentPortal.email} | Password: ${parentPortal.password}${parentPortal.emailSent ? " (Welcome Email Sent)" : ""}`
+      );
+    }
     setCreatedStudentId(res.student.id);
     setCreatedClassSection(`${res.student.className} - ${res.student.sectionName}`);
     toast.success("Student Admitted", res.message || `${res.student.name} enrolled cleanly.`);
@@ -731,13 +761,6 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
 
   return (
     <div className="space-y-4 pb-12">
-      {/* 1. MASTER QUICK ERP HEADER */}
-      <ErpQuickNav
-        activeModule={mode === "direct" ? "direct-admission" : "student-detail"}
-        schoolLabel={meta?.school ? `${meta.school.name}${meta.school.city ? `, ${meta.school.city}` : ""}` : undefined}
-        sessionLabel={meta?.activeSessionName}
-      />
-
       {metaError && (
         <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-800 flex items-center gap-2">
           <AlertCircle className="h-4 w-4 text-rose-600 shrink-0" />
@@ -755,9 +778,6 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                 ? "Direct Walk-in Student Admission"
                 : "Student Admission & Direct Enrolment"}
             </h2>
-            <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-              Live Student Master Sync
-            </span>
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -971,7 +991,7 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
           <div className="shrink-0 flex items-center gap-3 pt-1 border-t xl:border-t-0 xl:border-l border-slate-200 xl:pl-4">
             <div className="text-center">
               <span className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
-                Student Photo
+                Student Photo <span className="text-rose-500">*</span>
               </span>
               <div className="h-24 w-20 rounded-lg border border-slate-300 bg-slate-50 flex flex-col items-center justify-center relative overflow-hidden shadow-2xs">
                 {uploadingPhoto ? (
@@ -1183,7 +1203,9 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                   </div>
 
                   <div className="flex items-center gap-1">
-                    <label className="w-24 shrink-0 text-slate-700 font-medium">DOB</label>
+                    <label className="w-24 shrink-0 text-slate-700 font-medium">
+                      DOB <span className="text-rose-500">*</span>
+                    </label>
                     <div className="flex-1 flex items-center gap-1.5">
                       <input
                         type="date"
@@ -1733,11 +1755,78 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
               </div>
             </div>
 
+            {/* PARENT / STUDENT PORTAL LOGIN CREDENTIALS */}
+            <div className="border border-sky-200 bg-sky-50/40 rounded-lg p-3 relative">
+              <span className="absolute -top-2.5 left-3 bg-white px-1.5 text-[11px] font-bold text-sky-800 flex items-center gap-1">
+                <KeyRound className="h-3 w-3 text-[#0284c7]" /> Parent &amp; Student Portal Login Credentials
+              </span>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs pt-1 items-center">
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Parent Login ID (Email)
+                  </label>
+                  <input
+                    type="email"
+                    placeholder="parent@gmail.com (auto-syncs with Guardian Email)"
+                    value={parentPortalEmail || form.email}
+                    onChange={(e) => setParentPortalEmail(e.target.value)}
+                    className="w-full h-8 px-2.5 rounded-sm border border-slate-300 bg-white text-slate-800"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                    Portal Password
+                  </label>
+                  <div className="flex items-center gap-1">
+                    <div className="relative flex-1">
+                      <input
+                        type={showParentPass ? "text" : "password"}
+                        placeholder="Leave blank to auto-generate (Parent@XXXX)"
+                        value={parentPassword}
+                        onChange={(e) => setParentPassword(e.target.value)}
+                        className="w-full h-8 px-2.5 pr-7 rounded-sm border border-slate-300 bg-white text-slate-800"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowParentPass(!showParentPass)}
+                        className="absolute right-2 top-2 text-slate-400"
+                      >
+                        {showParentPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const rand = `Parent@${Math.floor(1000 + Math.random() * 9000)}`;
+                        setParentPassword(rand);
+                        setShowParentPass(true);
+                      }}
+                      title="Generate Random Password"
+                      className="h-8 px-2.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
+                    >
+                      <RefreshCw className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                </div>
+                <div className="pt-4">
+                  <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-emerald-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={sendWelcomeEmail}
+                      onChange={(e) => setSendWelcomeEmail(e.target.checked)}
+                    />
+                    <Mail className="h-3.5 w-3.5" />
+                    Send Login ID, Password &amp; Parent Guide Email
+                  </label>
+                </div>
+              </div>
+            </div>
+
             {/* PRESENT & PERMANENT ADDRESS */}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="border border-slate-200 rounded-lg p-3 relative">
                 <span className="absolute -top-2.5 left-3 bg-white px-1.5 text-[11px] font-bold text-slate-800 flex items-center gap-1">
-                  <MapPin className="h-3 w-3 text-[#0288D1]" /> Present Address
+                  <MapPin className="h-3 w-3 text-[#0288D1]" /> Present Address <span className="text-rose-500">*</span>
                 </span>
                 <div className="space-y-2 text-xs pt-1">
                   <input

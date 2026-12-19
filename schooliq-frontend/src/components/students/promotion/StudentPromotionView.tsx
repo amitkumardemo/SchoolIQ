@@ -1,362 +1,315 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import {
-  ArrowUpRight,
-  ShieldCheck,
-  CheckCircle2,
-  AlertTriangle,
-  GraduationCap,
-  Users,
-  Download,
-  Filter,
-} from "lucide-react";
-import { MOCK_PROMOTION_CANDIDATES } from "@/data/students/mockData";
-import { PromotionCandidate } from "@/types/students";
+import { ArrowUpRight, CheckCircle2, Loader2, Users } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { Card } from "@/components/ui/Card";
+import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Select } from "@/components/ui/Select";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { DataTable, Column } from "@/components/ui/DataTable";
 import { StudentsNav } from "../StudentsNav";
+import { useToast } from "@/components/ui/Toast";
+
+interface BackendStudent {
+  id: string;
+  admissionNo: string;
+  name: string;
+  className: string;
+  sectionName: string;
+  rollNo?: string | null;
+  status: string;
+}
+
+const STANDARD_CLASSES = [
+  "Nursery",
+  "LKG",
+  "UKG",
+  "1",
+  "2",
+  "3",
+  "4",
+  "5",
+  "6",
+  "7",
+  "8",
+  "9",
+  "10",
+  "11",
+  "12",
+];
 
 export const StudentPromotionView: React.FC = () => {
-  const [sourceSession, setSourceSession] = useState("2026-2027");
+  const { toast } = useToast();
+  const [students, setStudents] = useState<BackendStudent[]>([]);
+  const [availableClasses, setAvailableClasses] = useState<string[]>([]);
+  const [sourceClass, setSourceClass] = useState("ALL");
+  const [targetClass, setTargetClass] = useState("");
+  const [targetSection, setTargetSection] = useState("A");
   const [targetSession, setTargetSession] = useState("2027-2028");
-  const [sourceClass, setSourceClass] = useState("Class 4");
-  const [targetClass, setTargetClass] = useState("Class 5");
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const [isLoading, setIsLoading] = useState(true);
+  const [isPromoting, setIsPromoting] = useState(false);
 
-  const [candidates, setCandidates] = useState<PromotionCandidate[]>(
-    MOCK_PROMOTION_CANDIDATES
-  );
-  const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [promotedSuccess, setPromotedSuccess] = useState(false);
+  const loadData = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const [stuRes, metaRes] = await Promise.all([
+        fetch("/api/school/students", { cache: "no-store" }),
+        fetch("/api/school/students/meta", { cache: "no-store" }),
+      ]);
+      const stuJson = stuRes.ok ? await stuRes.json().catch(() => ({})) : {};
+      const metaJson = metaRes.ok ? await metaRes.json().catch(() => ({})) : {};
 
-  // Bulk Promote Selected Students
-  const handleBulkPromote = () => {
-    if (selectedIds.length === 0) return;
-    setCandidates((prev) =>
-      prev.map((c) =>
-        selectedIds.includes(c.studentId)
-          ? { ...c, eligible: true, targetClass }
-          : c
-      )
-    );
-    setPromotedSuccess(true);
-    setTimeout(() => setPromotedSuccess(false), 4000);
+      const list: BackendStudent[] = Array.isArray(stuJson?.students)
+        ? stuJson.students.filter((s: BackendStudent) => s.status === "ACTIVE")
+        : [];
+      setStudents(list);
+
+      const metaClasses: string[] = Array.isArray(metaJson?.classes)
+        ? metaJson.classes.map((c: { name: string }) => c.name).filter(Boolean)
+        : [];
+      const stuClasses = list.map((s) => s.className).filter(Boolean);
+      const combined = Array.from(new Set([...metaClasses, ...stuClasses]));
+      setAvailableClasses(combined);
+      const firstClass = combined[0] || "";
+      const numericMatch = firstClass.match(/\d+/);
+      const suggestedNext = numericMatch
+        ? firstClass.replace(numericMatch[0], String(Number(numericMatch[0]) + 1))
+        : combined[combined.length - 1] || "6";
+      setTargetClass((prev) => prev || suggestedNext);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadData();
+  }, [loadData]);
+
+  const filtered = useMemo(() => {
+    if (sourceClass === "ALL") return students;
+    return students.filter((s) => s.className === sourceClass);
+  }, [students, sourceClass]);
+
+  const toggleOne = (id: string) => {
+    setSelectedIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
   };
 
-  const handleSelectRow = (id: string) => {
-    setSelectedIds((prev) =>
-      prev.includes(id) ? prev.filter((i) => i !== id) : [...prev, id]
-    );
-  };
-
-  const handleSelectAll = () => {
-    if (selectedIds.length === candidates.length) {
-      setSelectedIds([]);
+  const toggleAll = () => {
+    if (selectedIds.size === filtered.length) {
+      setSelectedIds(new Set());
     } else {
-      setSelectedIds(candidates.map((c) => c.studentId));
+      setSelectedIds(new Set(filtered.map((s) => s.id)));
     }
   };
 
-  const columns: Column<PromotionCandidate>[] = [
-    {
-      key: "studentName",
-      header: "Student Identity",
-      render: (item) => (
-        <div>
-          <Link
-            href={`/academics/students/${item.studentId}`}
-            className="font-semibold text-slate-900 hover:text-blue-600 text-xs transition-colors"
-          >
-            {item.studentName || item.fullName}
-          </Link>
-          <div className="flex items-center gap-1.5 mt-0.5">
-            <span className="font-mono text-[11px] text-slate-500">
-              {item.admissionNumber}
-            </span>
-            <span className="text-slate-300">•</span>
-            <span className="text-[11px] text-slate-500">
-              Roll #{item.currentRollNumber}
-            </span>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "currentClass",
-      header: "Current Placement",
-      render: (item) => (
-        <span className="text-xs font-medium text-slate-800">
-          {item.currentClass} - {item.currentSection}
-        </span>
-      ),
-    },
-    {
-      key: "currentAttendancePercentage",
-      header: "Attendance",
-      render: (item) => {
-        const att = item.currentAttendancePercentage ?? item.attendancePercentage ?? 90;
-        return (
-          <span
-            className={`text-xs font-semibold ${att >= 75 ? "text-emerald-700" : "text-rose-700"
-              }`}
-          >
-            {att}%
-          </span>
-        );
-      },
-    },
-    {
-      key: "academicGrade",
-      header: "Final Term Grade",
-      render: (item) => (
-        <span className="text-xs font-bold text-blue-700">
-          {item.academicGrade}
-        </span>
-      ),
-    },
-    {
-      key: "eligible",
-      header: "Promotion Eligibility",
-      render: (item) => (
-        <div>
-          <StatusBadge
-            variant={item.eligible ? "success" : "warning"}
-          >
-            {item.eligible ? "Eligible" : "Under Review"}
-          </StatusBadge>
-          {item.remarks && (
-            <p className="text-[10px] text-slate-500 mt-0.5 truncate max-w-[150px]">
-              {item.remarks}
-            </p>
-          )}
-        </div>
-      ),
-    },
-    {
-      key: "targetClass",
-      header: "Assigned Next Class",
-      render: (item) => (
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs font-bold text-teal-800 bg-teal-50 px-2 py-0.5 rounded-md border border-teal-200">
-            {item.targetClass} - {item.targetSection}
-          </span>
-          <span className="text-[11px] font-mono text-slate-500">
-            #{item.targetRollNumber}
-          </span>
-        </div>
-      ),
-    },
-  ];
+  const handlePromote = async () => {
+    if (selectedIds.size === 0 || !targetClass.trim()) {
+      toast({ title: "Select at least one student and target class.", variant: "danger" });
+      return;
+    }
+    setIsPromoting(true);
+    try {
+      const res = await fetch("/api/school/students/promote", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentIds: Array.from(selectedIds),
+          targetClassName: targetClass.trim(),
+          targetSectionName: targetSection.trim() || "A",
+          targetSessionName: targetSession.trim() || "2027-2028",
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.message || "Promotion failed");
+      toast({
+        title: `Promoted ${json?.promotedCount || selectedIds.size} student(s) to ${targetClass} - ${targetSection}!`,
+        variant: "success",
+      });
+      setSelectedIds(new Set());
+      await loadData();
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Could not promote students",
+        variant: "danger",
+      });
+    } finally {
+      setIsPromoting(false);
+    }
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Page Header */}
+    <div className="space-y-6 pb-12 text-xs">
       <PageHeader
         title="Student Promotion Workflow"
-        subtitle="Advance enrolled cohorts into the next academic session while strictly preserving permanent identity records."
         breadcrumbs={[
           { label: "Dashboard", href: "/" },
-          { label: "Academics", href: "/academics" },
-          { label: "Students", href: "/academics/students" },
-          { label: "Promotion Workflow" },
+          { label: "Students", href: "/students" },
+          { label: "Promote Students" },
         ]}
+        actions={
+          <Button
+            size="sm"
+            isLoading={isPromoting}
+            disabled={selectedIds.size === 0}
+            onClick={() => void handlePromote()}
+            leftIcon={<ArrowUpRight className="h-4 w-4" />}
+          >
+            Promote Selected ({selectedIds.size})
+          </Button>
+        }
       />
 
-      {/* Subnav */}
       <StudentsNav />
 
-      {/* Permanent Identity Guarantee Box */}
-      <div className="p-4 rounded-2xl bg-gradient-to-r from-[#081B4B] to-[#0E357E] text-white flex items-start justify-between gap-4 shadow-sm">
-        <div className="flex items-start gap-3.5">
-          <div className="h-10 w-10 rounded-xl bg-white/10 backdrop-blur-md flex items-center justify-center shrink-0 border border-white/20">
-            <ShieldCheck className="h-5 w-5 text-teal-300" />
-          </div>
+      {/* Promotion Controls */}
+      <Card>
+        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div>
-            <h3 className="font-bold text-sm text-white">
-              Permanent Identity Record Guarantee
-            </h3>
-            <p className="text-xs text-slate-200 mt-0.5">
-              Promotion advances the student&apos;s active placement (Session, Class, Section, Roll No) while preserving their invariant Permanent Admission Number (`ADM-XXXX`). Prior sessions are automatically archived into historical academic records.
-            </p>
+            <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              From Current Class
+            </label>
+            <select
+              value={sourceClass}
+              onChange={(e) => {
+                setSourceClass(e.target.value);
+                setSelectedIds(new Set());
+              }}
+              className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+            >
+              <option value="ALL">All Classes ({students.length} Students)</option>
+              {availableClasses.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
 
-        <div className="hidden md:flex items-center gap-2 shrink-0">
-          <Button
-            variant="outline"
-            size="sm"
-            iconOnly
-            tooltip="Export Promotion Roll"
-            className="bg-white/10 text-white border-white/20 hover:bg-white/20 hover:text-white"
-            leftIcon={<Download className="h-4 w-4" />}
-          />
-        </div>
-      </div>
-
-      {promotedSuccess && (
-        <div className="p-4 bg-emerald-50 border border-emerald-300 rounded-xl flex items-center gap-3 text-emerald-900 text-xs animate-in fade-in duration-200">
-          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
           <div>
-            <span className="font-bold block">
-              Promotion Batch Executed Successfully!
-            </span>
-            <span>
-              {selectedIds.length} students have been advanced to {targetClass}{" "}
-              ({targetSession}). Permanent student records updated.
-            </span>
+            <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Promote To Target Class
+            </label>
+            <input
+              type="text"
+              value={targetClass}
+              onChange={(e) => setTargetClass(e.target.value)}
+              list="promote-target-classes"
+              placeholder="e.g. Class 6"
+              className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+            <datalist id="promote-target-classes">
+              {Array.from(new Set([...availableClasses, ...STANDARD_CLASSES])).map((c) => (
+                <option key={c} value={c} />
+              ))}
+            </datalist>
           </div>
-        </div>
-      )}
 
-      {/* Promotion Parameters Selector Panel */}
-      <Card className="p-5 bg-white border border-slate-200/80 shadow-xs space-y-4">
-        <div className="flex items-center gap-2 border-b border-slate-100 pb-3">
-          <Filter className="h-4 w-4 text-[#2563EB]" />
-          <h3 className="font-bold text-sm text-slate-900">
-            Promotion Parameters & Target Batch Configuration
-          </h3>
-        </div>
+          <div>
+            <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Target Section
+            </label>
+            <input
+              type="text"
+              value={targetSection}
+              onChange={(e) => setTargetSection(e.target.value)}
+              placeholder="A"
+              className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          <Select
-            label="Current Session"
-            value={sourceSession}
-            onChange={(e) => setSourceSession(e.target.value)}
-          >
-            <option value="2026-2027">2026-2027 (Current Active)</option>
-          </Select>
-
-          <Select
-            label="Current Class"
-            value={sourceClass}
-            onChange={(e) => setSourceClass(e.target.value)}
-          >
-            <option value="Class 4">Class 4</option>
-            <option value="Class 5">Class 5</option>
-            <option value="Class 6">Class 6</option>
-            <option value="Class 7">Class 7</option>
-            <option value="Class 8">Class 8</option>
-            <option value="Class 9">Class 9</option>
-            <option value="Class 10">Class 10</option>
-            <option value="Class 11">Class 11</option>
-          </Select>
-
-          <Select
-            label="Target Session"
-            value={targetSession}
-            onChange={(e) => setTargetSession(e.target.value)}
-          >
-            <option value="2027-2028">2027-2028 (Upcoming Session)</option>
-          </Select>
-
-          <Select
-            label="Target Class"
-            value={targetClass}
-            onChange={(e) => setTargetClass(e.target.value)}
-          >
-            <option value="Class 5">Class 5</option>
-            <option value="Class 6">Class 6</option>
-            <option value="Class 7">Class 7</option>
-            <option value="Class 8">Class 8</option>
-            <option value="Class 9">Class 9</option>
-            <option value="Class 10">Class 10</option>
-            <option value="Class 11">Class 11</option>
-            <option value="Class 12">Class 12</option>
-          </Select>
-        </div>
+          <div>
+            <label className="block font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Target Session
+            </label>
+            <input
+              type="text"
+              value={targetSession}
+              onChange={(e) => setTargetSession(e.target.value)}
+              placeholder="2027-2028"
+              className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+        </CardContent>
       </Card>
 
-      {/* Cohort Stats Strip */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-        <Card className="p-4 bg-white border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">
-                Total Candidates
-              </p>
-              <h4 className="text-2xl font-bold text-slate-900 mt-1">
-                {candidates.length}
-              </h4>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-blue-50 text-[#2563EB] flex items-center justify-center">
-              <Users className="h-5 w-5" />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-white border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">
-                Eligible for Promotion
-              </p>
-              <h4 className="text-2xl font-bold text-emerald-600 mt-1">
-                {candidates.filter((c) => c.eligible).length}
-              </h4>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <GraduationCap className="h-5 w-5" />
-            </div>
-          </div>
-        </Card>
-
-        <Card className="p-4 bg-white border border-slate-200/80 shadow-xs">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs font-medium text-slate-500">
-                Review / Hold Required
-              </p>
-              <h4 className="text-2xl font-bold text-amber-600 mt-1">
-                {candidates.filter((c) => !c.eligible).length}
-              </h4>
-            </div>
-            <div className="h-10 w-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
-              <AlertTriangle className="h-5 w-5" />
-            </div>
-          </div>
-        </Card>
-      </div>
-
-      {/* Bulk Action Controls */}
-      {selectedIds.length > 0 && (
-        <div className="flex items-center justify-between bg-blue-50 border border-blue-200 rounded-xl px-4 py-2.5 text-xs text-blue-900">
-          <span className="font-semibold">
-            {selectedIds.length} promotion candidates selected
-          </span>
-          <div className="flex items-center gap-2">
-            <Button
-              variant="primary"
-              size="sm"
-              onClick={handleBulkPromote}
-              leftIcon={<ArrowUpRight className="h-4 w-4" />}
-            >
-              Promote Selected to {targetClass}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setSelectedIds([])}
-            >
-              Cancel
-            </Button>
-          </div>
+      {/* Students Table */}
+      <Card className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50 dark:bg-slate-900/60 border-b text-[11px] font-bold uppercase text-slate-500">
+                <th className="py-3 px-4 w-10">
+                  <input
+                    type="checkbox"
+                    checked={filtered.length > 0 && selectedIds.size === filtered.length}
+                    onChange={toggleAll}
+                  />
+                </th>
+                <th className="py-3 px-4">Student Identity</th>
+                <th className="py-3 px-4">Current Class &amp; Section</th>
+                <th className="py-3 px-4">Target Promotion</th>
+                <th className="py-3 px-4 text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-slate-500">
+                    <Loader2 className="h-5 w-5 animate-spin inline mr-2" />
+                    Loading students from backend...
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={5} className="py-10 text-center text-slate-500">
+                    <Users className="h-6 w-6 mx-auto mb-2 text-slate-300" />
+                    No active students found in {sourceClass === "ALL" ? "this school" : sourceClass}.
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((s) => (
+                  <tr key={s.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-900/30">
+                    <td className="py-3 px-4">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.has(s.id)}
+                        onChange={() => toggleOne(s.id)}
+                      />
+                    </td>
+                    <td className="py-3 px-4">
+                      <Link
+                        href={`/students/${s.id}`}
+                        className="font-bold text-slate-900 dark:text-white hover:text-blue-600"
+                      >
+                        {s.name}
+                      </Link>
+                      <div className="text-[10px] font-mono text-slate-500">
+                        {s.admissionNo} {s.rollNo ? `• Roll #${s.rollNo}` : ""}
+                      </div>
+                    </td>
+                    <td className="py-3 px-4 font-semibold">
+                      {s.className} - {s.sectionName}
+                    </td>
+                    <td className="py-3 px-4 text-blue-600 font-semibold">
+                      {targetClass} - {targetSection} ({targetSession})
+                    </td>
+                    <td className="py-3 px-4 text-center">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 text-[10px] font-bold">
+                        <CheckCircle2 className="h-3 w-3" /> Eligible
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
-      )}
-
-      {/* Candidates Data Table */}
-      <DataTable
-        columns={columns}
-        data={candidates}
-        rowKey={(item) => item.studentId}
-        selectedIds={selectedIds}
-        onSelectRow={handleSelectRow}
-        onSelectAll={handleSelectAll}
-      />
+      </Card>
     </div>
   );
 };

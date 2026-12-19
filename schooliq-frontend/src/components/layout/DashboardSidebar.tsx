@@ -35,6 +35,8 @@ import {
 const GROUP_MODULE_MAP: Record<string, ModuleKey[]> = {
   overview: [],
   admissions: ["admissions"],
+  students: ["academics", "sis", "admissions"],
+  "parent-portal": [],
   academics: ["academics", "sis", "timetable", "attendance"],
   attendance: ["academics", "attendance"],
   staff: ["staff"],
@@ -73,6 +75,8 @@ function findActiveGroupId(pathname: string): string | null {
     return "attendance";
   }
   if (pathname.startsWith("/admissions")) return "admissions";
+  if (pathname.startsWith("/students")) return "students";
+  if (pathname.startsWith("/portal")) return "parent-portal";
   if (pathname.startsWith("/academics")) return "academics";
   if (pathname.startsWith("/staff")) return "staff-hr";
   if (pathname.startsWith("/examination")) return "examination";

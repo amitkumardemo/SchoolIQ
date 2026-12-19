@@ -185,6 +185,272 @@ export class AttendanceController {
     });
   }
 
+  @Get('staff/me')
+  @Roles(...ATTENDANCE_ROLES)
+  async getMyStaffAttendance(
+    @CurrentUser() user: JwtPayload,
+    @Query('month') month?: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.getMyStaffAttendance(tenantId, user, month);
+  }
+
+  @Get('staff/report')
+  @Roles(...ATTENDANCE_ROLES)
+  async getStaffMonthlyReport(
+    @CurrentUser() user: JwtPayload,
+    @Query('month') month?: string,
+    @Query('role') role?: string,
+    @Query('department') department?: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.getStaffMonthlyReport(tenantId, {
+      month,
+      role,
+      department,
+    });
+  }
+
+  @Get('staff/payroll')
+  @Roles(...ATTENDANCE_ADMIN_ROLES, 'FEE_ACCOUNTANT')
+  async getStaffPayroll(
+    @CurrentUser() user: JwtPayload,
+    @Query('month') month?: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.getStaffPayroll(tenantId, month);
+  }
+
+  @Get('staff/payroll/me')
+  @Roles(...ATTENDANCE_ROLES)
+  async getMyStaffPayroll(
+    @CurrentUser() user: JwtPayload,
+    @Query('month') month?: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.getMyStaffPayroll(tenantId, user, month);
+  }
+
+  @Get('staff/payroll/history')
+  @Roles(...ATTENDANCE_ADMIN_ROLES, 'FEE_ACCOUNTANT')
+  async getStaffPayrollHistory(
+    @CurrentUser() user: JwtPayload,
+    @Query('membershipId') membershipId: string,
+    @Query('months') months?: string,
+    @Query('endMonth') endMonth?: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.getStaffPayrollHistory(
+      tenantId,
+      membershipId,
+      months ? Number(months) : 5,
+      endMonth
+    );
+  }
+
+  @Get('staff/payroll/me/history')
+  @Roles(...ATTENDANCE_ROLES)
+  async getMyStaffPayrollHistory(
+    @CurrentUser() user: JwtPayload,
+    @Query('months') months?: string,
+    @Query('endMonth') endMonth?: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.getMyStaffPayrollHistory(
+      tenantId,
+      user,
+      months ? Number(months) : 5,
+      endMonth
+    );
+  }
+
+  @Post('staff/payroll/pay')
+  @Roles(...ATTENDANCE_ADMIN_ROLES, 'FEE_ACCOUNTANT')
+  async toggleStaffPayrollPaid(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    const tenantId = getTenantId(user, body?.tenantId);
+    return this.attendanceService.toggleStaffPayrollPaid(tenantId, user, body);
+  }
+
+  @Get('staff/advance-salary')
+  @Roles(...ATTENDANCE_ADMIN_ROLES, 'FEE_ACCOUNTANT')
+  async listAdvanceSalaries(
+    @CurrentUser() user: JwtPayload,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.listAdvanceSalaries(tenantId);
+  }
+
+  @Post('staff/advance-salary')
+  @Roles(...ATTENDANCE_ADMIN_ROLES, 'FEE_ACCOUNTANT')
+  async createAdvanceSalary(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    const tenantId = getTenantId(user, body?.tenantId);
+    return this.attendanceService.createAdvanceSalary(tenantId, user, body);
+  }
+
+  @Patch('staff/advance-salary/:id')
+  @Roles(...ATTENDANCE_ADMIN_ROLES, 'FEE_ACCOUNTANT')
+  async updateAdvanceSalary(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() body: any
+  ) {
+    const tenantId = getTenantId(user, body?.tenantId);
+    return this.attendanceService.updateAdvanceSalary(tenantId, id, body);
+  }
+
+  @Delete('staff/advance-salary/:id')
+  @Roles(...ATTENDANCE_ADMIN_ROLES, 'FEE_ACCOUNTANT')
+  async deleteAdvanceSalary(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.deleteAdvanceSalary(tenantId, id);
+  }
+
+  @Get('staff/leaves')
+  @Roles(...ATTENDANCE_ROLES)
+  async listStaffLeaves(
+    @CurrentUser() user: JwtPayload,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.listStaffLeaves(tenantId);
+  }
+
+  @Post('staff/leaves')
+  @Roles(...ATTENDANCE_ROLES)
+  async createStaffLeave(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    const tenantId = getTenantId(user, body?.tenantId);
+    return this.attendanceService.createStaffLeave(tenantId, user, body);
+  }
+
+  @Patch('staff/leaves/:id/review')
+  @Roles(...ATTENDANCE_ADMIN_ROLES)
+  async reviewStaffLeave(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() body: any
+  ) {
+    const tenantId = getTenantId(user, body?.tenantId);
+    return this.attendanceService.reviewStaffLeave(tenantId, id, user, body);
+  }
+
+  @Delete('staff/leaves/:id')
+  @Roles(...ATTENDANCE_ROLES)
+  async deleteStaffLeave(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.deleteStaffLeave(tenantId, id);
+  }
+
+  @Get('staff/timetable')
+  @Roles(...ATTENDANCE_ROLES)
+  async getStaffTimetable(
+    @CurrentUser() user: JwtPayload,
+    @Query('membershipId') membershipId?: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.getStaffTimetable(tenantId, membershipId);
+  }
+
+  @Post('staff/timetable')
+  @Roles(...ATTENDANCE_ADMIN_ROLES)
+  async upsertStaffTimetableSlot(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    const tenantId = getTenantId(user, body?.tenantId);
+    return this.attendanceService.upsertStaffTimetableSlot(tenantId, body);
+  }
+
+  @Delete('staff/timetable/:id')
+  @Roles(...ATTENDANCE_ADMIN_ROLES)
+  async deleteStaffTimetableSlot(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.deleteStaffTimetableSlot(tenantId, id);
+  }
+
+  @Get('staff/documents')
+  @Roles(...ATTENDANCE_ROLES)
+  async listStaffDocuments(
+    @CurrentUser() user: JwtPayload,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.listStaffDocuments(tenantId);
+  }
+
+  @Post('staff/documents')
+  @Roles(...ATTENDANCE_ROLES)
+  async createStaffDocument(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    const tenantId = getTenantId(user, body?.tenantId);
+    return this.attendanceService.createStaffDocument(tenantId, user, body);
+  }
+
+  @Patch('staff/documents/:id/status')
+  @Roles(...ATTENDANCE_ADMIN_ROLES)
+  async updateStaffDocumentStatus(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() body: any
+  ) {
+    const tenantId = getTenantId(user, body?.tenantId);
+    return this.attendanceService.updateStaffDocumentStatus(tenantId, id, body);
+  }
+
+  @Delete('staff/documents/:id')
+  @Roles(...ATTENDANCE_ADMIN_ROLES)
+  async deleteStaffDocument(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.deleteStaffDocument(tenantId, id);
+  }
+
+  @Get('staff/performance')
+  @Roles(...ATTENDANCE_ROLES)
+  async listStaffPerformance(
+    @CurrentUser() user: JwtPayload,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.listStaffPerformance(tenantId, user);
+  }
+
+  @Post('staff/performance')
+  @Roles(...ATTENDANCE_ADMIN_ROLES)
+  async createStaffPerformance(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    const tenantId = getTenantId(user, body?.tenantId);
+    return this.attendanceService.createStaffPerformance(tenantId, user, body);
+  }
+
+  @Delete('staff/performance/:id')
+  @Roles(...ATTENDANCE_ADMIN_ROLES)
+  async deleteStaffPerformance(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    const tenantId = getTenantId(user, queryTenantId);
+    return this.attendanceService.deleteStaffPerformance(tenantId, id);
+  }
+
   @Post('staff/mark')
   @Roles(...ATTENDANCE_ROLES)
   async markStaff(@CurrentUser() user: JwtPayload, @Body() body: any) {
@@ -333,7 +599,7 @@ export class AttendanceController {
   @Roles(...ATTENDANCE_ADMIN_ROLES)
   async addHoliday(@CurrentUser() user: JwtPayload, @Body() body: any) {
     const tenantId = getTenantId(user, body?.tenantId);
-    return this.attendanceService.addHoliday(tenantId, body);
+    return this.attendanceService.addHoliday(tenantId, body, user);
   }
 
   @Delete('holidays/:id')

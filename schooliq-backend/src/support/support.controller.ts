@@ -20,6 +20,8 @@ import { resolveSchoolTenantId } from '../auth/tenant-context.util.js';
 @Roles(
   'PRINCIPAL',
   'VICE_PRINCIPAL',
+  'SCHOOL_ADMIN',
+  'ADMIN',
   'TEACHER',
   'FEE_ACCOUNTANT',
   'TRANSPORT_MANAGER',

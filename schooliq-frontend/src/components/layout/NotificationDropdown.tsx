@@ -231,11 +231,41 @@ export const NotificationDropdown: React.FC = () => {
         const activeSession = getActiveAuthSession();
         const currentRole = String(activeSession?.user?.role || "").toUpperCase();
         const currentName = String(activeSession?.user?.name || "").trim().toLowerCase();
+        const currentUserId = String(activeSession?.user?.id || "");
+        const currentEmail = String(activeSession?.user?.email || "").trim().toLowerCase();
         const filteredActivities =
-          currentRole === "TEACHER" && currentName
-            ? data.recentActivities.filter(
-                (act) => String(act.actorName || "").trim().toLowerCase() === currentName
-              )
+          (currentRole === "TEACHER" || currentRole === "PARENT" || currentRole === "STUDENT") &&
+          currentName
+            ? data.recentActivities.filter((act) => {
+                const detObj =
+                  act.details && typeof act.details === "object"
+                    ? (act.details as Record<string, unknown>)
+                    : null;
+                const isHolidayBroadcast =
+                  act.action === "SCHOOL_HOLIDAY_DECLARED" ||
+                  act.resource === "AttendanceHoliday" ||
+                  Boolean(detObj?.broadcastToStaff) ||
+                  Boolean(detObj?.broadcastToParents);
+                if (isHolidayBroadcast) return true;
+                if (currentRole === "PARENT" || currentRole === "STUDENT") {
+                  return (
+                    act.action === "PARENT_SCHOOL_NOTICE" ||
+                    act.action === "STUDENT_FEE_DUE" ||
+                    act.action === "STUDENT_FEE_PAID"
+                  );
+                }
+                if (act.action === "FACULTY_APPRAISAL_PUBLISHED") {
+                  const tUid = String(detObj?.targetUserId || "");
+                  const tEmail = String(detObj?.targetEmail || "").trim().toLowerCase();
+                  return (
+                    (currentUserId && tUid === currentUserId) ||
+                    (currentEmail && tEmail === currentEmail)
+                  );
+                }
+                return (
+                  String(act.actorName || "").trim().toLowerCase() === currentName
+                );
+              })
             : data.recentActivities;
         return filteredActivities.map((act) => {
           const det =
@@ -243,7 +273,51 @@ export const NotificationDropdown: React.FC = () => {
               ? (act.details as Record<string, unknown>)
               : null;
           let targetHref = act.href || "/";
-          if (det && targetHref.startsWith("/examination/omr-scanner")) {
+          let title = formatReadableTitle(act.title);
+          let desc = act.description;
+
+          if (
+            act.action === "SCHOOL_HOLIDAY_DECLARED" ||
+            act.resource === "AttendanceHoliday"
+          ) {
+            const holidayName =
+              typeof det?.name === "string" && det.name
+                ? det.name
+                : "School Holiday";
+            const holidayDate =
+              typeof det?.date === "string" && det.date ? det.date : "";
+            title = `School Holiday: ${holidayName}`;
+            desc = `${holidayDate ? `${holidayDate} • ` : ""}Paid Holiday (No Salary Deduction)`;
+            targetHref =
+              currentRole === "PARENT" || currentRole === "STUDENT"
+                ? "/portal/messages"
+                : currentRole === "TEACHER"
+                ? "/staff/my-salary"
+                : "/staff/payroll";
+          } else if (act.action === "PARENT_SCHOOL_NOTICE") {
+            title = typeof det?.title === "string" ? det.title : "School Notice";
+            desc = typeof det?.message === "string" ? det.message : act.description;
+            targetHref = "/portal/messages";
+          } else if (act.action === "STUDENT_FEE_DUE" || act.action === "STUDENT_FEE_PAID") {
+            const sName = typeof det?.studentName === "string" ? det.studentName : "Student";
+            const amt = det?.amount ?? 0;
+            title =
+              act.action === "STUDENT_FEE_PAID"
+                ? `Fee Paid: ₹${amt} (${sName})`
+                : `Fee Due Reminder: ₹${amt} (${sName})`;
+            desc = typeof det?.month === "string" ? `Month: ${det.month}` : act.description;
+            targetHref =
+              currentRole === "PARENT" || currentRole === "STUDENT"
+                ? "/portal/fees"
+                : "/students/fees";
+          } else if (act.action === "FACULTY_APPRAISAL_PUBLISHED") {
+            const rating = det?.overallRating ?? "";
+            const rec = typeof det?.recommendation === "string" ? det.recommendation : "";
+            const cycle = typeof det?.cycle === "string" ? det.cycle : "";
+            title = `New Performance Appraisal (${rating}/5)`;
+            desc = `${rec}${cycle ? ` • ${cycle}` : ""}`;
+            targetHref = "/staff/performance";
+          } else if (det && targetHref.startsWith("/examination/omr-scanner")) {
             const params = new URLSearchParams();
             if (typeof det.examId === "string" && det.examId) params.set("examId", det.examId);
             if (typeof det.classId === "string" && det.classId) params.set("classId", det.classId);
@@ -254,8 +328,8 @@ export const NotificationDropdown: React.FC = () => {
           return {
             id: act.id,
             rawAction: act.action || act.title,
-            title: formatReadableTitle(act.title),
-            desc: act.description,
+            title,
+            desc,
             time: act.timeAgo,
             timestamp: act.timestamp,
             actorName: act.actorName,

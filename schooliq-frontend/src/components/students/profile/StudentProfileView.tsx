@@ -16,6 +16,9 @@ import {
   Eye,
   Plus,
   HeartPulse,
+  KeyRound,
+  EyeOff,
+  RefreshCw,
 } from "lucide-react";
 import { Student } from "@/types/students";
 import { Button } from "@/components/ui/Button";
@@ -23,6 +26,7 @@ import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Card } from "@/components/ui/Card";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/Tabs";
 import { Modal } from "@/components/ui/Modal";
+import { useToast } from "@/components/ui/Toast";
 
 interface StudentProfileViewProps {
   student: Student;
@@ -31,8 +35,70 @@ interface StudentProfileViewProps {
 export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
   student,
 }) => {
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("overview");
   const [avatarFailed, setAvatarFailed] = useState(false);
+
+  // Portal Credentials Modal State
+  const [showCredsModal, setShowCredsModal] = useState(false);
+  const [credEmail, setCredEmail] = useState("");
+  const [credPassword, setCredPassword] = useState("");
+  const [showCredPass, setShowCredPass] = useState(false);
+  const [sendCredEmail, setSendCredEmail] = useState(true);
+  const [savingCreds, setSavingCreds] = useState(false);
+
+  const openCredentialsModal = async () => {
+    setShowCredsModal(true);
+    setCredPassword("");
+    try {
+      const res = await fetch(
+        `/api/school/students/${encodeURIComponent(student.id)}/credentials`,
+        { cache: "no-store" }
+      );
+      const json = res.ok ? await res.json().catch(() => ({})) : {};
+      setCredEmail(json?.email || student.guardians?.[0]?.email || "");
+    } catch {
+      setCredEmail(student.guardians?.[0]?.email || "");
+    }
+  };
+
+  const handleSaveCredentials = async () => {
+    if (!credEmail.trim() || !credEmail.includes("@")) {
+      toast({ title: "Please enter a valid Parent/Student login email.", variant: "warning" });
+      return;
+    }
+    setSavingCreds(true);
+    try {
+      const res = await fetch(
+        `/api/school/students/${encodeURIComponent(student.id)}/credentials`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            email: credEmail.trim(),
+            password: credPassword.trim() || undefined,
+            sendEmail: sendCredEmail,
+          }),
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json?.message || "Failed to update credentials");
+      toast({
+        title: json?.emailSent
+          ? `Updated login for ${credEmail} and sent email.`
+          : `Portal login saved for ${credEmail}.`,
+        variant: "success",
+      });
+      setShowCredsModal(false);
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Could not update credentials.",
+        variant: "danger",
+      });
+    } finally {
+      setSavingCreds(false);
+    }
+  };
 
   // Document Preview Modal State
   const [previewDoc, setPreviewDoc] = useState<{
@@ -86,9 +152,18 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
           </div>
         </div>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex items-center gap-2 shrink-0 flex-wrap">
           <Button
-            href={`/academics/students/${student.id}/id-card`}
+            onClick={() => void openCredentialsModal()}
+            variant="outline"
+            size="sm"
+            leftIcon={<KeyRound className="h-4 w-4 text-blue-600" />}
+          >
+            Portal Credentials
+          </Button>
+
+          <Button
+            href="/students/id-cards"
             variant="outline"
             size="sm"
             leftIcon={<IdCard className="h-4 w-4 text-[#2563EB]" />}
@@ -97,7 +172,7 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
           </Button>
 
           <Button
-            href="/academics/students/promotion"
+            href="/students/promote"
             variant="outline"
             size="sm"
             leftIcon={<ArrowUpRight className="h-4 w-4 text-emerald-600" />}
@@ -150,8 +225,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                     student.status === "Active"
                       ? "success"
                       : student.status === "Transferred"
-                      ? "neutral"
-                      : "warning"
+                        ? "neutral"
+                        : "warning"
                   }
                 >
                   {student.status}
@@ -254,11 +329,10 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 </p>
                 <div className="flex items-baseline gap-2 mt-1">
                   <h4
-                    className={`text-2xl font-bold ${
-                      student.fees.totalPending === 0
-                        ? "text-emerald-600"
-                        : "text-rose-600"
-                    }`}
+                    className={`text-2xl font-bold ${student.fees.totalPending === 0
+                      ? "text-emerald-600"
+                      : "text-rose-600"
+                      }`}
                   >
                     ₹{student.fees.totalPending.toLocaleString("en-IN")}
                   </h4>
@@ -668,11 +742,10 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                         </td>
                         <td className="py-2.5 px-3">
                           <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                              rec.status === "Promoted"
-                                ? "bg-emerald-100 text-emerald-800"
-                                : "bg-blue-100 text-blue-800"
-                            }`}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${rec.status === "Promoted"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-blue-100 text-blue-800"
+                              }`}
                           >
                             {rec.status}
                           </span>
@@ -752,11 +825,10 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                         <td className="py-2.5 px-3 text-slate-500">{m.lateDays}</td>
                         <td className="py-2.5 px-3">
                           <span
-                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${
-                              m.percentage >= 90
-                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                                : "bg-amber-50 text-amber-700 border border-amber-200"
-                            }`}
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold ${m.percentage >= 90
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-amber-50 text-amber-700 border border-amber-200"
+                              }`}
                           >
                             {m.percentage}%
                           </span>
@@ -784,13 +856,12 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                     </span>
                     <div className="mt-2 flex items-center justify-between">
                       <span
-                        className={`font-semibold ${
-                          day.status === "Present"
-                            ? "text-emerald-700"
-                            : day.status === "Absent"
+                        className={`font-semibold ${day.status === "Present"
+                          ? "text-emerald-700"
+                          : day.status === "Absent"
                             ? "text-rose-700"
                             : "text-amber-700"
-                        }`}
+                          }`}
                       >
                         {day.status}
                       </span>
@@ -818,11 +889,10 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                 </span>
                 <div className="flex items-baseline gap-3 mt-1">
                   <h3
-                    className={`text-2xl font-bold ${
-                      student.fees.totalPending === 0
-                        ? "text-emerald-400"
-                        : "text-rose-400"
-                    }`}
+                    className={`text-2xl font-bold ${student.fees.totalPending === 0
+                      ? "text-emerald-400"
+                      : "text-rose-400"
+                      }`}
                   >
                     ₹{student.fees.totalPending.toLocaleString("en-IN")}
                   </h3>
@@ -886,8 +956,8 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                               fee.status === "Paid"
                                 ? "success"
                                 : fee.status === "Partial"
-                                ? "warning"
-                                : "danger"
+                                  ? "warning"
+                                  : "danger"
                             }
                           >
                             {fee.status}
@@ -957,11 +1027,10 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                       </span>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${
-                        doc.verified
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-semibold ${doc.verified
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-amber-100 text-amber-800"
+                        }`}
                     >
                       {doc.verified ? "Verified" : "Pending"}
                     </span>
@@ -1072,6 +1141,80 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
           </div>
         </Modal>
       )}
+
+      {/* Portal Credentials Modal */}
+      <Modal
+        isOpen={showCredsModal}
+        onClose={() => setShowCredsModal(false)}
+        title={`Parent & Student Portal Credentials — ${student.fullName}`}
+      >
+        <div className="space-y-3 text-xs">
+          <div>
+            <label className="block font-semibold mb-1">Portal Login ID (Email) *</label>
+            <input
+              type="email"
+              value={credEmail}
+              onChange={(e) => setCredEmail(e.target.value)}
+              placeholder="parent@gmail.com"
+              className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+            />
+          </div>
+          <div>
+            <label className="block font-semibold mb-1">
+              New Password (leave blank to keep current)
+            </label>
+            <div className="flex items-center gap-1.5">
+              <div className="relative flex-1">
+                <input
+                  type={showCredPass ? "text" : "password"}
+                  value={credPassword}
+                  onChange={(e) => setCredPassword(e.target.value)}
+                  placeholder="Enter new password or generate"
+                  className="w-full p-2.5 pr-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowCredPass(!showCredPass)}
+                  className="absolute right-2.5 top-2.5 text-slate-400"
+                >
+                  {showCredPass ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setCredPassword(`Parent@${Math.floor(1000 + Math.random() * 9000)}`);
+                  setShowCredPass(true);
+                }}
+                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50"
+                title="Generate Password"
+              >
+                <RefreshCw className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+          <label className="flex items-center gap-2 font-semibold text-emerald-700 pt-1">
+            <input
+              type="checkbox"
+              checked={sendCredEmail}
+              onChange={(e) => setSendCredEmail(e.target.checked)}
+            />
+            Send updated credentials email to Parent
+          </label>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button variant="ghost" size="sm" onClick={() => setShowCredsModal(false)}>
+              Cancel
+            </Button>
+            <Button
+              size="sm"
+              isLoading={savingCreds}
+              onClick={() => void handleSaveCredentials()}
+            >
+              Save Credentials
+            </Button>
+          </div>
+        </div>
+      </Modal>
 
       {/* Upload Document Modal */}
       {showUploadModal && (

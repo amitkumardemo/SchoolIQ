@@ -1,0 +1,134 @@
+"use client";
+
+import React, { useCallback, useEffect, useState } from "react";
+import { RotateCcw, Trash2, Loader2 } from "lucide-react";
+import { PageHeader } from "@/components/ui/PageHeader";
+import { Card } from "@/components/ui/Card";
+import { StudentsNav } from "@/components/students/StudentsNav";
+import { useToast } from "@/components/ui/Toast";
+
+interface StudentRow {
+  id: string;
+  admissionNo: string;
+  name: string;
+  className: string;
+  sectionName: string;
+  status: string;
+}
+
+export const DisabledStudentsView: React.FC = () => {
+  const { toast } = useToast();
+  const [students, setStudents] = useState<StudentRow[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  const load = useCallback(async () => {
+    setIsLoading(true);
+    try {
+      const res = await fetch("/api/school/students?status=INACTIVE", { cache: "no-store" });
+      const json = res.ok ? await res.json().catch(() => ({})) : {};
+      setStudents(Array.isArray(json?.students) ? json.students : []);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const handleRestore = async (id: string) => {
+    const res = await fetch(`/api/school/students/${encodeURIComponent(id)}/status`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ status: "ACTIVE" }),
+    });
+    if (res.ok) {
+      toast({ title: "Student restored to Active Directory", variant: "success" });
+      await load();
+    }
+  };
+
+  const handlePermanentDelete = async (id: string) => {
+    const res = await fetch("/api/school/students/bulk-cleanup", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids: [id], permanent: true }),
+    });
+    if (res.ok) {
+      toast({ title: "Student permanently removed", variant: "info" });
+      await load();
+    }
+  };
+
+  return (
+    <div className="space-y-6 pb-12">
+      <PageHeader
+        title="Disabled / Archived Students"
+        breadcrumbs={[
+          { label: "Dashboard", href: "/" },
+          { label: "Students", href: "/students" },
+          { label: "Disabled Students" },
+        ]}
+      />
+      <StudentsNav />
+      <Card className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr className="bg-slate-50 dark:bg-slate-900/60 border-b text-[11px] font-bold uppercase text-slate-500">
+                <th className="py-3 px-4">Student</th>
+                <th className="py-3 px-4">Class</th>
+                <th className="py-3 px-4">Status</th>
+                <th className="py-3 px-4 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+              {isLoading ? (
+                <tr>
+                  <td colSpan={4} className="py-10 text-center text-slate-500">
+                    <Loader2 className="h-5 w-5 animate-spin inline mr-2" />
+                    Loading disabled students...
+                  </td>
+                </tr>
+              ) : students.length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="py-10 text-center text-slate-500">
+                    No disabled or archived students found.
+                  </td>
+                </tr>
+              ) : (
+                students.map((s) => (
+                  <tr key={s.id}>
+                    <td className="py-3 px-4 font-bold">
+                      {s.name} ({s.admissionNo})
+                    </td>
+                    <td className="py-3 px-4">
+                      {s.className} - {s.sectionName}
+                    </td>
+                    <td className="py-3 px-4 text-rose-600 font-bold">{s.status}</td>
+                    <td className="py-3 px-4 text-right space-x-2">
+                      <button
+                        type="button"
+                        onClick={() => void handleRestore(s.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" /> Restore
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void handlePermanentDelete(s.id)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Delete
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+    </div>
+  );
+};

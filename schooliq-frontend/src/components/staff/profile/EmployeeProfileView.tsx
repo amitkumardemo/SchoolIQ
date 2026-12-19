@@ -288,7 +288,7 @@ export const EmployeeProfileView: React.FC<EmployeeProfileViewProps> = ({ employ
         actions={
           <div className="flex items-center gap-2">
             <Button
-              href={`/academics/students/new`}
+              href={`/staff/${employee.id}/id-card`}
               variant="outline"
               size="sm"
               leftIcon={<Printer className="h-4 w-4" />}

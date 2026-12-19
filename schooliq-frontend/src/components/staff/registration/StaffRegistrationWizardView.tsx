@@ -1,49 +1,37 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   User,
   Briefcase,
-  GraduationCap,
   FileText,
-  CheckCircle2,
-  Check,
-  ArrowRight,
-  ArrowLeft,
-  Sparkles,
-  ShieldCheck,
-  Camera,
   Upload,
-  Trash2,
-  Phone,
-  Mail,
-  MapPin,
-  BadgeCheck,
-  Building2,
+  RotateCcw,
+  CheckCircle2,
   Eye,
   EyeOff,
-  KeyRound,
   RefreshCw,
-  Layers,
-  BookOpen,
+  Mail,
+  Users,
+  Check,
+  Loader2,
+  MapPin,
+  Printer,
+  ShieldCheck,
 } from "lucide-react";
-import { PageHeader } from "@/components/ui/PageHeader";
-import { Card, CardContent } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
-import { Input } from "@/components/ui/Input";
-import { Select } from "@/components/ui/Select";
+import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
-import { MOCK_DEPARTMENTS, MOCK_DESIGNATIONS } from "@/data/staff/mockData";
+import {
+  DEFAULT_DEPARTMENTS,
+  DEFAULT_DESIGNATIONS,
+  getCustomDepartments,
+  getCustomDesignations,
+  getDesignationSalaries,
+} from "@/lib/staffCatalogStore";
 import { cn } from "@/lib/utils";
-
-const STEPS = [
-  { step: 1, label: "Personal Info", shortLabel: "Personal", icon: User },
-  { step: 2, label: "Professional", shortLabel: "Role", icon: Briefcase },
-  { step: 3, label: "Qualifications", shortLabel: "Academics", icon: GraduationCap },
-  { step: 4, label: "Documents", shortLabel: "Dossier", icon: FileText },
-  { step: 5, label: "Review & Issue", shortLabel: "Review", icon: ShieldCheck },
-] as const;
 
 const SUBJECT_OPTIONS = [
   "Physics",
@@ -52,13 +40,11 @@ const SUBJECT_OPTIONS = [
   "Mathematics",
   "Computer Science",
   "Artificial Intelligence",
+  "Robotics & STEM",
   "English Core",
   "Hindi",
   "Social Studies",
-  "History & Civics",
   "Physical Education",
-  "Vedic Mathematics",
-  "Art & Craft",
 ];
 
 const CLASS_OPTIONS = [
@@ -81,220 +67,228 @@ const CLASS_OPTIONS = [
 ];
 
 const PORTAL_MODULES = [
-  { key: "attendance", label: "Attendance", desc: "Mark daily class & student attendance" },
-  { key: "academics", label: "Class & Students", desc: "View class roster & student profiles" },
-  { key: "omr_upload", label: "OMR Upload", desc: "Scan & upload OMR answer sheets" },
-  { key: "timetable", label: "Timetable & Schedule", desc: "View period schedule & substitutions" },
-  { key: "exams", label: "Exams & Gradebook", desc: "Enter marks, grades & report cards" },
-  { key: "homework", label: "Homework & LMS", desc: "Assign homework & study materials" },
-  { key: "leaves", label: "Leave & Self-Service", desc: "Apply for leave & view logs" },
+  { key: "attendance", label: "Attendance" },
+  { key: "academics", label: "Class & Students" },
+  { key: "omr_upload", label: "OMR Upload" },
+  { key: "timetable", label: "Timetable & Schedule" },
+  { key: "exams", label: "Exams & Gradebook" },
+  { key: "homework", label: "Homework & LMS" },
+  { key: "leaves", label: "Leave & Self-Service" },
 ] as const;
 
 const DOCUMENT_ITEMS = [
-  { key: "docResume", title: "Comprehensive Curriculum Vitae (Resume)", req: true },
-  { key: "docDegree", title: "Highest Degree Certificate & B.Ed. Marksheet", req: true },
-  { key: "docIdentity", title: "Government Identity Proof (Aadhaar / PAN / Passport)", req: true },
-  { key: "docAddress", title: "Permanent Address Proof (Voter ID / Utility Bill)", req: true },
-  { key: "docExperience", title: "Previous Relieving Letter & Service Certificate", req: false },
-  { key: "docContract", title: "Signed SchoolIQ Code of Conduct & Child Protection Deed", req: true },
-] as const;
+  { key: "docResume", title: "Curriculum Vitae (Resume)", req: true },
+  { key: "docIdProof", title: "Aadhaar / PAN / Passport KYC", req: true },
+  { key: "docDegree", title: "Highest Degree / B.Ed Certificate", req: true },
+  { key: "docExperience", title: "Relieving / Experience Letter", req: false },
+];
 
 export const StaffRegistrationWizardView: React.FC = () => {
   const router = useRouter();
   const { toast } = useToast();
-  const photoInputRef = useRef<HTMLInputElement>(null);
-  const [currentStep, setCurrentStep] = useState(1);
-  const totalSteps = STEPS.length;
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
+  const [activeTab, setActiveTab] = useState<"main" | "modules" | "docs">("main");
+  const [totalStaffCount, setTotalStaffCount] = useState(0);
+  const [sameAsPresent, setSameAsPresent] = useState(true);
+  const [photoPreview, setPhotoPreview] = useState<string>("");
   const [showPassword, setShowPassword] = useState(false);
-  const [customClassInput, setCustomClassInput] = useState("");
-  const [submitError, setSubmitError] = useState<string | null>(null);
-  const [emailDeliveryInfo, setEmailDeliveryInfo] = useState<{ sent: boolean; error?: string } | null>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState("");
+  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  const [emailDeliveryInfo, setEmailDeliveryInfo] = useState<{
+    sent?: boolean;
+    reason?: string;
+  } | null>(null);
+
+  const departments = Array.from(
+    new Set([
+      ...DEFAULT_DEPARTMENTS,
+      ...getCustomDepartments().map((d) => d.name).filter(Boolean),
+    ])
+  );
+  const designations = Array.from(
+    new Set([
+      ...DEFAULT_DESIGNATIONS,
+      ...getCustomDesignations().map((d) => d.title).filter(Boolean),
+    ])
+  );
+  const designationSalaries = getDesignationSalaries();
 
   const [formData, setFormData] = useState({
-    // Step 1: Personal
+    campusName: "Shree Ram Public School",
+    academicSession: "2026-2027",
+    employeeId: "EMP-0001",
+    joiningDate: new Date().toISOString().slice(0, 10),
+    employmentType: "Full-Time Permanent",
+    department: departments[0] || "Academics",
+    designation: designations[0] || "Post Graduate Teacher (PGT)",
+    portalRole: "TEACHER",
+    baseSalary: String(designationSalaries[designations[0] || ""] || 35000),
+    reportingManager: "Principal",
+    workLocation: "Main Campus",
+    biometricId: "",
+
     fullName: "",
+    fatherOrSpouseName: "",
     gender: "Male",
-    dateOfBirth: "1990-05-15",
-    bloodGroup: "O+",
+    dateOfBirth: "",
+    bloodGroup: "",
+    category: "General",
+    religion: "",
     phone: "",
+    alternatePhone: "",
     email: "",
     aadhaarNumber: "",
     panNumber: "",
-    emergencyContactName: "",
-    emergencyContactPhone: "",
-    emergencyContactRelationship: "Spouse",
-    residentialAddress: "",
-    residentialCity: "Charkhi Dadri",
-    residentialState: "Haryana",
-    residentialPincode: "127306",
-    permanentAddressSame: true,
-    permanentAddress: "",
 
-    // Step 2: Professional & Portal Credentials
-    employeeId: "EMP-2026-0143",
-    code: "143",
-    category: "Teaching",
-    department: "Department of Science",
-    designation: "Post Graduate Teacher (PGT)",
-    employmentType: "Full-time",
-    joiningDate: "2026-11-04",
-    reportingManager: "Dr. Arvind Swaminathan (Principal)",
-    workLocation: "Main Campus (Kanhea Wing)",
-    biometricId: "BIO-143",
-    portalRole: "TEACHER",
-    loginUserId: "",
+    residentialAddress: "",
+    residentialCity: "",
+    residentialState: "",
+    residentialPincode: "",
+
+    permanentAddress: "",
+    permanentCity: "",
+    permanentState: "",
+    permanentPincode: "",
+    permanentPhone: "",
+
+    highestQualification: "M.Sc, B.Ed",
+    totalExperienceYears: "2",
+    assignedClasses: [] as string[],
+    selectedSubjects: [] as string[],
+
+    loginEmail: "",
     loginPassword: "",
+    assignedModules: ["attendance", "academics", "timetable", "leaves"] as string[],
     sendWelcomeEmail: true,
 
-    // Step 3: Qualifications, Classes, Subjects & Modules
-    highestQualification: "M.Sc., B.Ed.",
-    institution: "Delhi University",
-    specialization: "Physics",
-    passingYear: "2015",
-    totalExperienceYears: "6",
-    previousEmployer: "St. Xavier's Senior Secondary School",
-    assignedClasses: ["Class 9 - A", "Class 10 - A"],
-    selectedSubjects: ["Physics", "STEM Innovation"],
-    assignedModules: ["attendance", "academics", "timetable", "exams"],
-    certifications: "CTET Qualified, CBSE Pedagogy Certified",
-
-    // Step 4: Documents mock flags
-    docResume: true,
-    docDegree: true,
-    docIdentity: true,
-    docAddress: true,
-    docExperience: false,
-    docContract: true,
+    docResume: "",
+    docIdProof: "",
+    docDegree: "",
+    docExperience: "",
   });
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [isSuccessModalOpen, setIsSuccessModalOpen] = useState(false);
+  useEffect(() => {
+    fetch("/api/school/users", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        if (!Array.isArray(json?.users)) return;
+        const count = json.users.length;
+        setTotalStaffCount(count);
+        setFormData((prev) => ({
+          ...prev,
+          employeeId: `EMP-${String(count + 1).padStart(4, "0")}`,
+        }));
+      })
+      .catch(() => {});
+  }, []);
 
   const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 1.5 * 1024 * 1024) {
+      toast({ title: "Photo must be under 1.5 MB.", variant: "danger" });
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => {
-      const img = new Image();
-      img.onload = () => {
-        const size = 180;
-        const canvas = document.createElement("canvas");
-        canvas.width = size;
-        canvas.height = size;
-        const ctx = canvas.getContext("2d");
-        if (ctx) {
-          const minDim = Math.min(img.width, img.height);
-          const sx = (img.width - minDim) / 2;
-          const sy = (img.height - minDim) / 2;
-          ctx.drawImage(img, sx, sy, minDim, minDim, 0, 0, size, size);
-          setPhotoPreview(canvas.toDataURL("image/jpeg", 0.8));
-        } else if (typeof reader.result === "string") {
-          setPhotoPreview(reader.result);
-        }
-      };
-      if (typeof reader.result === "string") {
-        img.src = reader.result;
-      }
+      if (typeof reader.result === "string") setPhotoPreview(reader.result);
     };
     reader.readAsDataURL(file);
   };
 
-  const handleRemovePhoto = () => {
-    setPhotoPreview(null);
-    if (photoInputRef.current) {
-      photoInputRef.current.value = "";
+  const generatePassword = () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789@#$";
+    let pass = "Sch@";
+    for (let i = 0; i < 6; i++) {
+      pass += chars.charAt(Math.floor(Math.random() * chars.length));
     }
+    setFormData((prev) => ({ ...prev, loginPassword: pass }));
   };
 
-  const handleToggleSubject = (sub: string) => {
+  const toggleItem = (
+    field: "assignedClasses" | "selectedSubjects" | "assignedModules",
+    val: string
+  ) => {
     setFormData((prev) => {
-      const exists = prev.selectedSubjects.includes(sub);
+      const list = prev[field];
       return {
         ...prev,
-        selectedSubjects: exists
-          ? prev.selectedSubjects.filter((s) => s !== sub)
-          : [...prev.selectedSubjects, sub],
+        [field]: list.includes(val) ? list.filter((x) => x !== val) : [...list, val],
       };
     });
   };
 
-  const handleToggleClass = (cls: string) => {
-    setFormData((prev) => {
-      const exists = prev.assignedClasses.includes(cls);
-      return {
-        ...prev,
-        assignedClasses: exists
-          ? prev.assignedClasses.filter((c) => c !== cls)
-          : [...prev.assignedClasses, cls],
-      };
-    });
+  const handleDesignationChange = (val: string) => {
+    const mappedSalary = designationSalaries[val];
+    setFormData((prev) => ({
+      ...prev,
+      designation: val,
+      baseSalary: mappedSalary ? String(mappedSalary) : prev.baseSalary,
+    }));
   };
 
-  const handleAddCustomClass = () => {
-    const clean = customClassInput.trim();
-    if (!clean) return;
-    if (!formData.assignedClasses.includes(clean)) {
-      setFormData((prev) => ({
-        ...prev,
-        assignedClasses: [...prev.assignedClasses, clean],
-      }));
-    }
-    setCustomClassInput("");
-  };
-
-  const handleToggleModule = (modKey: string) => {
-    setFormData((prev) => {
-      const exists = prev.assignedModules.includes(modKey);
-      return {
-        ...prev,
-        assignedModules: exists
-          ? prev.assignedModules.filter((m) => m !== modKey)
-          : [...prev.assignedModules, modKey],
-      };
-    });
-  };
-
-  const handleGeneratePassword = () => {
-    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789@#$!";
-    let pwd = "";
-    for (let i = 0; i < 10; i++) {
-      pwd += chars.charAt(Math.floor(Math.random() * chars.length));
-    }
-    setFormData((prev) => ({ ...prev, loginPassword: pwd }));
-    setShowPassword(true);
-  };
-
-  const handleNext = () => {
-    if (currentStep < totalSteps) {
-      setCurrentStep((prev) => prev + 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
-  };
-
-  const handleBack = () => {
-    if (currentStep > 1) {
-      setCurrentStep((prev) => prev - 1);
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    }
+  const handleReset = () => {
+    setFormData((prev) => ({
+      ...prev,
+      fullName: "",
+      fatherOrSpouseName: "",
+      dateOfBirth: "",
+      bloodGroup: "",
+      phone: "",
+      alternatePhone: "",
+      email: "",
+      aadhaarNumber: "",
+      panNumber: "",
+      residentialAddress: "",
+      residentialCity: "",
+      residentialState: "",
+      residentialPincode: "",
+      permanentAddress: "",
+      permanentCity: "",
+      permanentState: "",
+      permanentPincode: "",
+      permanentPhone: "",
+      assignedClasses: [],
+      selectedSubjects: [],
+      loginEmail: "",
+      loginPassword: "",
+      docResume: "",
+      docIdProof: "",
+      docDegree: "",
+      docExperience: "",
+    }));
+    setPhotoPreview("");
+    setSubmitError("");
+    setActiveTab("main");
   };
 
   const handleSubmit = async () => {
-    setSubmitError(null);
-    const effectiveEmail = (formData.loginUserId || formData.email).trim();
+    setSubmitError("");
+    const effectiveEmail = (formData.loginEmail || formData.email).trim();
+
     if (!formData.fullName.trim()) {
-      setSubmitError("Please enter Full Legal Name in Step 1.");
-      setCurrentStep(1);
+      toast({ title: "Please enter Staff Full Name.", variant: "danger" });
+      setActiveTab("main");
       return;
     }
-    if (!effectiveEmail) {
-      setSubmitError("Please provide Official / Login Email (User ID) in Step 1 or Step 2.");
-      setCurrentStep(2);
+    if (!formData.phone.trim()) {
+      toast({ title: "Please enter Primary Mobile Number.", variant: "danger" });
+      setActiveTab("main");
       return;
     }
-    if (formData.loginPassword.trim().length < 8) {
-      setSubmitError("Login Password must be at least 8 characters long (Step 2).");
-      setCurrentStep(2);
+    if (!effectiveEmail || !effectiveEmail.includes("@")) {
+      toast({ title: "Please enter a valid Email / Portal User ID.", variant: "danger" });
+      setActiveTab("main");
+      return;
+    }
+    if (!formData.loginPassword.trim() || formData.loginPassword.trim().length < 6) {
+      toast({
+        title: "Login password must be at least 6 characters.",
+        variant: "danger",
+      });
+      setActiveTab("main");
       return;
     }
 
@@ -322,6 +316,15 @@ export const StaffRegistrationWizardView: React.FC = () => {
           experienceYears: Number(formData.totalExperienceYears) || 0,
           bloodGroup: formData.bloodGroup,
           dateOfBirth: formData.dateOfBirth,
+          address: [
+            formData.residentialAddress,
+            formData.residentialCity,
+            formData.residentialState,
+            formData.residentialPincode,
+          ]
+            .filter(Boolean)
+            .join(", "),
+          baseSalary: Number(formData.baseSalary) || 0,
           modules: formData.assignedModules,
           classes: formData.assignedClasses,
           subjects: formData.selectedSubjects,
@@ -336,7 +339,7 @@ export const StaffRegistrationWizardView: React.FC = () => {
       setEmailDeliveryInfo(json?.emailDelivery || null);
       toast({
         title: json?.emailDelivery?.sent
-          ? "Staff created & welcome guide email sent!"
+          ? "Staff registered & credentials email sent!"
           : "Staff profile & login created!",
         variant: "success",
       });
@@ -350,1115 +353,851 @@ export const StaffRegistrationWizardView: React.FC = () => {
     }
   };
 
-  const attachedDocsCount = DOCUMENT_ITEMS.filter(
-    (d) => Boolean(formData[d.key as keyof typeof formData])
-  ).length;
-
   return (
-    <div className="max-w-5xl mx-auto space-y-5 pb-12">
-      {/* Page Header */}
-      <PageHeader
-        title="Staff & Faculty Onboarding"
-        breadcrumbs={[
-          { label: "Dashboard", href: "/" },
-          { label: "Staff & HR", href: "/staff" },
-          { label: "Staff Directory", href: "/staff/directory" },
-          { label: "Onboard New Staff" },
-        ]}
-        actions={
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/staff/directory")}
-            leftIcon={<ArrowLeft className="h-3.5 w-3.5" />}
-          >
-            Back to Directory
-          </Button>
-        }
-      />
-
-      {/* Horizontal 5-Step Progress Stepper */}
-      <Card className="border-slate-200/80 dark:border-slate-800">
-        <CardContent className="px-4 py-4 sm:px-6 sm:py-5">
-          <div className="grid grid-cols-5 gap-1 sm:gap-2">
-            {STEPS.map((item, idx) => {
-              const Icon = item.icon;
-              const isCompleted = currentStep > item.step;
-              const isCurrent = currentStep === item.step;
-              const isLast = idx === STEPS.length - 1;
-
-              return (
-                <div key={item.step} className="relative flex flex-col items-center">
-                  {/* Connector line to next step */}
-                  {!isLast && (
-                    <div
-                      aria-hidden="true"
-                      className="absolute top-5 left-1/2 w-full h-0.5 bg-slate-200 dark:bg-slate-700/80 z-0"
-                    >
-                      <div
-                        className={cn(
-                          "h-full transition-all duration-300",
-                          isCompleted ? "w-full bg-emerald-500" : "w-0 bg-emerald-500"
-                        )}
-                      />
-                    </div>
-                  )}
-
-                  {/* Step Circle */}
-                  <button
-                    type="button"
-                    onClick={() => setCurrentStep(item.step)}
-                    aria-current={isCurrent ? "step" : undefined}
-                    className={cn(
-                      "relative z-10 w-10 h-10 rounded-full flex items-center justify-center transition-all duration-200 cursor-pointer focus:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500",
-                      isCompleted
-                        ? "bg-emerald-600 text-white shadow-xs hover:bg-emerald-700"
-                        : isCurrent
-                        ? "bg-[#2563EB] text-white ring-4 ring-blue-500/15 shadow-sm"
-                        : "bg-slate-100 dark:bg-slate-800 text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700 hover:border-slate-300 hover:text-slate-600"
-                    )}
-                  >
-                    {isCompleted ? (
-                      <Check className="h-4.5 w-4.5 stroke-[2.5]" />
-                    ) : (
-                      <Icon className="h-4 w-4" />
-                    )}
-                  </button>
-
-                  {/* Step Label */}
-                  <span
-                    className={cn(
-                      "mt-2 text-[11px] sm:text-xs font-semibold text-center leading-tight",
-                      isCurrent
-                        ? "text-[#081B4B] dark:text-white font-bold"
-                        : isCompleted
-                        ? "text-emerald-700 dark:text-emerald-400"
-                        : "text-slate-400 dark:text-slate-500"
-                    )}
-                  >
-                    <span className="hidden sm:inline">{item.label}</span>
-                    <span className="sm:hidden">{item.shortLabel}</span>
-                  </span>
-                </div>
-              );
-            })}
+    <div className="max-w-[1400px] mx-auto space-y-3 pb-10 text-xs">
+      {/* Top ERP Header Card — Exact Student Admission Style */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xs space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <Users className="h-4 w-4 text-slate-700 dark:text-slate-200" />
+            <h1 className="text-sm font-extrabold tracking-wide uppercase text-slate-900 dark:text-white">
+              STAFF &amp; FACULTY DIRECT ONBOARDING
+            </h1>
+            <span className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">
+              Live Staff Master Sync
+            </span>
           </div>
-        </CardContent>
-      </Card>
 
-      {/* Main Wizard Form Card */}
-      <Card className="border-slate-200/80 dark:border-slate-800">
-        <CardContent className="p-5 sm:p-7">
-          {/* STEP 1: PERSONAL INFORMATION */}
-          {currentStep === 1 && (
-            <div className="space-y-7 animate-in fade-in duration-200">
-              <StepSectionHeader
-                step={1}
-                total={totalSteps}
-                title="Personal & Demographic Information"
-                subtitle="Provide legal name, contact credentials, emergency contact, and verified identity numbers."
+          <div className="flex items-center gap-2">
+            <span className="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700">
+              Total Enrolled: {totalStaffCount}
+            </span>
+            <span className="rounded-md border border-sky-200 bg-sky-50 px-2.5 py-1 text-[11px] font-bold text-sky-700 font-mono">
+              Next ID: {formData.employeeId}
+            </span>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-start pt-1">
+          <div className="lg:col-span-10 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5">
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                School / Campus
+              </label>
+              <input
+                type="text"
+                value={formData.campusName}
+                onChange={(e) => setFormData({ ...formData, campusName: e.target.value })}
+                className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs"
               />
+            </div>
 
-              {/* Photo Upload Banner */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/80 dark:border-slate-700/70">
-                <div className="flex items-center gap-4">
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                Academic Session
+              </label>
+              <input
+                type="text"
+                value={formData.academicSession}
+                onChange={(e) => setFormData({ ...formData, academicSession: e.target.value })}
+                className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                Employee ID (Auto-Generate)
+              </label>
+              <input
+                type="text"
+                value={formData.employeeId}
+                onChange={(e) => setFormData({ ...formData, employeeId: e.target.value })}
+                className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 text-xs font-mono"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                Joining Date
+              </label>
+              <input
+                type="date"
+                value={formData.joiningDate}
+                onChange={(e) => setFormData({ ...formData, joiningDate: e.target.value })}
+                className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs"
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                Employment Mode
+              </label>
+              <select
+                value={formData.employmentType}
+                onChange={(e) => setFormData({ ...formData, employmentType: e.target.value })}
+                className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+              >
+                <option value="Full-Time Permanent">Full-Time Permanent</option>
+                <option value="Probation">Probation</option>
+                <option value="Contractual / Visiting">Contractual / Visiting</option>
+              </select>
+            </div>
+
+            <div className="md:col-span-2">
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                Department / Faculty Wing
+              </label>
+              <select
+                value={formData.department}
+                onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+                className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 text-xs"
+              >
+                {departments.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-slate-500 mb-1">
+                Work Campus
+              </label>
+              <input
+                type="text"
+                value={formData.workLocation}
+                onChange={(e) => setFormData({ ...formData, workLocation: e.target.value })}
+                className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 text-xs"
+              />
+            </div>
+          </div>
+
+          {/* Right Staff Photo Box */}
+          <div className="lg:col-span-2 flex flex-col items-center lg:items-end">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              STAFF PHOTO
+            </p>
+            <div className="flex items-center gap-2">
+              <div className="h-16 w-14 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 overflow-hidden flex items-center justify-center">
+                {photoPreview ? (
+                  <img
+                    src={photoPreview}
+                    alt="Staff"
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <User className="h-6 w-6 text-slate-300" />
+                )}
+              </div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handlePhotoChange}
+                className="hidden"
+              />
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className="inline-flex items-center gap-1 rounded-md bg-[#0284c7] hover:bg-[#0369a1] text-white px-2.5 py-1.5 text-[11px] font-semibold"
+              >
+                <Upload className="h-3 w-3" /> Upload
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Compact Tab Strip */}
+      <div className="flex items-center gap-1.5">
+        <button
+          type="button"
+          onClick={() => setActiveTab("main")}
+          className={cn(
+            "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors",
+            activeTab === "main"
+              ? "bg-[#0284c7] text-white border-[#0284c7]"
+              : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+          )}
+        >
+          <User className="h-3.5 w-3.5" /> Main Info
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("modules")}
+          className={cn(
+            "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors",
+            activeTab === "modules"
+              ? "bg-[#0284c7] text-white border-[#0284c7]"
+              : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+          )}
+        >
+          <ShieldCheck className="h-3.5 w-3.5" /> Portal Modules &amp; Subjects
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("docs")}
+          className={cn(
+            "inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold border transition-colors",
+            activeTab === "docs"
+              ? "bg-[#0284c7] text-white border-[#0284c7]"
+              : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-800"
+          )}
+        >
+          <FileText className="h-3.5 w-3.5" /> Other Info &amp; Documents
+        </button>
+      </div>
+
+      {submitError && (
+        <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-semibold text-rose-700">
+          {submitError}
+        </div>
+      )}
+
+      {/* TAB 1: Main Info (All 4 Core Sections Stacked — Exact Student Admission Layout) */}
+      {activeTab === "main" && (
+        <div className="space-y-3">
+          {/* Card 1: Personal Details & Government Mandates */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+            <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+              <User className="h-3.5 w-3.5 text-sky-600" /> Personal Details &amp; Government Mandates
+            </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-x-6 gap-y-2.5">
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.fullName}
+                  onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
+                  placeholder="Staff full name"
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Gender
+                </label>
+                <div className="col-span-2 flex items-center gap-3 text-[11px]">
+                  {["Male", "Female", "Other"].map((g) => (
+                    <label key={g} className="inline-flex items-center gap-1 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="gender"
+                        checked={formData.gender === g}
+                        onChange={() => setFormData({ ...formData, gender: g })}
+                      />
+                      <span>{g}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Mobile No. <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  value={formData.phone}
+                  onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                  placeholder="Primary mobile number"
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  F/Spouse Name
+                </label>
+                <input
+                  type="text"
+                  value={formData.fatherOrSpouseName}
+                  onChange={(e) =>
+                    setFormData({ ...formData, fatherOrSpouseName: e.target.value })
+                  }
+                  placeholder="Father's / Spouse name"
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  DOB
+                </label>
+                <input
+                  type="date"
+                  value={formData.dateOfBirth}
+                  onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Aadhaar No.
+                </label>
+                <input
+                  type="text"
+                  value={formData.aadhaarNumber}
+                  onChange={(e) => setFormData({ ...formData, aadhaarNumber: e.target.value })}
+                  placeholder="Optional Aadhaar"
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Category
+                </label>
+                <input
+                  type="text"
+                  value={formData.category}
+                  onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Blood Group
+                </label>
+                <input
+                  type="text"
+                  value={formData.bloodGroup}
+                  onChange={(e) => setFormData({ ...formData, bloodGroup: e.target.value })}
+                  placeholder="e.g. O+"
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  PAN Number
+                </label>
+                <input
+                  type="text"
+                  value={formData.panNumber}
+                  onChange={(e) => setFormData({ ...formData, panNumber: e.target.value })}
+                  placeholder="Optional PAN"
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Qualification
+                </label>
+                <input
+                  type="text"
+                  value={formData.highestQualification}
+                  onChange={(e) =>
+                    setFormData({ ...formData, highestQualification: e.target.value })
+                  }
+                  placeholder="e.g. M.Sc, B.Ed"
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Experience (Yrs)
+                </label>
+                <input
+                  type="number"
+                  value={formData.totalExperienceYears}
+                  onChange={(e) =>
+                    setFormData({ ...formData, totalExperienceYears: e.target.value })
+                  }
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div className="grid grid-cols-3 items-center gap-2">
+                <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  Personal Email <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      email: e.target.value,
+                      loginEmail: prevOrSync(formData.loginEmail, formData.email, e.target.value),
+                    })
+                  }
+                  placeholder="teacher@school.edu"
+                  className="col-span-2 h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Card 2: Role, Salary, Portal Credentials & Quick Modules */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-3">
+            <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+              <Briefcase className="h-3.5 w-3.5 text-sky-600" /> Role, Salary &amp; Portal Login Credentials
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3">
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Portal Role <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={formData.portalRole}
+                  onChange={(e) => setFormData({ ...formData, portalRole: e.target.value })}
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2"
+                >
+                  <option value="TEACHER">Teacher / Educator</option>
+                  <option value="VICE_PRINCIPAL">Vice Principal</option>
+                  <option value="PRINCIPAL">Principal</option>
+                  <option value="SCHOOL_ADMIN">School Admin</option>
+                  <option value="FEE_ACCOUNTANT">Fee Accountant</option>
+                  <option value="EXAM_COORDINATOR">Exam Coordinator</option>
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Exact Position / Designation <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={formData.designation}
+                  onChange={(e) => handleDesignationChange(e.target.value)}
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2"
+                >
+                  {designations.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Monthly Base Salary (₹)
+                </label>
+                <input
+                  type="number"
+                  value={formData.baseSalary}
+                  onChange={(e) => setFormData({ ...formData, baseSalary: e.target.value })}
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 font-bold"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Portal Login ID (Email) <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="email"
+                  value={formData.loginEmail || formData.email}
+                  onChange={(e) => setFormData({ ...formData, loginEmail: e.target.value })}
+                  placeholder="teacher@school.edu"
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                  Login Password <span className="text-rose-500">*</span>
+                </label>
+                <div className="flex items-center gap-1">
+                  <div className="relative flex-1">
+                    <input
+                      type={showPassword ? "text" : "password"}
+                      value={formData.loginPassword}
+                      onChange={(e) =>
+                        setFormData({ ...formData, loginPassword: e.target.value })
+                      }
+                      placeholder="Min 6 chars"
+                      className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2 pr-7"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-2 top-2 text-slate-400"
+                    >
+                      {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => photoInputRef.current?.click()}
-                    className="w-18 h-18 rounded-full bg-white dark:bg-slate-900 border-2 border-dashed border-slate-300 dark:border-slate-600 flex flex-col items-center justify-center text-slate-400 hover:border-[#2563EB] hover:text-[#2563EB] transition-colors overflow-hidden shrink-0 cursor-pointer"
+                    onClick={generatePassword}
+                    title="Auto-generate password"
+                    className="h-8 px-2 rounded-md border border-slate-200 dark:border-slate-700 hover:bg-slate-50"
                   >
-                    {photoPreview ? (
-                      <img
-                        src={photoPreview}
-                        alt="Employee preview"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : (
-                      <>
-                        <Camera className="h-5 w-5" />
-                        <span className="text-[10px] mt-0.5 font-semibold">Photo</span>
-                      </>
-                    )}
+                    <RefreshCw className="h-3.5 w-3.5" />
                   </button>
-                  <div>
-                    <div className="text-xs sm:text-sm font-bold text-[#081B4B] dark:text-slate-100">
-                      Employee Passport Photograph
-                    </div>
-                    <p className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      JPEG, PNG or WebP up to 5MB. Clear face view for ID card &amp; biometric profile.
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <input
-                    ref={photoInputRef}
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handlePhotoChange}
-                    className="hidden"
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => photoInputRef.current?.click()}
-                    leftIcon={<Upload className="h-3.5 w-3.5" />}
-                  >
-                    {photoPreview ? "Change Photo" : "Upload Photo"}
-                  </Button>
-                  {photoPreview && (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      onClick={handleRemovePhoto}
-                      className="text-rose-600 hover:text-rose-700 hover:bg-rose-50 dark:hover:bg-rose-500/10"
-                      leftIcon={<Trash2 className="h-3.5 w-3.5" />}
-                    >
-                      Remove
-                    </Button>
-                  )}
-                </div>
-              </div>
-
-              {/* Subsection: Basic Identity */}
-              <div className="space-y-3.5">
-                <SubSectionLabel title="Basic Identity" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                  <Input
-                    label="Full Legal Name *"
-                    value={formData.fullName}
-                    onChange={(e) => setFormData({ ...formData, fullName: e.target.value })}
-                    placeholder="e.g. Dr. Raghavendra Rao"
-                    containerClassName="sm:col-span-2 lg:col-span-1"
-                  />
-                  <Select
-                    label="Gender"
-                    value={formData.gender}
-                    onChange={(e) => setFormData({ ...formData, gender: e.target.value })}
-                    options={[
-                      { value: "Male", label: "Male" },
-                      { value: "Female", label: "Female" },
-                      { value: "Other", label: "Other" },
-                    ]}
-                  />
-                  <Input
-                    label="Date of Birth"
-                    type="date"
-                    value={formData.dateOfBirth}
-                    onChange={(e) => setFormData({ ...formData, dateOfBirth: e.target.value })}
-                  />
-                  <Select
-                    label="Blood Group"
-                    value={formData.bloodGroup}
-                    onChange={(e) => setFormData({ ...formData, bloodGroup: e.target.value })}
-                    options={[
-                      { value: "A+", label: "A+" },
-                      { value: "A-", label: "A-" },
-                      { value: "B+", label: "B+" },
-                      { value: "B-", label: "B-" },
-                      { value: "O+", label: "O+" },
-                      { value: "O-", label: "O-" },
-                      { value: "AB+", label: "AB+" },
-                      { value: "AB-", label: "AB-" },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              {/* Subsection: Contact & Emergency */}
-              <div className="space-y-3.5">
-                <SubSectionLabel title="Contact & Emergency" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Input
-                    label="Mobile Phone Number *"
-                    type="tel"
-                    leftIcon={<Phone className="h-3.5 w-3.5" />}
-                    value={formData.phone}
-                    onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                    placeholder="+91 98XXX XXXXX"
-                  />
-                  <Input
-                    label="Official / Personal Email *"
-                    type="email"
-                    leftIcon={<Mail className="h-3.5 w-3.5" />}
-                    value={formData.email}
-                    onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    placeholder="raghavendra@schooliq.anvayrobo.edu"
-                  />
-                  <Input
-                    label="Emergency Contact Person"
-                    value={formData.emergencyContactName}
-                    onChange={(e) =>
-                      setFormData({ ...formData, emergencyContactName: e.target.value })
-                    }
-                    placeholder="Spouse or Parent Name"
-                  />
-                  <Input
-                    label="Emergency Phone"
-                    type="tel"
-                    leftIcon={<Phone className="h-3.5 w-3.5" />}
-                    value={formData.emergencyContactPhone}
-                    onChange={(e) =>
-                      setFormData({ ...formData, emergencyContactPhone: e.target.value })
-                    }
-                    placeholder="+91 98XXX XXXXX"
-                  />
-                  <Select
-                    label="Relationship"
-                    value={formData.emergencyContactRelationship}
-                    onChange={(e) =>
-                      setFormData({ ...formData, emergencyContactRelationship: e.target.value })
-                    }
-                    options={[
-                      { value: "Spouse", label: "Spouse" },
-                      { value: "Parent", label: "Parent" },
-                      { value: "Sibling", label: "Sibling" },
-                      { value: "Guardian", label: "Guardian" },
-                    ]}
-                  />
-                </div>
-              </div>
-
-              {/* Subsection: KYC & Residential Address */}
-              <div className="space-y-3.5">
-                <SubSectionLabel title="Government KYC & Residential Address" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Input
-                    label="Aadhaar UIDAI Number"
-                    value={formData.aadhaarNumber}
-                    onChange={(e) => setFormData({ ...formData, aadhaarNumber: e.target.value })}
-                    placeholder="XXXX XXXX XXXX"
-                  />
-                  <Input
-                    label="PAN Card Number"
-                    value={formData.panNumber}
-                    onChange={(e) =>
-                      setFormData({ ...formData, panNumber: e.target.value.toUpperCase() })
-                    }
-                    placeholder="ABCDE1234F"
-                    className="uppercase"
-                  />
-                  <Input
-                    label="City"
-                    value={formData.residentialCity}
-                    onChange={(e) => setFormData({ ...formData, residentialCity: e.target.value })}
-                    placeholder="City"
-                  />
-                  <Input
-                    label="State"
-                    value={formData.residentialState}
-                    onChange={(e) =>
-                      setFormData({ ...formData, residentialState: e.target.value })
-                    }
-                    placeholder="State"
-                  />
-                  <Input
-                    label="Pincode"
-                    value={formData.residentialPincode}
-                    onChange={(e) =>
-                      setFormData({ ...formData, residentialPincode: e.target.value })
-                    }
-                    placeholder="127306"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                    Residential Address
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={formData.residentialAddress}
-                    onChange={(e) =>
-                      setFormData({ ...formData, residentialAddress: e.target.value })
-                    }
-                    placeholder="House / Flat No, Street, Landmark..."
-                    className="w-full rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 hover:border-slate-300 dark:hover:border-slate-600 focus:outline-hidden focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20 focus:ring-offset-1 transition-all"
-                  />
                 </div>
               </div>
             </div>
-          )}
 
-          {/* STEP 2: PROFESSIONAL INFORMATION */}
-          {currentStep === 2 && (
-            <div className="space-y-7 animate-in fade-in duration-200">
-              <StepSectionHeader
-                step={2}
-                total={totalSteps}
-                title="Professional & Cadre Allocation"
-                subtitle="Designation, department association, biometric registration, and reporting lines."
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <label className="inline-flex items-center gap-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={formData.sendWelcomeEmail}
+                  onChange={(e) =>
+                    setFormData({ ...formData, sendWelcomeEmail: e.target.checked })
+                  }
+                />
+                <Mail className="h-3.5 w-3.5" />
+                Send Welcome Email with Login ID, Password, Modules &amp; Teacher Guide Manual
+              </label>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("modules")}
+                className="text-[11px] font-semibold text-sky-600 hover:underline"
+              >
+                Modules ({formData.assignedModules.length}) • Classes ({formData.assignedClasses.length}) • Subjects ({formData.selectedSubjects.length}) → Configure
+              </button>
+            </div>
+          </div>
+
+          {/* Card 3: Present Address & Permanent Address (Exact 2-Column Side-by-Side) */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2.5">
+              <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                <MapPin className="h-3.5 w-3.5 text-sky-600" /> Present Address (Printed on ID Card)
+              </p>
+              <input
+                type="text"
+                value={formData.residentialAddress}
+                onChange={(e) =>
+                  setFormData({ ...formData, residentialAddress: e.target.value })
+                }
+                placeholder="House No, Street, Locality"
+                className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
               />
-
-              <div className="space-y-3.5">
-                <SubSectionLabel title="System & Role Assignment" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Input
-                    label="System Employee ID"
-                    readOnly
-                    disabled
-                    value={formData.employeeId}
-                    className="font-mono font-bold"
-                  />
-                  <Select
-                    label="Staff Category"
-                    value={formData.category}
-                    onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                    options={[
-                      { value: "Teaching", label: "Teaching Faculty" },
-                      { value: "Non-Teaching", label: "Non-Teaching Staff" },
-                      { value: "Administrative", label: "Administrative Officer" },
-                      { value: "Support", label: "Support & Logistics" },
-                    ]}
-                  />
-                  <Select
-                    label="Department"
-                    value={formData.department}
-                    onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                    options={MOCK_DEPARTMENTS.map((dept) => ({
-                      value: dept.name,
-                      label: dept.name,
-                    }))}
-                  />
-                  <Select
-                    label="Designation"
-                    value={formData.designation}
-                    onChange={(e) => setFormData({ ...formData, designation: e.target.value })}
-                    options={MOCK_DESIGNATIONS.map((desig) => ({
-                      value: desig.title,
-                      label: desig.title,
-                    }))}
-                  />
-                  <Select
-                    label="Employment Type"
-                    value={formData.employmentType}
-                    onChange={(e) => setFormData({ ...formData, employmentType: e.target.value })}
-                    options={[
-                      { value: "Full-time", label: "Full-time Regular" },
-                      { value: "Probation", label: "On Probation (6 Months)" },
-                      { value: "Contract", label: "Fixed Term Contract (1 Year)" },
-                      { value: "Part-time", label: "Part-time" },
-                      { value: "Guest Lecturer", label: "Guest Lecturer" },
-                    ]}
-                  />
-                  <Input
-                    label="Official Joining Date"
-                    type="date"
-                    value={formData.joiningDate}
-                    onChange={(e) => setFormData({ ...formData, joiningDate: e.target.value })}
-                  />
-                </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  value={formData.residentialCity}
+                  onChange={(e) =>
+                    setFormData({ ...formData, residentialCity: e.target.value })
+                  }
+                  placeholder="City"
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+                <input
+                  type="text"
+                  value={formData.residentialState}
+                  onChange={(e) =>
+                    setFormData({ ...formData, residentialState: e.target.value })
+                  }
+                  placeholder="State"
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+                <input
+                  type="text"
+                  value={formData.residentialPincode}
+                  onChange={(e) =>
+                    setFormData({ ...formData, residentialPincode: e.target.value })
+                  }
+                  placeholder="Pin Code"
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
+                <input
+                  type="text"
+                  value={formData.alternatePhone}
+                  onChange={(e) =>
+                    setFormData({ ...formData, alternatePhone: e.target.value })
+                  }
+                  placeholder="Alternate Phone"
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5"
+                />
               </div>
+            </div>
 
-              <div className="space-y-3.5">
-                <SubSectionLabel title="Reporting & Campus Biometrics" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Input
-                    label="Reporting Manager"
-                    value={formData.reportingManager}
-                    onChange={(e) =>
-                      setFormData({ ...formData, reportingManager: e.target.value })
-                    }
-                  />
-                  <Input
-                    label="Campus Location"
-                    leftIcon={<MapPin className="h-3.5 w-3.5" />}
-                    value={formData.workLocation}
-                    onChange={(e) => setFormData({ ...formData, workLocation: e.target.value })}
-                  />
-                  <Input
-                    label="Biometric Terminal Device ID"
-                    value={formData.biometricId}
-                    onChange={(e) => setFormData({ ...formData, biometricId: e.target.value })}
-                    className="font-mono"
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-3.5">
-                <SubSectionLabel title="Portal Login Credentials (User ID & Password)" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Select
-                    label="Portal Access Role"
-                    value={formData.portalRole}
-                    onChange={(e) => setFormData({ ...formData, portalRole: e.target.value })}
-                    options={[
-                      { value: "TEACHER", label: "Teacher / Faculty" },
-                      { value: "HR_MANAGER", label: "HR Manager" },
-                      { value: "ACCOUNTANT", label: "Accountant" },
-                      { value: "LIBRARIAN", label: "Librarian" },
-                      { value: "ADMIN", label: "School Admin" },
-                      { value: "STAFF", label: "General Staff" },
-                    ]}
-                  />
-                  <Input
-                    label="Login User ID (Email) *"
-                    type="email"
-                    leftIcon={<Mail className="h-3.5 w-3.5" />}
-                    value={formData.loginUserId || formData.email}
-                    onChange={(e) => setFormData({ ...formData, loginUserId: e.target.value })}
-                    placeholder="teacher@schooliq.edu"
-                  />
-                  <div className="space-y-1.5">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
-                        Login Password *
-                      </label>
-                      <button
-                        type="button"
-                        onClick={handleGeneratePassword}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
-                      >
-                        <RefreshCw className="h-3 w-3" /> Auto-Generate
-                      </button>
-                    </div>
-                    <div className="relative flex items-center">
-                      <div className="pointer-events-none absolute left-3 flex items-center text-slate-400">
-                        <KeyRound className="h-3.5 w-3.5" />
-                      </div>
-                      <input
-                        type={showPassword ? "text" : "password"}
-                        value={formData.loginPassword}
-                        onChange={(e) => setFormData({ ...formData, loginPassword: e.target.value })}
-                        placeholder="Min 8 characters"
-                        className="w-full rounded-xl border border-slate-200/90 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-9 py-2 text-xs text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-hidden focus:border-[#2563EB] focus:ring-2 focus:ring-blue-500/20"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword((v) => !v)}
-                        className="absolute right-3 text-slate-400 hover:text-slate-600 cursor-pointer"
-                        aria-label={showPassword ? "Hide password" : "Show password"}
-                      >
-                        {showPassword ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-blue-200/70 dark:border-blue-500/20 bg-blue-50/50 dark:bg-blue-500/5 cursor-pointer">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <p className="text-[11px] font-bold text-slate-700 dark:text-slate-200 flex items-center gap-1.5">
+                  <MapPin className="h-3.5 w-3.5 text-sky-600" /> Permanent Address
+                </p>
+                <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-600 cursor-pointer">
                   <input
                     type="checkbox"
-                    checked={formData.sendWelcomeEmail}
-                    onChange={(e) => setFormData({ ...formData, sendWelcomeEmail: e.target.checked })}
-                    className="rounded border-slate-300 text-[#2563EB] focus:ring-blue-500"
+                    checked={sameAsPresent}
+                    onChange={(e) => setSameAsPresent(e.target.checked)}
                   />
-                  <span className="text-xs text-slate-700 dark:text-slate-300">
-                    <strong className="text-[#081B4B] dark:text-white">Send Welcome Email</strong> with User ID, Password, Assigned Modules, Classes/Subjects &amp; Portal Guide Manual
-                  </span>
+                  Same as Present
                 </label>
               </div>
-            </div>
-          )}
-
-          {/* STEP 3: QUALIFICATIONS & TEACHING SUBJECTS */}
-          {currentStep === 3 && (
-            <div className="space-y-7 animate-in fade-in duration-200">
-              <StepSectionHeader
-                step={3}
-                total={totalSteps}
-                title="Academic Qualifications & Specializations"
-                subtitle="Degree details, past tenures, and subject tags for timetable allocation."
+              <input
+                type="text"
+                disabled={sameAsPresent}
+                value={sameAsPresent ? formData.residentialAddress : formData.permanentAddress}
+                onChange={(e) =>
+                  setFormData({ ...formData, permanentAddress: e.target.value })
+                }
+                placeholder="Permanent Address"
+                className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 disabled:bg-slate-50 disabled:text-slate-400"
               />
-
-              <div className="space-y-3.5">
-                <SubSectionLabel title="Academic Credentials & Experience" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                  <Input
-                    label="Highest Degree / Qualification"
-                    value={formData.highestQualification}
-                    onChange={(e) =>
-                      setFormData({ ...formData, highestQualification: e.target.value })
-                    }
-                    placeholder="e.g. M.Sc., Ph.D., B.Ed."
-                  />
-                  <Input
-                    label="Awarding University / Institution"
-                    leftIcon={<Building2 className="h-3.5 w-3.5" />}
-                    value={formData.institution}
-                    onChange={(e) => setFormData({ ...formData, institution: e.target.value })}
-                    placeholder="e.g. University of Delhi"
-                  />
-                  <Input
-                    label="Specialization / Major Subject"
-                    value={formData.specialization}
-                    onChange={(e) => setFormData({ ...formData, specialization: e.target.value })}
-                    placeholder="e.g. Nuclear Physics"
-                  />
-                  <Input
-                    label="Total Past Experience (Years)"
-                    type="number"
-                    value={formData.totalExperienceYears}
-                    onChange={(e) =>
-                      setFormData({ ...formData, totalExperienceYears: e.target.value })
-                    }
-                  />
-                  <Input
-                    label="Previous School / Organization"
-                    value={formData.previousEmployer}
-                    onChange={(e) =>
-                      setFormData({ ...formData, previousEmployer: e.target.value })
-                    }
-                    containerClassName="sm:col-span-2"
-                  />
-                </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <input
+                  type="text"
+                  disabled={sameAsPresent}
+                  value={sameAsPresent ? formData.residentialCity : formData.permanentCity}
+                  onChange={(e) => setFormData({ ...formData, permanentCity: e.target.value })}
+                  placeholder="City"
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 disabled:bg-slate-50"
+                />
+                <input
+                  type="text"
+                  disabled={sameAsPresent}
+                  value={sameAsPresent ? formData.residentialState : formData.permanentState}
+                  onChange={(e) => setFormData({ ...formData, permanentState: e.target.value })}
+                  placeholder="State"
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 disabled:bg-slate-50"
+                />
+                <input
+                  type="text"
+                  disabled={sameAsPresent}
+                  value={sameAsPresent ? formData.residentialPincode : formData.permanentPincode}
+                  onChange={(e) =>
+                    setFormData({ ...formData, permanentPincode: e.target.value })
+                  }
+                  placeholder="Pin Code"
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 disabled:bg-slate-50"
+                />
+                <input
+                  type="text"
+                  disabled={sameAsPresent}
+                  value={sameAsPresent ? formData.alternatePhone : formData.permanentPhone}
+                  onChange={(e) => setFormData({ ...formData, permanentPhone: e.target.value })}
+                  placeholder="Alternate Phone"
+                  className="w-full h-8 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 px-2.5 disabled:bg-slate-50"
+                />
               </div>
-
-              {/* Assigned Classes & Sections */}
-              <div className="space-y-2.5">
-                <SubSectionLabel title="Assigned Classes & Sections" />
-                <div className="flex flex-wrap gap-2">
-                  {Array.from(new Set([...CLASS_OPTIONS, ...formData.assignedClasses])).map((cls) => {
-                    const isSelected = formData.assignedClasses.includes(cls);
-                    return (
-                      <button
-                        key={cls}
-                        type="button"
-                        onClick={() => handleToggleClass(cls)}
-                        className={cn(
-                          "px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border",
-                          isSelected
-                            ? "bg-[#081B4B] text-white border-[#081B4B] shadow-xs dark:bg-blue-600 dark:border-blue-600"
-                            : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        )}
-                      >
-                        {isSelected ? `✓ ${cls}` : `+ ${cls}`}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="flex items-center gap-2 max-w-sm pt-1">
-                  <Input
-                    value={customClassInput}
-                    onChange={(e) => setCustomClassInput(e.target.value)}
-                    placeholder="Add custom class (e.g. Class 10 - C)"
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter") {
-                        e.preventDefault();
-                        handleAddCustomClass();
-                      }
-                    }}
-                  />
-                  <Button type="button" variant="outline" size="sm" onClick={handleAddCustomClass}>
-                    Add
-                  </Button>
-                </div>
-              </div>
-
-              {/* Subject Badges Multi-Select */}
-              <div className="space-y-2.5">
-                <SubSectionLabel title="Allocatable Teaching Subjects (Click to toggle)" />
-                <div className="flex flex-wrap gap-2">
-                  {SUBJECT_OPTIONS.map((sub) => {
-                    const isSelected = formData.selectedSubjects.includes(sub);
-                    return (
-                      <button
-                        key={sub}
-                        type="button"
-                        onClick={() => handleToggleSubject(sub)}
-                        className={cn(
-                          "px-3 py-1.5 rounded-xl text-xs font-semibold transition-all cursor-pointer border",
-                          isSelected
-                            ? "bg-[#2563EB] text-white border-[#2563EB] shadow-xs"
-                            : "bg-slate-50 dark:bg-slate-800/70 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
-                        )}
-                      >
-                        {isSelected ? `✓ ${sub}` : `+ ${sub}`}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Portal Module Access */}
-              <div className="space-y-2.5">
-                <SubSectionLabel title="Portal Module Access (Select modules for this teacher/staff)" />
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                  {PORTAL_MODULES.map((mod) => {
-                    const isEnabled = formData.assignedModules.includes(mod.key);
-                    return (
-                      <button
-                        key={mod.key}
-                        type="button"
-                        onClick={() => handleToggleModule(mod.key)}
-                        className={cn(
-                          "p-3 rounded-xl border text-left transition-all cursor-pointer flex items-start gap-2.5",
-                          isEnabled
-                            ? "bg-blue-50/70 dark:bg-blue-500/10 border-[#2563EB]/50 dark:border-blue-500/40"
-                            : "bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-700/80 hover:border-slate-300"
-                        )}
-                      >
-                        <div
-                          className={cn(
-                            "w-4 h-4 rounded flex items-center justify-center mt-0.5 shrink-0 border",
-                            isEnabled
-                              ? "bg-[#2563EB] border-[#2563EB] text-white"
-                              : "border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
-                          )}
-                        >
-                          {isEnabled && <Check className="h-3 w-3 stroke-[3]" />}
-                        </div>
-                        <div>
-                          <div className="text-xs font-bold text-[#081B4B] dark:text-slate-100">
-                            {mod.label}
-                          </div>
-                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
-                            {mod.desc}
-                          </div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <Input
-                label="Certifications & Accreditations"
-                value={formData.certifications}
-                onChange={(e) => setFormData({ ...formData, certifications: e.target.value })}
-                placeholder="CTET Paper II, CBSE Pedagogical Leadership..."
-              />
-            </div>
-          )}
-
-          {/* STEP 4: DOCUMENTS DOSSIER */}
-          {currentStep === 4 && (
-            <div className="space-y-6 animate-in fade-in duration-200">
-              <StepSectionHeader
-                step={4}
-                total={totalSteps}
-                title="Mandatory Document Dossier"
-                subtitle="Attach KYC proofs, academic transcripts, and background clearance documents."
-              />
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {DOCUMENT_ITEMS.map((doc) => {
-                  const isAttached = formData[doc.key as keyof typeof formData] as boolean;
-
-                  return (
-                    <div
-                      key={doc.key}
-                      className={cn(
-                        "p-4 rounded-2xl border flex items-center justify-between gap-3 transition-all",
-                        isAttached
-                          ? "bg-emerald-50/40 dark:bg-emerald-500/5 border-emerald-200/80 dark:border-emerald-500/20"
-                          : "bg-white dark:bg-slate-900/50 border-slate-200 dark:border-slate-700/80 hover:border-blue-300"
-                      )}
-                    >
-                      <div className="flex items-center gap-3 min-w-0">
-                        <div
-                          className={cn(
-                            "w-10 h-10 rounded-xl flex items-center justify-center shrink-0",
-                            isAttached
-                              ? "bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
-                              : "bg-slate-100 dark:bg-slate-800 text-slate-400"
-                          )}
-                        >
-                          <FileText className="h-5 w-5" />
-                        </div>
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
-                            {doc.title} {doc.req && <span className="text-rose-500">*</span>}
-                          </div>
-                          <div
-                            className={cn(
-                              "text-[11px] mt-0.5 font-medium",
-                              isAttached
-                                ? "text-emerald-600 dark:text-emerald-400"
-                                : "text-slate-400 dark:text-slate-500"
-                            )}
-                          >
-                            {isAttached ? "Uploaded & Verified (PDF)" : "Pending upload"}
-                          </div>
-                        </div>
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant={isAttached ? "outline" : "primary"}
-                        size="xs"
-                        onClick={() =>
-                          setFormData({
-                            ...formData,
-                            [doc.key]: !isAttached,
-                          })
-                        }
-                        className={cn(
-                          "shrink-0",
-                          isAttached &&
-                            "border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
-                        )}
-                      >
-                        {isAttached ? "Attached ✓" : "Upload File"}
-                      </Button>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {/* STEP 5: REVIEW & ISSUE ID */}
-          {currentStep === 5 && (
-            <div className="space-y-6 animate-in fade-in duration-200">
-              <StepSectionHeader
-                step={5}
-                total={totalSteps}
-                title="Review & Issue Permanent Employee Identity"
-                subtitle="Verify all entries before committing to the single-identity database."
-              />
-
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-                {/* Executive ID Badge Preview */}
-                <div className="rounded-2xl border border-blue-200/80 dark:border-blue-500/20 bg-linear-to-b from-blue-50/70 via-white to-white dark:from-blue-950/30 dark:via-slate-900 dark:to-slate-900 p-5 flex flex-col items-center text-center shadow-xs">
-                  <div className="w-full flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-3">
-                    <span>ANVAYROBO ID</span>
-                    <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-                      <BadgeCheck className="h-3.5 w-3.5" /> Ready
-                    </span>
-                  </div>
-
-                  <div className="w-20 h-20 rounded-full bg-slate-100 dark:bg-slate-800 border-2 border-[#2563EB] flex items-center justify-center font-bold text-[#081B4B] dark:text-white text-xl overflow-hidden shadow-xs">
-                    {photoPreview ? (
-                      <img
-                        src={photoPreview}
-                        alt="Staff avatar"
-                        className="w-full h-full object-cover"
-                      />
-                    ) : formData.fullName ? (
-                      formData.fullName.charAt(0).toUpperCase()
-                    ) : (
-                      "E"
-                    )}
-                  </div>
-
-                  <h4 className="font-bold text-[#081B4B] dark:text-white text-sm mt-3">
-                    {formData.fullName || "New Employee"}
-                  </h4>
-                  <div className="text-xs text-[#2563EB] dark:text-blue-400 font-semibold mt-0.5">
-                    {formData.designation}
-                  </div>
-                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                    {formData.department}
-                  </div>
-
-                  <div className="mt-5 pt-4 border-t border-slate-200/80 dark:border-slate-800 w-full space-y-2 text-xs text-left">
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Employee ID</span>
-                      <span className="font-mono font-bold text-[#081B4B] dark:text-slate-100">
-                        {formData.employeeId}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Biometric ID</span>
-                      <span className="font-mono text-slate-600 dark:text-slate-300">
-                        {formData.biometricId}
-                      </span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span className="text-slate-400">Documents</span>
-                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">
-                        {attachedDocsCount} / {DOCUMENT_ITEMS.length} Attached
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Details Breakdown */}
-                <div className="lg:col-span-2 space-y-4 text-xs">
-                  <ReviewSectionCard title="Personal Information" onEdit={() => setCurrentStep(1)}>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-slate-600 dark:text-slate-300">
-                      <div>
-                        Name:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {formData.fullName || "—"}
-                        </strong>
-                      </div>
-                      <div>
-                        Phone:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {formData.phone || "—"}
-                        </strong>
-                      </div>
-                      <div>
-                        Email:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {formData.email || "—"}
-                        </strong>
-                      </div>
-                      <div>
-                        DOB:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {formData.dateOfBirth}
-                        </strong>
-                      </div>
-                    </div>
-                  </ReviewSectionCard>
-
-                  <ReviewSectionCard title="Professional Allocation" onEdit={() => setCurrentStep(2)}>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-slate-600 dark:text-slate-300">
-                      <div>
-                        Department:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {formData.department}
-                        </strong>
-                      </div>
-                      <div>
-                        Type:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {formData.employmentType}
-                        </strong>
-                      </div>
-                      <div>
-                        Joining:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {formData.joiningDate}
-                        </strong>
-                      </div>
-                      <div>
-                        Manager:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {formData.reportingManager}
-                        </strong>
-                      </div>
-                    </div>
-                  </ReviewSectionCard>
-
-                  <ReviewSectionCard
-                    title="Portal Credentials & Module Access"
-                    onEdit={() => setCurrentStep(2)}
-                  >
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-slate-600 dark:text-slate-300 mb-2">
-                      <div>
-                        User ID:{" "}
-                        <strong className="font-mono text-slate-900 dark:text-white">
-                          {formData.loginUserId || formData.email || "—"}
-                        </strong>
-                      </div>
-                      <div>
-                        Password:{" "}
-                        <strong className="font-mono text-slate-900 dark:text-white">
-                          {formData.loginPassword ? "••••••••" : "Not set"}
-                        </strong>
-                      </div>
-                      <div>
-                        Role:{" "}
-                        <strong className="text-slate-900 dark:text-white">
-                          {formData.portalRole}
-                        </strong>
-                      </div>
-                      <div>
-                        Welcome Email:{" "}
-                        <strong className={formData.sendWelcomeEmail ? "text-emerald-600" : "text-slate-500"}>
-                          {formData.sendWelcomeEmail ? "Enabled (with Guide Manual)" : "Disabled"}
-                        </strong>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {formData.assignedModules.map((modKey) => {
-                        const mod = PORTAL_MODULES.find((m) => m.key === modKey);
-                        return (
-                          <span
-                            key={modKey}
-                            className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px]"
-                          >
-                            <Layers className="h-3 w-3" /> {mod?.label || modKey}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  </ReviewSectionCard>
-
-                  <ReviewSectionCard
-                    title="Allocated Classes, Subjects & Qualifications"
-                    onEdit={() => setCurrentStep(3)}
-                  >
-                    <p className="text-slate-600 dark:text-slate-300 mb-2">
-                      {formData.highestQualification} · {formData.institution} (
-                      {formData.totalExperienceYears} yrs exp)
-                    </p>
-                    <div className="flex flex-wrap gap-1.5 mb-2">
-                      {formData.assignedClasses.map((cls) => (
-                        <span
-                          key={cls}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-semibold text-[11px]"
-                        >
-                          <BookOpen className="h-3 w-3" /> {cls}
-                        </span>
-                      ))}
-                    </div>
-                    <div className="flex flex-wrap gap-1.5">
-                      {formData.selectedSubjects.map((s) => (
-                        <span
-                          key={s}
-                          className="px-2.5 py-0.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-[#2563EB] dark:text-blue-300 font-semibold text-[11px]"
-                        >
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  </ReviewSectionCard>
-                </div>
-              </div>
-
-              {submitError && (
-                <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-500/10 border border-rose-200 dark:border-rose-500/20 text-rose-700 dark:text-rose-300 text-xs font-medium">
-                  {submitError}
-                </div>
-              )}
-
-              {/* Confirmation terms */}
-              <div className="p-3.5 rounded-xl bg-teal-50/80 dark:bg-teal-500/10 border border-teal-200/80 dark:border-teal-500/20 text-teal-800 dark:text-teal-300 text-xs flex items-center gap-2.5">
-                <Sparkles className="h-4 w-4 text-[#00BFA6] shrink-0" />
-                <span>
-                  By confirming, this staff record is registered under ANVAYROBO single-identity and
-                  is instantly available for Academics, Timetable, and Biometric Attendance.
-                </span>
-              </div>
-            </div>
-          )}
-
-          {/* Wizard Action Footer */}
-          <div className="mt-8 pt-5 border-t border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={handleBack}
-              disabled={currentStep === 1}
-              leftIcon={<ArrowLeft className="h-4 w-4" />}
-            >
-              Previous Step
-            </Button>
-
-            {currentStep < totalSteps ? (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleNext}
-                rightIcon={<ArrowRight className="h-4 w-4" />}
-              >
-                Proceed to Step {currentStep + 1}
-              </Button>
-            ) : (
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={handleSubmit}
-                isLoading={isSubmitting}
-                leftIcon={<ShieldCheck className="h-4 w-4" />}
-              >
-                {isSubmitting ? "Issuing Employee Identity..." : "Confirm & Create Staff Profile"}
-              </Button>
-            )}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Success Modal */}
-      {isSuccessModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 backdrop-blur-xs p-4">
-          <div className="bg-white dark:bg-[#111A2E] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 text-center space-y-4 shadow-xl animate-in zoom-in-95 duration-200">
-            <div className="w-16 h-16 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mx-auto">
-              <CheckCircle2 className="h-10 w-10" />
-            </div>
-            <h3 className="text-lg font-bold text-[#081B4B] dark:text-white">
-              Staff Onboarded Successfully!
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
-              Employee record for{" "}
-              <strong className="text-slate-800 dark:text-slate-200">
-                {formData.fullName || "Faculty Member"}
-              </strong>{" "}
-              has been registered with ID{" "}
-              <span className="font-mono font-bold text-[#2563EB] dark:text-blue-400">
-                {formData.employeeId}
-              </span>{" "}
-              and User ID{" "}
-              <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
-                {formData.loginUserId || formData.email}
-              </span>
-              .
-            </p>
-            {emailDeliveryInfo && (
-              <div
-                className={cn(
-                  "p-3 rounded-xl text-xs font-medium border",
-                  emailDeliveryInfo.sent
-                    ? "bg-emerald-50 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/20 text-emerald-700 dark:text-emerald-300"
-                    : "bg-amber-50 dark:bg-amber-500/10 border-amber-200 dark:border-amber-500/20 text-amber-700 dark:text-amber-300"
-                )}
-              >
-                {emailDeliveryInfo.sent
-                  ? "Welcome email with username, password, assigned modules, classes & guide manual has been sent!"
-                  : `Account created, but welcome email could not be sent: ${emailDeliveryInfo.error || "Email service not configured."}`}
-              </div>
-            )}
-            <div className="pt-2 flex items-center justify-center gap-3">
-              <Button variant="outline" size="sm" onClick={() => router.push("/staff/directory")}>
-                Return to Directory
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => router.push(`/staff/${formData.employeeId}`)}
-              >
-                View Staff Profile
-              </Button>
             </div>
           </div>
         </div>
       )}
+
+      {/* TAB 2: Portal Modules, Classes & Subjects */}
+      {activeTab === "modules" && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-5">
+          <div>
+            <p className="font-bold text-slate-700 dark:text-slate-200 mb-2">
+              Portal Modules Access ({formData.assignedModules.length} enabled)
+            </p>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              {PORTAL_MODULES.map((m) => {
+                const checked = formData.assignedModules.includes(m.key);
+                return (
+                  <button
+                    key={m.key}
+                    type="button"
+                    onClick={() => toggleItem("assignedModules", m.key)}
+                    className={cn(
+                      "flex items-center gap-2 rounded-lg border px-3 py-2 text-left font-semibold",
+                      checked
+                        ? "border-sky-600 bg-sky-50 text-sky-900"
+                        : "border-slate-200 dark:border-slate-700"
+                    )}
+                  >
+                    <Check className={cn("h-3.5 w-3.5", checked ? "opacity-100" : "opacity-20")} />
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div>
+              <p className="font-bold text-slate-700 dark:text-slate-200 mb-2">
+                Assigned Classes ({formData.assignedClasses.length})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {CLASS_OPTIONS.map((cls) => {
+                  const active = formData.assignedClasses.includes(cls);
+                  return (
+                    <button
+                      key={cls}
+                      type="button"
+                      onClick={() => toggleItem("assignedClasses", cls)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-md border text-[11px] font-semibold",
+                        active
+                          ? "bg-[#0284c7] text-white border-[#0284c7]"
+                          : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700"
+                      )}
+                    >
+                      {cls}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div>
+              <p className="font-bold text-slate-700 dark:text-slate-200 mb-2">
+                Teaching Subjects ({formData.selectedSubjects.length})
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {SUBJECT_OPTIONS.map((sub) => {
+                  const active = formData.selectedSubjects.includes(sub);
+                  return (
+                    <button
+                      key={sub}
+                      type="button"
+                      onClick={() => toggleItem("selectedSubjects", sub)}
+                      className={cn(
+                        "px-2.5 py-1 rounded-md border text-[11px] font-semibold",
+                        active
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-700"
+                      )}
+                    >
+                      {sub}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Other Info & Documents */}
+      {activeTab === "docs" && (
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {DOCUMENT_ITEMS.map((doc) => {
+              const fileName = formData[doc.key as keyof typeof formData] as string;
+              return (
+                <div
+                  key={doc.key}
+                  className="flex items-center justify-between rounded-lg border border-slate-200 dark:border-slate-800 p-3"
+                >
+                  <div>
+                    <p className="font-bold">{doc.title}</p>
+                    <p className="text-[11px] text-slate-500">
+                      {fileName || (doc.req ? "Required" : "Optional")}
+                    </p>
+                  </div>
+                  <label className="cursor-pointer rounded-md border border-slate-200 px-3 py-1 font-semibold hover:bg-slate-50">
+                    Attach
+                    <input
+                      type="file"
+                      className="hidden"
+                      onChange={(e) => {
+                        const f = e.target.files?.[0];
+                        if (f) setFormData((prev) => ({ ...prev, [doc.key]: f.name }));
+                      }}
+                    />
+                  </label>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* Bottom ERP Action Bar — Exact Student Admission Style */}
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3 flex flex-wrap items-center justify-between gap-2 shadow-2xs">
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleReset}
+            leftIcon={<RotateCcw className="h-3.5 w-3.5" />}
+          >
+            Reset Form
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/staff")}
+          >
+            View Staff Master
+          </Button>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => window.print()}
+            leftIcon={<Printer className="h-3.5 w-3.5" />}
+          >
+            Save &amp; Print
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            disabled={isSubmitting}
+            onClick={() => void handleSubmit()}
+            className="bg-[#059669] hover:bg-[#047857] text-white"
+            leftIcon={
+              isSubmitting ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              )
+            }
+          >
+            {isSubmitting ? "Registering..." : "Register & Onboard Staff"}
+          </Button>
+        </div>
+      </div>
+
+      {/* Success Modal */}
+      <Modal
+        isOpen={isSuccessModalOpen}
+        onClose={() => {
+          setIsSuccessModalOpen(false);
+          router.push("/staff");
+        }}
+        title="Staff Registered Successfully"
+      >
+        <div className="space-y-3 text-xs">
+          <p className="font-semibold text-emerald-700">
+            {formData.fullName} ({formData.employeeId}) has been onboarded and saved to the backend!
+          </p>
+          {emailDeliveryInfo && (
+            <p className="text-slate-600">
+              Welcome Email:{" "}
+              <strong>
+                {emailDeliveryInfo.sent
+                  ? "Sent with Guide Manual"
+                  : emailDeliveryInfo.reason || "Skipped"}
+              </strong>
+            </p>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setIsSuccessModalOpen(false);
+                handleReset();
+              }}
+            >
+              Add Another Staff
+            </Button>
+            <Button size="sm" onClick={() => router.push("/staff")}>
+              Go to Staff Directory
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 };
 
-/* Helper subcomponents local to this wizard */
-
-const StepSectionHeader: React.FC<{
-  step: number;
-  total: number;
-  title: string;
-  subtitle: string;
-}> = ({ step, total, title, subtitle }) => (
-  <div className="border-b border-slate-200/80 dark:border-slate-800 pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-    <div>
-      <h2 className="text-base sm:text-lg font-bold text-[#081B4B] dark:text-white tracking-tight">
-        {title}
-      </h2>
-      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
-    </div>
-    <span className="self-start sm:self-center shrink-0 inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-      Step {step} of {total}
-    </span>
-  </div>
-);
-
-const SubSectionLabel: React.FC<{ title: string }> = ({ title }) => (
-  <div className="flex items-center gap-2">
-    <span className="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500">
-      {title}
-    </span>
-    <div className="flex-1 h-px bg-slate-100 dark:bg-slate-800" />
-  </div>
-);
-
-const ReviewSectionCard: React.FC<{
-  title: string;
-  onEdit: () => void;
-  children: React.ReactNode;
-}> = ({ title, onEdit, children }) => (
-  <div className="p-4 rounded-xl border border-slate-200/80 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/40 space-y-2">
-    <div className="flex items-center justify-between">
-      <span className="font-bold text-[#081B4B] dark:text-white">{title}</span>
-      <button
-        type="button"
-        onClick={onEdit}
-        className="text-xs font-semibold text-[#2563EB] dark:text-blue-400 hover:underline cursor-pointer"
-      >
-        Edit
-      </button>
-    </div>
-    {children}
-  </div>
-);
+function prevOrSync(currentLogin: string, prevEmail: string, nextEmail: string): string {
+  if (!currentLogin || currentLogin === prevEmail) return nextEmail;
+  return currentLogin;
+}

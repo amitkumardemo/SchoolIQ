@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -11,84 +11,295 @@ import {
   CheckCircle2,
   Download,
   CreditCard,
+  RefreshCw,
+  Loader2,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { FinanceNav } from "@/components/finance/FinanceNav";
-import { MOCK_PENDING_DUES } from "@/data/finance/mockData";
-import { PendingDueItem } from "@/types/finance";
+
+interface BootstrapStudent {
+  id: string;
+  admissionNo: string;
+  name: string;
+  rollNo: string;
+  className: string;
+  sectionName: string;
+  fatherName: string;
+  phone: string;
+  email?: string;
+}
+
+interface LedgerEntry {
+  id: string;
+  studentId: string;
+  headName?: string;
+  month?: string;
+  amount: number;
+  dueDate?: string;
+  status?: string;
+}
+
+interface PendingDueRow {
+  id: string;
+  studentId: string;
+  admissionNo: string;
+  studentName: string;
+  rollNumber: string;
+  className: string;
+  sectionName: string;
+  parentName: string;
+  parentPhone: string;
+  parentEmail: string;
+  installmentTitle: string;
+  month: string;
+  dueDate: string;
+  daysOverdue: number;
+  defaulterSeverity: "High" | "Medium" | "Low";
+  originalAmount: number;
+  lateFeeApplied: number;
+  totalDue: number;
+}
 
 export const PendingDuesView: React.FC = () => {
-  const [dues] = useState<PendingDueItem[]>(MOCK_PENDING_DUES);
+  const [dues, setDues] = useState<PendingDueRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
   const [selectedSeverity, setSelectedSeverity] = useState<string>("All");
+  const [selectedClass, setSelectedClass] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDueForReminder, setSelectedDueForReminder] =
-    useState<PendingDueItem | null>(null);
+    useState<PendingDueRow | null>(null);
   const [reminderNote, setReminderNote] = useState("");
+  const [sendingReminder, setSendingReminder] = useState(false);
   const [isReminderSent, setIsReminderSent] = useState(false);
+  const [dispatchedCount, setDispatchedCount] = useState(0);
 
-  const formatINR = (val: number) => {
-    return new Intl.NumberFormat("en-IN", {
+  const loadDues = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const res = await fetch("/api/school/fees/bootstrap", { cache: "no-store" });
+      const data = await res.json();
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || "Failed to load pending dues from backend.");
+      }
+
+      const students: BootstrapStudent[] = Array.isArray(data.students) ? data.students : [];
+      const studentMap = new Map<string, BootstrapStudent>();
+      for (const s of students) studentMap.set(s.id, s);
+
+      const ledger: LedgerEntry[] = Array.isArray(data.studentFeeLedger)
+        ? data.studentFeeLedger
+        : [];
+      const todayMs = new Date().setHours(0, 0, 0, 0);
+
+      const pendingRows: PendingDueRow[] = ledger
+        .filter((f) => String(f.status || "Pending").toLowerCase() !== "paid" && Number(f.amount || 0) > 0)
+        .map((f) => {
+          const st = studentMap.get(f.studentId);
+          const dueStr = f.dueDate || (f.month ? `${f.month}-10` : new Date().toISOString().slice(0, 10));
+          const dueMs = new Date(dueStr).setHours(0, 0, 0, 0);
+          const daysOverdue =
+            Number.isFinite(dueMs) && todayMs > dueMs
+              ? Math.floor((todayMs - dueMs) / 86400000)
+              : 0;
+          const defaulterSeverity: "High" | "Medium" | "Low" =
+            daysOverdue > 20 ? "High" : daysOverdue >= 10 ? "Medium" : "Low";
+          const principal = Number(f.amount || 0);
+          const lateFee = 0;
+
+          return {
+            id: f.id,
+            studentId: f.studentId,
+            admissionNo: st?.admissionNo || "—",
+            studentName: st?.name || "Student",
+            rollNumber: st?.rollNo || "—",
+            className: st?.className || "Unassigned",
+            sectionName: st?.sectionName || "A",
+            parentName: st?.fatherName || "Parent / Guardian",
+            parentPhone: st?.phone || "—",
+            parentEmail: st?.email || "",
+            installmentTitle: `${f.headName || "Tuition Fee"}${f.month ? ` (${f.month})` : ""}`,
+            month: f.month || new Date().toISOString().slice(0, 7),
+            dueDate: dueStr,
+            daysOverdue,
+            defaulterSeverity,
+            originalAmount: principal,
+            lateFeeApplied: lateFee,
+            totalDue: principal + lateFee,
+          };
+        })
+        .sort((a, b) => b.daysOverdue - a.daysOverdue);
+
+      setDues(pendingRows);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to load pending dues.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDues();
+  }, [loadDues]);
+
+  const formatINR = (val: number) =>
+    new Intl.NumberFormat("en-IN", {
       style: "currency",
       currency: "INR",
       maximumFractionDigits: 0,
     }).format(val);
-  };
+
+  const classOptions = useMemo(() => {
+    const set = new Set<string>();
+    dues.forEach((d) => set.add(d.className));
+    return ["All", ...Array.from(set).sort()];
+  }, [dues]);
 
   const filteredDues = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
     return dues.filter((item) => {
       const matchesSeverity =
         selectedSeverity === "All" || item.defaulterSeverity === selectedSeverity;
+      const matchesClass =
+        selectedClass === "All" || item.className === selectedClass;
       const matchesSearch =
-        item.studentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.admissionNo.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.parentName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.className.toLowerCase().includes(searchQuery.toLowerCase());
-
-      return matchesSeverity && matchesSearch;
+        !q ||
+        item.studentName.toLowerCase().includes(q) ||
+        item.admissionNo.toLowerCase().includes(q) ||
+        item.parentName.toLowerCase().includes(q) ||
+        item.className.toLowerCase().includes(q) ||
+        item.installmentTitle.toLowerCase().includes(q);
+      return matchesSeverity && matchesClass && matchesSearch;
     });
-  }, [dues, selectedSeverity, searchQuery]);
+  }, [dues, selectedSeverity, selectedClass, searchQuery]);
 
-  const handleOpenReminder = (due: PendingDueItem) => {
+  const stats = useMemo(() => {
+    const totalOutstanding = filteredDues.reduce((s, d) => s + d.totalDue, 0);
+    const uniqueStudents = new Set(filteredDues.map((d) => d.studentId)).size;
+    const criticalOverdue = filteredDues
+      .filter((d) => d.daysOverdue > 15)
+      .reduce((s, d) => s + d.totalDue, 0);
+    const criticalCount = filteredDues.filter((d) => d.daysOverdue > 15).length;
+    return { totalOutstanding, uniqueStudents, criticalOverdue, criticalCount };
+  }, [filteredDues]);
+
+  const handleOpenReminder = (due: PendingDueRow) => {
     setSelectedDueForReminder(due);
     setIsReminderSent(false);
     setReminderNote(
-      `Dear Parent of ${due.studentName} (${due.className}-${due.sectionName}), this is an official reminder from Delhi Public Academy. The outstanding installment for ${due.installmentTitle} of ${formatINR(due.totalDue)} was due on ${due.dueDate} (${due.daysOverdue} days overdue). Please clear the dues via online portal or school fee counter immediately.`
+      `Dear ${due.parentName}, this is a fee reminder for ${due.studentName} (${due.className}-${due.sectionName}). Outstanding installment: ${due.installmentTitle} of ${formatINR(due.totalDue)} (Due: ${due.dueDate}). Please clear the dues via the Parent Portal or school fee counter.`
     );
   };
 
-  const handleSendReminder = () => {
-    setIsReminderSent(true);
-    setTimeout(() => {
-      setSelectedDueForReminder(null);
-      setIsReminderSent(false);
-    }, 1200);
+  const handleSendReminder = async () => {
+    if (!selectedDueForReminder) return;
+    setSendingReminder(true);
+    try {
+      const res = await fetch("/api/school/fees/demand-bill/notify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          studentIds: [selectedDueForReminder.studentId],
+          month: selectedDueForReminder.month,
+          sendEmail: true,
+        }),
+      });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d?.message || "Failed to send reminder.");
+      }
+      setDispatchedCount((c) => c + 1);
+      setIsReminderSent(true);
+      setTimeout(() => {
+        setSelectedDueForReminder(null);
+        setIsReminderSent(false);
+      }, 1200);
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : "Failed to dispatch reminder.");
+    } finally {
+      setSendingReminder(false);
+    }
+  };
+
+  const handleExportCsv = () => {
+    const header = [
+      "Admission No",
+      "Student Name",
+      "Class",
+      "Section",
+      "Parent Name",
+      "Parent Phone",
+      "Installment",
+      "Due Date",
+      "Overdue Days",
+      "Total Due",
+    ];
+    const rows = filteredDues.map((d) => [
+      d.admissionNo,
+      d.studentName,
+      d.className,
+      d.sectionName,
+      d.parentName,
+      d.parentPhone,
+      d.installmentTitle,
+      d.dueDate,
+      String(d.daysOverdue),
+      String(d.totalDue),
+    ]);
+    const csv = [header, ...rows]
+      .map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `pending-dues-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
   };
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Pending Dues & Defaulter Tracking"
-        subtitle="Monitor overdue installments, aging brackets, automated late fee computation, and parental fee notices."
+        subtitle="Live student fee ledger dues, aging brackets, and parental fee reminder dispatches."
         breadcrumbs={[
           { label: "Finance", href: "/finance" },
           { label: "Pending Dues" },
         ]}
         actions={
-          <Button
-            variant="outline"
-            size="sm"
-            iconOnly
-            tooltip="Export Defaulter List"
-            onClick={() => alert("Exporting defaulter list in Excel...")}
-            leftIcon={<Download className="w-4 h-4" />}
-          />
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void loadDues()}
+              leftIcon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
+            >
+              Refresh
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              iconOnly
+              tooltip="Export Defaulter CSV"
+              onClick={handleExportCsv}
+              leftIcon={<Download className="w-4 h-4" />}
+            />
+          </div>
         }
       />
 
       <FinanceNav />
+
+      {error && (
+        <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs font-medium text-rose-700">
+          {error}
+        </div>
+      )}
 
       {/* KPI Stats Strip */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -100,10 +311,10 @@ export const PendingDuesView: React.FC = () => {
             <AlertTriangle className="w-4 h-4 text-amber-500" />
           </div>
           <div className="mt-2 text-2xl font-bold text-slate-900 font-mono">
-            {formatINR(6848000)}
+            {formatINR(stats.totalOutstanding)}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
-            182 Students with pending quarter installments
+            {stats.uniqueStudents} students across {filteredDues.length} pending fee entries
           </div>
         </Card>
 
@@ -115,23 +326,25 @@ export const PendingDuesView: React.FC = () => {
             <AlertTriangle className="w-4 h-4 text-rose-600" />
           </div>
           <div className="mt-2 text-2xl font-bold text-rose-700 font-mono">
-            {formatINR(1820000)}
+            {formatINR(stats.criticalOverdue)}
           </div>
           <div className="text-[11px] text-rose-600/90 mt-0.5">
-            Late fee fine actively accruing daily
+            {stats.criticalCount} overdue installments requiring immediate follow-up
           </div>
         </Card>
 
         <Card className="border border-blue-200 bg-blue-50/40 shadow-xs p-4">
           <div className="flex items-center justify-between">
             <span className="text-xs font-semibold text-blue-700 uppercase tracking-wider">
-              Reminder Notices Sent
+              Session Reminders Sent
             </span>
             <Bell className="w-4 h-4 text-blue-600" />
           </div>
-          <div className="mt-2 text-2xl font-bold text-blue-700">146 Dispatches</div>
+          <div className="mt-2 text-2xl font-bold text-blue-700">
+            {dispatchedCount} Dispatches
+          </div>
           <div className="text-[11px] text-blue-600/90 mt-0.5">
-            Audit logging enabled for admit card defense
+            Parent Portal notifications & email alerts via backend
           </div>
         </Card>
       </div>
@@ -139,7 +352,7 @@ export const PendingDuesView: React.FC = () => {
       {/* Filter and Search Bar */}
       <Card className="border border-slate-200/80 bg-white shadow-xs">
         <CardContent className="p-4 space-y-3">
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+          <div className="grid grid-cols-1 md:grid-cols-4 gap-3 text-xs">
             <div>
               <label className="block font-semibold text-slate-700 mb-1">
                 Defaulter Severity
@@ -153,6 +366,23 @@ export const PendingDuesView: React.FC = () => {
                 <option value="High">High Severity (&gt;20 days overdue)</option>
                 <option value="Medium">Medium Severity (10-20 days)</option>
                 <option value="Low">Low Severity (&lt;10 days)</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block font-semibold text-slate-700 mb-1">
+                Class Filter
+              </label>
+              <select
+                value={selectedClass}
+                onChange={(e) => setSelectedClass(e.target.value)}
+                className="w-full h-8 px-2.5 rounded-md border border-slate-300 font-medium text-slate-800 bg-white"
+              >
+                {classOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c === "All" ? "All Classes" : c}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -188,7 +418,7 @@ export const PendingDuesView: React.FC = () => {
             </span>
           </div>
           <div className="text-xs text-slate-500">
-            Daily Fine: ₹50 / day after grace period
+            Synced live with Assign Fees & Fees Receipt
           </div>
         </CardHeader>
 
@@ -203,79 +433,101 @@ export const PendingDuesView: React.FC = () => {
                 <th className="py-3 px-4">Due Date</th>
                 <th className="py-3 px-4">Overdue Days</th>
                 <th className="py-3 px-4">Principal Due</th>
-                <th className="py-3 px-4 text-rose-700">Late Fine</th>
                 <th className="py-3 px-4 text-rose-700">Total Payable</th>
                 <th className="py-3 px-4 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 text-slate-700">
-              {filteredDues.map((item) => (
-                <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
-                  <td className="py-3 px-4 font-mono font-bold text-slate-900">
-                    {item.admissionNo}
-                  </td>
-
-                  <td className="py-3 px-4">
-                    <div className="font-semibold text-slate-900">{item.studentName}</div>
-                    <div className="text-[11px] text-slate-400">
-                      Roll #{item.rollNumber} • {item.className}-{item.sectionName}
-                    </div>
-                  </td>
-
-                  <td className="py-3 px-4">
-                    <div className="text-slate-800 font-medium">{item.parentName}</div>
-                    <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1">
-                      <Phone className="w-3 h-3 text-slate-400" />
-                      {item.parentPhone}
-                    </div>
-                  </td>
-
-                  <td className="py-3 px-4 font-medium text-slate-700">
-                    {item.installmentTitle}
-                  </td>
-
-                  <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
-                    {item.dueDate}
-                  </td>
-
-                  <td className="py-3 px-4">
-                    <span className="inline-block px-2 py-0.5 rounded text-[11px] font-bold bg-rose-100 text-rose-800">
-                      {item.daysOverdue} days
-                    </span>
-                  </td>
-
-                  <td className="py-3 px-4 font-mono font-semibold text-slate-800">
-                    {formatINR(item.originalAmount)}
-                  </td>
-
-                  <td className="py-3 px-4 font-mono text-rose-700 font-bold">
-                    {item.lateFeeApplied > 0 ? `+${formatINR(item.lateFeeApplied)}` : "—"}
-                  </td>
-
-                  <td className="py-3 px-4 font-mono font-extrabold text-rose-700">
-                    {formatINR(item.totalDue)}
-                  </td>
-
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => handleOpenReminder(item)}
-                        className="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition-colors flex items-center gap-1"
-                        title="Draft Reminder Notice"
-                      >
-                        <Bell className="w-3.5 h-3.5" /> Notice
-                      </button>
-                      <Link
-                        href={`/finance/collection?adm=${item.admissionNo}`}
-                        className="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors flex items-center gap-1"
-                      >
-                        <CreditCard className="w-3.5 h-3.5" /> Pay
-                      </Link>
-                    </div>
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="py-10 text-center text-slate-500">
+                    <Loader2 className="w-5 h-5 animate-spin inline-block mr-2" />
+                    Loading live pending dues from backend...
                   </td>
                 </tr>
-              ))}
+              ) : filteredDues.length === 0 ? (
+                <tr>
+                  <td colSpan={9} className="py-10 text-center text-slate-500">
+                    No pending dues found. Assign fees via{" "}
+                    <Link href="/finance/assign-fees" className="text-blue-600 font-semibold underline">
+                      Assign Fees
+                    </Link>{" "}
+                    to generate student fee dues.
+                  </td>
+                </tr>
+              ) : (
+                filteredDues.map((item) => (
+                  <tr key={item.id} className="hover:bg-slate-50/70 transition-colors">
+                    <td className="py-3 px-4 font-mono font-bold text-slate-900">
+                      {item.admissionNo}
+                    </td>
+
+                    <td className="py-3 px-4">
+                      <div className="font-semibold text-slate-900">{item.studentName}</div>
+                      <div className="text-[11px] text-slate-400">
+                        Roll #{item.rollNumber} • {item.className}-{item.sectionName}
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-4">
+                      <div className="text-slate-800 font-medium">{item.parentName}</div>
+                      <div className="text-[11px] text-slate-500 font-mono flex items-center gap-1">
+                        <Phone className="w-3 h-3 text-slate-400" />
+                        {item.parentPhone}
+                      </div>
+                    </td>
+
+                    <td className="py-3 px-4 font-medium text-slate-700">
+                      {item.installmentTitle}
+                    </td>
+
+                    <td className="py-3 px-4 font-mono text-[11px] text-slate-600">
+                      {item.dueDate}
+                    </td>
+
+                    <td className="py-3 px-4">
+                      <span
+                        className={`inline-block px-2 py-0.5 rounded text-[11px] font-bold ${
+                          item.daysOverdue > 20
+                            ? "bg-rose-100 text-rose-800"
+                            : item.daysOverdue >= 10
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {item.daysOverdue} days
+                      </span>
+                    </td>
+
+                    <td className="py-3 px-4 font-mono font-semibold text-slate-800">
+                      {formatINR(item.originalAmount)}
+                    </td>
+
+                    <td className="py-3 px-4 font-mono font-extrabold text-rose-700">
+                      {formatINR(item.totalDue)}
+                    </td>
+
+                    <td className="py-3 px-4 text-right">
+                      <div className="flex items-center justify-end gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenReminder(item)}
+                          className="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition-colors flex items-center gap-1"
+                          title="Send Overdue Notice"
+                        >
+                          <Bell className="w-3.5 h-3.5" /> Notice
+                        </button>
+                        <Link
+                          href="/finance/fees-receipt"
+                          className="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors flex items-center gap-1"
+                        >
+                          <CreditCard className="w-3.5 h-3.5" /> Pay
+                        </Link>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
@@ -294,16 +546,16 @@ export const PendingDuesView: React.FC = () => {
               <div className="p-6 text-center space-y-2">
                 <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
                 <h4 className="font-bold text-sm text-slate-900">
-                  Reminder Logged to Student Audit Trail
+                  Reminder Sent & Logged to Backend
                 </h4>
                 <p className="text-xs text-slate-500">
-                  Official notice dispatched to {selectedDueForReminder.parentPhone}.
+                  Official notice dispatched to {selectedDueForReminder.parentName}.
                 </p>
               </div>
             ) : (
               <>
                 <p className="text-slate-600">
-                  Drafting official overdue notice for{" "}
+                  Dispatching official overdue notice for{" "}
                   <strong>{selectedDueForReminder.studentName}</strong> (
                   {selectedDueForReminder.className}-{selectedDueForReminder.sectionName}).
                 </p>
@@ -317,22 +569,23 @@ export const PendingDuesView: React.FC = () => {
                   </div>
                   <div className="text-[11px] text-slate-500">
                     Recipient: {selectedDueForReminder.parentName} ({selectedDueForReminder.parentPhone})
+                    {selectedDueForReminder.parentEmail ? ` • ${selectedDueForReminder.parentEmail}` : ""}
                   </div>
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    Notice Draft Text:
+                    Notice Message
                   </label>
                   <textarea
                     rows={4}
                     value={reminderNote}
                     onChange={(e) => setReminderNote(e.target.value)}
-                    className="w-full p-2.5 border border-slate-300 rounded-md text-xs text-slate-800 focus:ring-2 focus:ring-blue-500"
+                    className="w-full p-2.5 rounded-md border border-slate-300 text-slate-800 bg-white"
                   />
                 </div>
 
-                <div className="flex justify-end gap-2 pt-2 border-t border-slate-100">
+                <div className="flex justify-end gap-2 pt-2">
                   <Button
                     variant="outline"
                     size="sm"
@@ -341,12 +594,18 @@ export const PendingDuesView: React.FC = () => {
                     Cancel
                   </Button>
                   <Button
-                    variant="primary"
                     size="sm"
-                    onClick={handleSendReminder}
-                    leftIcon={<Send className="w-3.5 h-3.5" />}
+                    disabled={sendingReminder}
+                    onClick={() => void handleSendReminder()}
+                    leftIcon={
+                      sendingReminder ? (
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      ) : (
+                        <Send className="w-3.5 h-3.5" />
+                      )
+                    }
                   >
-                    Dispatch Notice
+                    {sendingReminder ? "Sending..." : "Send Reminder"}
                   </Button>
                 </div>
               </>

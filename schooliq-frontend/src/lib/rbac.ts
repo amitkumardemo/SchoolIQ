@@ -26,6 +26,7 @@ export interface RolePolicy {
 const ALL_SCHOOL_GROUPS = [
   "overview",
   "admissions",
+  "students",
   "academics",
   "staff-hr",
   "attendance",
@@ -42,6 +43,7 @@ const ALL_SCHOOL_GROUPS = [
 const ALL_SCHOOL_PATH_PREFIXES = [
   "/",
   "/admissions",
+  "/students",
   "/academics",
   "/attendance",
   "/staff",
@@ -133,8 +135,8 @@ export const ROLE_POLICIES: Record<SchoolRole, RolePolicy> = {
   FEE_ACCOUNTANT: {
     label: "Fee Cashier & Accountant",
     workspaceSubtitle: "Fee Collection, Dues & Finance Workspace",
-    allowedGroups: ["overview", "finance", "reports"],
-    allowedPathPrefixes: ["/", "/finance", "/reports"],
+    allowedGroups: ["overview", "students", "finance", "reports"],
+    allowedPathPrefixes: ["/", "/students/fees", "/finance", "/reports"],
     visibleKpiIds: ["total-students", "fee-collection", "pending-dues"],
     visibleQuickActions: [],
     canManageUsers: false,
@@ -181,8 +183,8 @@ export const ROLE_POLICIES: Record<SchoolRole, RolePolicy> = {
   STUDENT: {
     label: "Student",
     workspaceSubtitle: "Student Learning & Attendance Portal",
-    allowedGroups: ["overview", "academics", "attendance", "communication"],
-    allowedPathPrefixes: ["/", "/academics", "/attendance", "/communication"],
+    allowedGroups: ["overview", "parent-portal", "academics", "attendance", "communication"],
+    allowedPathPrefixes: ["/", "/portal", "/academics", "/attendance", "/communication"],
     visibleKpiIds: ["today-attendance"],
     visibleQuickActions: [],
     canManageUsers: false,
@@ -193,8 +195,8 @@ export const ROLE_POLICIES: Record<SchoolRole, RolePolicy> = {
   PARENT: {
     label: "Parent / Guardian",
     workspaceSubtitle: "Parent Engagement & Student Updates",
-    allowedGroups: ["overview", "academics", "attendance", "communication", "finance"],
-    allowedPathPrefixes: ["/", "/academics", "/attendance", "/communication", "/finance"],
+    allowedGroups: ["overview", "parent-portal", "academics", "attendance", "communication", "finance"],
+    allowedPathPrefixes: ["/", "/portal", "/academics", "/attendance", "/communication", "/finance"],
     visibleKpiIds: ["today-attendance", "pending-dues"],
     visibleQuickActions: [],
     canManageUsers: false,
@@ -231,6 +233,8 @@ export function isGroupAllowedForRole(
 export const GROUP_MODULE_REQUIREMENTS: Record<string, string[]> = {
   overview: [],
   admissions: ["admissions"],
+  students: ["academics", "sis", "admissions"],
+  "parent-portal": [],
   academics: ["academics", "sis", "timetable", "attendance"],
   attendance: ["academics", "attendance"],
   staff: ["staff"],
@@ -249,6 +253,7 @@ export const GROUP_MODULE_REQUIREMENTS: Record<string, string[]> = {
 
 const PATH_MODULE_REQUIREMENTS: Array<{ prefix: string; modules: string[] }> = [
   { prefix: "/admissions", modules: ["admissions"] },
+  { prefix: "/students", modules: ["academics", "sis", "admissions"] },
   { prefix: "/academics", modules: ["academics", "sis", "timetable", "attendance"] },
   { prefix: "/attendance", modules: ["academics", "attendance"] },
   { prefix: "/staff", modules: ["staff"] },

@@ -1363,6 +1363,16 @@ export class SchoolsService {
         ...(body?.tagline !== undefined
           ? { tagline: typeof body.tagline === 'string' ? body.tagline.trim() || null : null }
           : {}),
+        ...(body?.systemSettings && typeof body.systemSettings === 'object'
+          ? {
+              systemSettings: {
+                ...(existing.systemSettings && typeof existing.systemSettings === 'object'
+                  ? (existing.systemSettings as Record<string, any>)
+                  : {}),
+                ...(body.systemSettings as Record<string, any>),
+              },
+            }
+          : {}),
         ...(cleanSubdomain !== undefined ? { subdomain: cleanSubdomain } : {}),
       },
       include: {

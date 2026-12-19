@@ -170,12 +170,9 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
             )}
           </button>
 
-          {/* Notification Bell Dropdown with Red Dot */}
+          {/* Notification Bell Dropdown */}
           <div className="relative">
             <NotificationDropdown />
-            {isMasterAdminRoute && (
-              <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-red-500 ring-2 ring-white dark:ring-slate-900 pointer-events-none" />
-            )}
           </div>
 
           {/* Profile Dropdown */}

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useMemo } from "react";
+import React, { useCallback, useEffect, useState, useMemo } from "react";
 import {
   Users,
   Search,
@@ -23,31 +23,55 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { AttendanceNav } from "@/components/attendance/AttendanceNav";
+import { StaffQrScannerCard } from "@/components/attendance/staff/StaffQrScannerCard";
+import { TeacherMyAttendanceView } from "@/components/attendance/staff/TeacherMyAttendanceView";
+import { getActiveAuthSession } from "@/services/masterAdminStore";
+import { useToast } from "@/components/ui/Toast";
 import { MOCK_STAFF_ATTENDANCE_LIST } from "@/data/attendance/mockData";
 import { StaffAttendanceEntry, AttendanceStatus } from "@/types/attendance";
 
-const DEPARTMENTS = [
-  "All Departments",
-  "Science",
-  "Mathematics",
-  "Humanities",
-  "Computer Science",
-  "Languages",
-  "Commerce",
-  "Administration",
-  "Physical Education",
-];
-
 export const StaffAttendanceView: React.FC = () => {
-  const [selectedDate, setSelectedDate] = useState("2026-11-05");
+  const { toast } = useToast();
+  const [isTeacherRole, setIsTeacherRole] = useState(false);
+
+  useEffect(() => {
+    const session = getActiveAuthSession();
+    setIsTeacherRole(session?.user?.role === "TEACHER");
+  }, []);
+
+  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [selectedDepartment, setSelectedDepartment] = useState("All Departments");
   const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>("All");
   const [searchQuery, setSearchQuery] = useState("");
 
   const [roster, setRoster] = useState<StaffAttendanceEntry[]>(MOCK_STAFF_ATTENDANCE_LIST);
   const [isSaved, setIsSaved] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
+
+  const departments = useMemo(() => {
+    const unique = Array.from(new Set(roster.map((r) => r.department).filter(Boolean)));
+    return ["All Departments", ...unique.sort()];
+  }, [roster]);
+
+  const loadLiveStaffAttendance = useCallback(async (dateVal: string) => {
+    try {
+      const res = await fetch(`/api/attendance/staff?date=${encodeURIComponent(dateVal)}`, {
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(json?.staff) && json.staff.length > 0) {
+        setRoster(json.staff as StaffAttendanceEntry[]);
+      }
+    } catch {
+      // Keep existing roster on error
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadLiveStaffAttendance(selectedDate);
+  }, [selectedDate, loadLiveStaffAttendance]);
 
   // Filter roster
   const filteredRoster = useMemo(() => {
@@ -133,9 +157,40 @@ export const StaffAttendanceView: React.FC = () => {
     setIsSaved(false);
   };
 
-  const handleSave = () => {
-    setHasUnsavedChanges(false);
-    setIsSaved(true);
+  const handleSave = async () => {
+    const recordsToSave = roster
+      .filter((r) => r.status && (r.status as string) !== "Not Marked")
+      .map((r) => ({
+        membershipId: r.id,
+        status: r.status,
+        checkInTime: r.checkInTime || undefined,
+        checkOutTime: r.checkOutTime || undefined,
+        remarks: r.remarks || undefined,
+      }));
+    if (recordsToSave.length === 0) return;
+    setIsSaving(true);
+    try {
+      const res = await fetch("/api/attendance/staff/mark", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          date: selectedDate,
+          records: recordsToSave,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to save attendance");
+      setHasUnsavedChanges(false);
+      setIsSaved(true);
+      toast({
+        title: `Attendance saved & email notifications queued for ${recordsToSave.length} staff!`,
+        variant: "success",
+      });
+      void loadLiveStaffAttendance(selectedDate);
+    } catch {
+      toast({ title: "Failed to save staff attendance", variant: "danger" });
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const getDeviceIcon = (source?: string) => {
@@ -143,6 +198,10 @@ export const StaffAttendanceView: React.FC = () => {
     if (source?.includes("Thumb")) return <Fingerprint className="w-3.5 h-3.5 text-teal-600 inline mr-1" />;
     return <Radio className="w-3.5 h-3.5 text-slate-400 inline mr-1" />;
   };
+
+  if (isTeacherRole) {
+    return <TeacherMyAttendanceView />;
+  }
 
   return (
     <div className="space-y-6">
@@ -174,7 +233,8 @@ export const StaffAttendanceView: React.FC = () => {
             <Button
               variant="primary"
               size="sm"
-              onClick={handleSave}
+              isLoading={isSaving}
+              onClick={() => void handleSave()}
               leftIcon={<Save className="w-4 h-4" />}
             >
               {isSaved ? "Saved" : "Save Changes"}
@@ -184,6 +244,8 @@ export const StaffAttendanceView: React.FC = () => {
       />
 
       <AttendanceNav />
+
+      <StaffQrScannerCard onPunchSuccess={() => void loadLiveStaffAttendance(selectedDate)} />
 
       {/* KPI Highlights Bar */}
       <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3.5">
@@ -269,7 +331,7 @@ export const StaffAttendanceView: React.FC = () => {
                 onChange={(e) => setSelectedDepartment(e.target.value)}
                 className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-medium text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500"
               >
-                {DEPARTMENTS.map((dept) => (
+                {departments.map((dept) => (
                   <option key={dept} value={dept}>
                     {dept}
                   </option>
@@ -381,7 +443,11 @@ export const StaffAttendanceView: React.FC = () => {
                 </tr>
               ) : (
                 filteredRoster.map((staff) => {
-                  return (
+                  if (isTeacherRole) {
+    return <TeacherMyAttendanceView />;
+  }
+
+  return (
                     <tr
                       key={staff.id}
                       className="hover:bg-slate-50/70 transition-colors"
@@ -466,7 +532,11 @@ export const StaffAttendanceView: React.FC = () => {
                                   ? "HD"
                                   : "OL";
 
-                              return (
+                              if (isTeacherRole) {
+    return <TeacherMyAttendanceView />;
+  }
+
+  return (
                                 <button
                                   key={st}
                                   onClick={() => updateStaffStatus(staff.id, st)}

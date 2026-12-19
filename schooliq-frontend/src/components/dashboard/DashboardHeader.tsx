@@ -128,40 +128,17 @@ export const DashboardHeader: React.FC = () => {
     localStorage.setItem("schooliq_welcome_fx", String(next));
   };
 
+  if (!showWelcomePill) {
+    return null;
+  }
+
   return (
     <div className="flex flex-wrap items-center justify-between gap-2.5 mb-4">
       <div className="flex items-center gap-2">
-        {showWelcomePill && (
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-xs font-semibold text-indigo-700 animate-in fade-in zoom-in-95 duration-200">
-            <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
-            Welcome back, {principalName}!
-          </span>
-        )}
-      </div>
-
-      <div className="flex items-center gap-2">
-        <button
-          type="button"
-          onClick={toggleWelcomeFx}
-          title={
-            welcomeFxEnabled
-              ? "Welcome Voice & Celebration: ON"
-              : "Welcome Voice & Celebration: OFF"
-          }
-          aria-label="Toggle Welcome Voice & Celebration"
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200/80 bg-white px-2.5 py-2 text-xs font-semibold text-slate-600 hover:bg-slate-50 shadow-2xs cursor-pointer transition-colors"
-        >
-          {welcomeFxEnabled ? (
-            <Volume2 className="h-3.5 w-3.5 text-indigo-600" />
-          ) : (
-            <VolumeX className="h-3.5 w-3.5 text-slate-400" />
-          )}
-        </button>
-
-        <div className="inline-flex items-center gap-2 rounded-xl border border-slate-200/80 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs select-none">
-          <Calendar className="h-3.5 w-3.5 text-[#2563EB]" />
-          <span>{currentDateFormatted || "Live Academic Session"}</span>
-        </div>
+        <span className="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200 px-3 py-1 text-xs font-semibold text-indigo-700 animate-in fade-in zoom-in-95 duration-200">
+          <Sparkles className="h-3.5 w-3.5 text-indigo-600" />
+          Welcome back, {principalName}!
+        </span>
       </div>
     </div>
   );

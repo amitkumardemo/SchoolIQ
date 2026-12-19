@@ -1,6 +1,7 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -34,9 +35,18 @@ export const ModuleIconNav: React.FC<ModuleIconNavProps> = ({
   className,
 }) => {
   const pathname = usePathname() || "";
+  const [headerSlot, setHeaderSlot] = useState<HTMLElement | null>(null);
 
-  return (
-    <nav aria-label={ariaLabel} className={cn("mb-5 flex justify-center", className)}>
+  useEffect(() => {
+    const el = document.getElementById("schooliq-page-header-nav-slot");
+    setHeaderSlot(el);
+  }, []);
+
+  const navContent = (
+    <nav
+      aria-label={ariaLabel}
+      className={cn(headerSlot ? "mb-0 flex justify-center" : "mb-5 flex justify-center", className)}
+    >
       <div className="inline-flex flex-wrap items-center justify-center gap-1 rounded-xl border border-slate-200/80 dark:border-[#253456] bg-white dark:bg-[#111B30] p-1 shadow-2xs">
         {items.map((item, idx) => {
           const Icon = item.icon;
@@ -110,4 +120,10 @@ export const ModuleIconNav: React.FC<ModuleIconNavProps> = ({
       </div>
     </nav>
   );
+
+  if (headerSlot) {
+    return createPortal(navContent, headerSlot);
+  }
+
+  return navContent;
 };

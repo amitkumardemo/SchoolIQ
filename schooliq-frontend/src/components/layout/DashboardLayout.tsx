@@ -124,34 +124,38 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       />
 
       {/* Left Sidebar */}
-      <DashboardSidebar
-        isOpen={isSidebarOpen}
-        onClose={handleCloseSidebar}
-        onToggle={handleToggleSidebar}
-        isMobileOpen={isMobileOpen}
-        onCloseMobile={handleCloseMobile}
-      />
+      <div className="print:hidden">
+        <DashboardSidebar
+          isOpen={isSidebarOpen}
+          onClose={handleCloseSidebar}
+          onToggle={handleToggleSidebar}
+          isMobileOpen={isMobileOpen}
+          onCloseMobile={handleCloseMobile}
+        />
+      </div>
 
       {/* Main Content Area */}
       <div
         className={cn(
-          "flex flex-col flex-1 min-w-0 min-h-screen pt-16 overflow-x-clip transition-all duration-300 ease-in-out",
+          "flex flex-col flex-1 min-w-0 min-h-screen pt-16 overflow-x-clip transition-all duration-300 ease-in-out print:pt-0 print:pl-0",
           // Adapts padding based on desktop sidebar expanded (256px) vs mini icon rail (68px)
           isSidebarOpen ? "lg:pl-64" : "lg:pl-[68px]"
         )}
       >
         {/* Fixed App-Style Topbar with working Hamburger toggle */}
-        <DashboardTopbar
-          onToggleSidebar={handleToggleSidebar}
-          isSidebarOpen={isSidebarOpen}
-        />
+        <div className="print:hidden">
+          <DashboardTopbar
+            onToggleSidebar={handleToggleSidebar}
+            isSidebarOpen={isSidebarOpen}
+          />
+        </div>
 
         {/* Dashboard Main View */}
-        <main className="light-scrollbar flex-1 p-4 pb-20 sm:p-5 md:pb-6 lg:p-6 max-w-[1600px] w-full mx-auto">
+        <main className="light-scrollbar flex-1 p-4 pb-20 sm:p-5 md:pb-6 lg:p-6 max-w-[1600px] w-full mx-auto print:p-0 print:max-w-none">
           {!pathname.startsWith("/master-admin") &&
             activeSession?.userType === "MASTER_ADMIN" &&
             isAuthorized && (
-              <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-950 shadow-2xs">
+              <div className="mb-4 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 text-xs text-amber-950 shadow-2xs print:hidden">
                 <div className="flex items-start sm:items-center gap-2.5">
                   <Building2 className="h-4 w-4 text-amber-700 shrink-0 mt-0.5 sm:mt-0" />
                   <p className="leading-relaxed">
@@ -203,7 +207,9 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
           )}
         </main>
       </div>
-      <MobileBottomNav onOpenMenu={handleToggleSidebar} />
+      <div className="print:hidden">
+        <MobileBottomNav onOpenMenu={handleToggleSidebar} />
+      </div>
     </div>
   );
 };

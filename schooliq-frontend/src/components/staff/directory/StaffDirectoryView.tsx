@@ -16,6 +16,7 @@ import {
   Eye,
   GraduationCap,
   Loader2,
+  IdCard,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
@@ -201,6 +202,14 @@ export const StaffDirectoryView: React.FC = () => {
         actions={
           <div className="flex items-center gap-2">
             <Button
+              href="/staff/id-cards"
+              variant="outline"
+              size="sm"
+              leftIcon={<IdCard className="h-3.5 w-3.5" />}
+            >
+              Bulk ID Cards
+            </Button>
+            <Button
               variant="outline"
               size="sm"
               onClick={handleExportCsv}
@@ -298,6 +307,12 @@ export const StaffDirectoryView: React.FC = () => {
               <span>Employees Selected for Bulk Action</span>
             </div>
             <div className="flex items-center gap-2">
+              <Link
+                href={`/staff/id-cards?ids=${encodeURIComponent(selectedEmployees.join(","))}`}
+                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-white border border-blue-200 text-blue-700 hover:bg-blue-100/50"
+              >
+                <IdCard className="h-3.5 w-3.5" /> Print Selected ID Cards
+              </Link>
               <button
                 onClick={handleExportCsv}
                 className="px-2.5 py-1 text-xs font-medium rounded-md bg-white border border-blue-200 text-blue-700 hover:bg-blue-100/50"
@@ -549,6 +564,15 @@ export const StaffDirectoryView: React.FC = () => {
                             leftIcon={<Eye className="h-3 w-3" />}
                           >
                             View
+                          </Button>
+                          <Button
+                            href={`/staff/${emp.id}/id-card`}
+                            variant="outline"
+                            size="sm"
+                            className="h-7 px-2 text-[11px]"
+                            title="Staff ID Card"
+                          >
+                            <IdCard className="h-3 w-3" />
                           </Button>
                           <Button
                             href={`/staff/timetable?teacher=${emp.id}`}

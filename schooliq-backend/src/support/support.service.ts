@@ -450,7 +450,9 @@ export class SupportService {
     const statusFilter = (query?.status || '').trim().toUpperCase();
     const search = (query?.search || '').trim();
 
-    const where: any = {};
+    const where: any = {
+      moduleKey: { not: 'teacher_payroll_doubt' },
+    };
     if (
       statusFilter &&
       ['OPEN', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'].includes(statusFilter)

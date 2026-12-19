@@ -1,40 +1,40 @@
 "use client";
 
 import React from "react";
-import { Users, UserPlus, ArrowUpRight, FileText } from "lucide-react";
+import {
+  Users,
+  UserPlus,
+  IdCard,
+  QrCode,
+  FileSpreadsheet,
+  CalendarDays,
+  Receipt,
+  Mail,
+  ArrowUpRight,
+  KeyRound,
+} from "lucide-react";
 import {
   ModuleIconNav,
   ModuleIconNavItem,
 } from "@/components/ui/ModuleIconNav";
 
 const navItems: ModuleIconNavItem[] = [
-  {
-    label: "Student Directory",
-    href: "/academics/students",
-    icon: Users,
-    exact: true,
-  },
-  {
-    label: "New Registration",
-    href: "/academics/students/new",
-    icon: UserPlus,
-  },
-  {
-    label: "Promotion Workflow",
-    href: "/academics/students/promotion",
-    icon: ArrowUpRight,
-  },
-  {
-    label: "Transfer & TC",
-    href: "/academics/students/transfer",
-    icon: FileText,
-  },
+  { label: "Directory", href: "/students", icon: Users, exact: true },
+  { label: "Add Student", href: "/students/new", icon: UserPlus },
+  { label: "ID Cards", href: "/students/id-cards", icon: IdCard },
+  { label: "Attendance", href: "/students/attendance", icon: QrCode },
+  { label: "Att. Report", href: "/students/attendance/report", icon: FileSpreadsheet },
+  { label: "Leaves", href: "/students/leaves", icon: CalendarDays },
+  { label: "Fee Dues", href: "/students/fees", icon: Receipt },
+  { label: "Messages", href: "/students/messages", icon: Mail },
+  { label: "Promote", href: "/students/promote", icon: ArrowUpRight },
+  { label: "Bulk Login", href: "/students/bulk-login", icon: KeyRound },
 ];
 
 export const StudentsNav: React.FC = () => (
   <ModuleIconNav
     items={navItems}
     ariaLabel="Student management modules"
-    basePath="/academics/students"
+    basePath="/students"
   />
 );

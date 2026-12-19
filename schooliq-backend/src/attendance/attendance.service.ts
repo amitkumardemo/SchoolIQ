@@ -2,10 +2,12 @@ import {
   BadRequestException,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { JwtPayload } from '../auth/jwt.util.js';
+import { EmailProviderService } from '../notifications/email-provider.service.js';
 
 function parseDateOnly(raw?: string): Date {
   const s = (raw || '').trim();
@@ -140,7 +142,74 @@ function isSunday(d: Date): boolean {
 
 @Injectable()
 export class AttendanceService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly emailProvider?: EmailProviderService
+  ) {}
+
+  private async sendStaffAttendanceEmail(params: {
+    tenantId: string;
+    recipientEmail: string;
+    recipientName: string;
+    employeeId: string;
+    date: string;
+    status: string;
+    direction?: 'IN' | 'OUT';
+    checkInTime?: string | null;
+    checkOutTime?: string | null;
+    workMinutes?: number | null;
+    sourceLabel: string;
+  }): Promise<void> {
+    if (!this.emailProvider || !params.recipientEmail) return;
+    try {
+      const tenant = await this.prisma.tenant
+        .findUnique({ where: { id: params.tenantId }, select: { name: true } })
+        .catch(() => null);
+      const schoolName = tenant?.name || 'ANVAYROBO SchoolIQ';
+      const actionTitle =
+        params.direction === 'OUT'
+          ? 'Check-Out Marked'
+          : params.direction === 'IN'
+          ? 'Check-In Marked'
+          : `Attendance Marked (${params.status})`;
+      const workHrs =
+        typeof params.workMinutes === 'number' && params.workMinutes > 0
+          ? `${Math.floor(params.workMinutes / 60)} hrs ${params.workMinutes % 60} mins`
+          : null;
+
+      const html = `
+<div style="font-family:Arial,sans-serif;max-width:560px;margin:20px auto;border:1px solid #E2E8F0;border-radius:14px;overflow:hidden;background:#ffffff;">
+  <div style="background:#081B4B;padding:18px 22px;color:#ffffff;">
+    <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;color:#19D3AE;text-transform:uppercase;">${schoolName}</div>
+    <h2 style="margin:4px 0 0;font-size:18px;">${actionTitle}</h2>
+  </div>
+  <div style="padding:20px 22px;font-size:13px;color:#1E293B;line-height:1.6;">
+    <p style="margin:0 0 12px;">Dear <strong>${params.recipientName}</strong>,</p>
+    <p style="margin:0 0 14px;">Your staff attendance has been recorded with the following details:</p>
+    <table style="width:100%;border-collapse:collapse;background:#F8FAFC;border:1px solid #E2E8F0;border-radius:8px;">
+      <tr><td style="padding:8px 12px;color:#64748B;">Employee ID</td><td style="padding:8px 12px;font-weight:700;font-family:monospace;">${params.employeeId}</td></tr>
+      <tr><td style="padding:8px 12px;color:#64748B;">Date</td><td style="padding:8px 12px;font-weight:600;">${params.date}</td></tr>
+      <tr><td style="padding:8px 12px;color:#64748B;">Status</td><td style="padding:8px 12px;font-weight:700;color:#059669;">${params.status}</td></tr>
+      ${params.checkInTime ? `<tr><td style="padding:8px 12px;color:#64748B;">Check-In</td><td style="padding:8px 12px;font-weight:600;">${params.checkInTime}</td></tr>` : ''}
+      ${params.checkOutTime ? `<tr><td style="padding:8px 12px;color:#64748B;">Check-Out</td><td style="padding:8px 12px;font-weight:600;">${params.checkOutTime}</td></tr>` : ''}
+      ${workHrs ? `<tr><td style="padding:8px 12px;color:#64748B;">Work Duration</td><td style="padding:8px 12px;font-weight:600;">${workHrs}</td></tr>` : ''}
+      <tr><td style="padding:8px 12px;color:#64748B;">Source</td><td style="padding:8px 12px;">${params.sourceLabel}</td></tr>
+    </table>
+  </div>
+  <div style="padding:12px 22px;background:#F8FAFC;border-top:1px solid #E2E8F0;font-size:11px;color:#64748B;text-align:center;">
+    Automated Attendance Confirmation · ${schoolName}
+  </div>
+</div>`.trim();
+
+      await this.emailProvider.sendEmail({
+        to: params.recipientEmail,
+        subject: `${schoolName}: ${actionTitle} (${params.date})`,
+        html,
+      });
+    } catch {
+      // Never block attendance marking if email fails
+    }
+  }
 
   // -----------------------------------------------------------------------
   // Classes / roster / marking / summary (existing academic core)
@@ -687,6 +756,7 @@ export class AttendanceService {
         id: true,
         role: true,
         designation: true,
+        assignedScope: true,
         user: { select: { id: true, name: true, email: true, image: true } },
       },
     });
@@ -843,7 +913,243 @@ export class AttendanceService {
       },
     });
 
+    // Send non-blocking email confirmation to each marked staff member
+    const membershipIds = body.records.map((r) => r.membershipId);
+    const markedMemberships = await this.prisma.tenantMembership.findMany({
+      where: { tenantId, id: { in: membershipIds } },
+      select: {
+        id: true,
+        assignedScope: true,
+        user: { select: { name: true, email: true } },
+      },
+    });
+    const memberById = new Map(markedMemberships.map((m) => [m.id, m]));
+    for (const rec of body.records) {
+      const member = memberById.get(rec.membershipId);
+      if (!member?.user?.email) continue;
+      const scope = (member.assignedScope as Record<string, any>) || {};
+      const empId = String(scope.employeeId || '').trim() || employeeCode(member.id);
+      void this.sendStaffAttendanceEmail({
+        tenantId,
+        recipientEmail: member.user.email,
+        recipientName: member.user.name || member.user.email,
+        employeeId: empId,
+        date: isoDate(targetDate),
+        status: STATUS_LABEL[statusEnum(rec.status)] || rec.status,
+        checkInTime: rec.checkInTime?.trim() || null,
+        checkOutTime: rec.checkOutTime?.trim() || null,
+        sourceLabel: 'Admin Attendance Register',
+      });
+    }
+
     return { success: true, savedCount: body.records.length, date: isoDate(targetDate) };
+  }
+
+  async getMyStaffAttendance(tenantId: string, actor: JwtPayload, monthParam?: string) {
+    const { year, month, start, end } = parseMonth(monthParam);
+    const membership = await this.prisma.tenantMembership.findFirst({
+      where: { tenantId, userId: actor.sub, isActive: true },
+      select: {
+        id: true,
+        role: true,
+        designation: true,
+        assignedScope: true,
+        user: { select: { name: true, email: true } },
+      },
+    });
+    if (!membership) {
+      throw new NotFoundException('Active staff membership not found for this user.');
+    }
+
+    const scope = (membership.assignedScope as Record<string, any>) || {};
+    const empId = String(scope.employeeId || '').trim() || employeeCode(membership.id);
+    const department =
+      String(scope.department || '').trim() ||
+      departmentFor(membership.role, membership.designation);
+
+    const today = parseDateOnly(undefined);
+    const [records, todayRecord] = await Promise.all([
+      this.prisma.staffAttendance.findMany({
+        where: {
+          tenantId,
+          membershipId: membership.id,
+          date: { gte: start, lt: end },
+        },
+        orderBy: { date: 'desc' },
+      }),
+      this.prisma.staffAttendance.findUnique({
+        where: {
+          tenantId_membershipId_date: {
+            tenantId,
+            membershipId: membership.id,
+            date: today,
+          },
+        },
+      }),
+    ]);
+
+    const present = records.filter((r) => r.status === 'PRESENT').length;
+    const late = records.filter((r) => r.status === 'LATE').length;
+    const absent = records.filter((r) => r.status === 'ABSENT').length;
+    const halfDay = records.filter((r) => r.status === 'HALF_DAY').length;
+    const onLeave = records.filter((r) => r.status === 'ON_LEAVE').length;
+    const totalDays = records.length;
+    const percentage =
+      totalDays > 0
+        ? Number((((present + late + halfDay * 0.5) / totalDays) * 100).toFixed(1))
+        : 0;
+
+    return {
+      success: true,
+      month: `${year}-${String(month).padStart(2, '0')}`,
+      profile: {
+        membershipId: membership.id,
+        employeeId: empId,
+        name: membership.user?.name || membership.user?.email || 'Teacher',
+        email: membership.user?.email || '',
+        role: membership.role,
+        designation: membership.designation || ROLE_LABEL[membership.role] || 'Teacher',
+        department,
+      },
+      today: {
+        date: isoDate(today),
+        status: todayRecord ? STATUS_LABEL[todayRecord.status] : 'Not Marked',
+        checkInTime: todayRecord?.checkInTime || '',
+        checkOutTime: todayRecord?.checkOutTime || '',
+        workHours: todayRecord?.workMinutes
+          ? `${Math.floor(todayRecord.workMinutes / 60)} hrs ${todayRecord.workMinutes % 60} mins`
+          : '',
+      },
+      summary: {
+        totalDays,
+        present,
+        late,
+        absent,
+        halfDay,
+        onLeave,
+        percentage,
+      },
+      records: records.map((r) => ({
+        id: r.id,
+        date: isoDate(r.date),
+        status: STATUS_LABEL[r.status] || r.status,
+        checkInTime: r.checkInTime || '—',
+        checkOutTime: r.checkOutTime || '—',
+        workHours: r.workMinutes
+          ? `${Math.floor(r.workMinutes / 60)}h ${r.workMinutes % 60}m`
+          : '—',
+        source:
+          r.source === 'BIOMETRIC'
+            ? 'QR ID Card / Terminal'
+            : r.source === 'STAFF_PORTAL'
+            ? 'Staff Portal'
+            : 'Admin Manual',
+        remarks: r.remarks || '',
+      })),
+    };
+  }
+
+  async getStaffMonthlyReport(
+    tenantId: string,
+    query: { month?: string; role?: string; department?: string }
+  ) {
+    const { year, month, start, end } = parseMonth(query?.month);
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const memberships = await this.getStaffMemberships(tenantId);
+    const ids = memberships.map((m) => m.id);
+
+    const [monthRecords, todayRecords] = await Promise.all([
+      ids.length
+        ? this.prisma.staffAttendance.findMany({
+            where: {
+              tenantId,
+              membershipId: { in: ids },
+              date: { gte: start, lt: end },
+            },
+          })
+        : Promise.resolve([]),
+      ids.length
+        ? this.prisma.staffAttendance.findMany({
+            where: {
+              tenantId,
+              membershipId: { in: ids },
+              date: parseDateOnly(undefined),
+            },
+          })
+        : Promise.resolve([]),
+    ]);
+
+    const byMemberAndDay = new Map<string, string>();
+    for (const r of monthRecords) {
+      const day = r.date.getUTCDate();
+      const code =
+        r.status === 'PRESENT'
+          ? 'P'
+          : r.status === 'LATE'
+          ? 'L'
+          : r.status === 'HALF_DAY'
+          ? 'H'
+          : r.status === 'ON_LEAVE'
+          ? 'LV'
+          : 'A';
+      byMemberAndDay.set(`${r.membershipId}:${day}`, code);
+    }
+
+    let staffRows = memberships.map((m, idx) => {
+      const scope = (m.assignedScope as Record<string, any>) || {};
+      const empId = String(scope.employeeId || '').trim() || `EMP-${String(idx + 1).padStart(4, '0')}`;
+      const dept =
+        String(scope.department || '').trim() ||
+        departmentFor(m.role, m.designation);
+      const days: Record<number, string> = {};
+      for (let d = 1; d <= daysInMonth; d++) {
+        const dt = new Date(Date.UTC(year, month - 1, d));
+        const val = byMemberAndDay.get(`${m.id}:${d}`);
+        if (val) {
+          days[d] = val;
+        } else if (dt.getUTCDay() === 0) {
+          days[d] = 'H';
+        }
+      }
+      return {
+        membershipId: m.id,
+        employeeId: empId,
+        name: m.user?.name || m.user?.email || 'Staff Member',
+        role: m.designation || ROLE_LABEL[m.role] || m.role,
+        roleCode: m.role,
+        department: dept,
+        days,
+      };
+    });
+
+    if (query?.role && query.role !== 'ALL') {
+      staffRows = staffRows.filter((s) => s.roleCode === query.role);
+    }
+    if (query?.department && query.department !== 'ALL') {
+      staffRows = staffRows.filter((s) => s.department === query.department);
+    }
+
+    const todayPresent = todayRecords.filter((r) => r.status === 'PRESENT').length;
+    const todayLate = todayRecords.filter((r) => r.status === 'LATE').length;
+    const todayLeave = todayRecords.filter((r) => r.status === 'ON_LEAVE').length;
+    const todayAbsent = Math.max(0, memberships.length - todayPresent - todayLate - todayLeave);
+
+    return {
+      success: true,
+      month: `${year}-${String(month).padStart(2, '0')}`,
+      year,
+      monthNumber: month,
+      daysInMonth,
+      todayOverview: {
+        totalStaff: memberships.length,
+        present: todayPresent,
+        late: todayLate,
+        absent: todayAbsent,
+        holiday: 0,
+        leaves: todayLeave,
+      },
+      staff: staffRows,
+    };
   }
 
   // -----------------------------------------------------------------------
@@ -2163,7 +2469,7 @@ export class AttendanceService {
     };
   }
 
-  async addHoliday(tenantId: string, body: Record<string, any>) {
+  async addHoliday(tenantId: string, body: Record<string, any>, actor?: JwtPayload) {
     const date = parseDateOnly(body?.date);
     const name = String(body?.name || '').trim();
     if (!name) throw new BadRequestException('name is required.');
@@ -2176,6 +2482,26 @@ export class AttendanceService {
       update: { name, type: type as any, description: body?.description || null },
       create: { tenantId, date, name, type: type as any, description: body?.description || null },
     });
+
+    await this.prisma.auditLog
+      .create({
+        data: {
+          tenantId,
+          userId: actor?.sub || null,
+          action: 'SCHOOL_HOLIDAY_DECLARED',
+          resource: 'AttendanceHoliday',
+          details: {
+            holidayId: holiday.id,
+            date: isoDate(holiday.date),
+            name: holiday.name,
+            type: holiday.type,
+            broadcastToStaff: true,
+            broadcastToParents: true,
+          },
+        },
+      })
+      .catch(() => {});
+
     return {
       success: true,
       holiday: {
@@ -2492,10 +2818,14 @@ export class AttendanceService {
   }
 
   async kioskPunch(tenantId: string, actor: JwtPayload, body: Record<string, any>) {
-    const code = String(body?.code || body?.admissionNo || '')
+    const rawCode = String(body?.code || body?.admissionNo || '')
       .replace(/[\r\n\t]+/g, '')
       .trim();
-    if (!code) throw new BadRequestException('Student admission number / code is required.');
+    if (!rawCode) throw new BadRequestException('Student admission number / code is required.');
+
+    const code = rawCode.startsWith('sqiqstudent.')
+      ? rawCode.slice('sqiqstudent.'.length).trim()
+      : rawCode;
 
     const isQrToken = code.startsWith('sqiq1.');
     const qrTokenHash = isQrToken ? createHash('sha256').update(code).digest('hex') : null;
@@ -2525,7 +2855,153 @@ export class AttendanceService {
         section: { select: { name: true, class: { select: { name: true } } } },
       },
     });
-    if (!student) throw new NotFoundException(`No active student found for code "${code}".`);
+    if (!student) {
+      // Check if code belongs to a Staff ID Card QR (sqiqstaff.<membershipId> or EMP-XXXX)
+      const staffMembershipId = code.startsWith('sqiqstaff.')
+        ? code.slice('sqiqstaff.'.length).trim()
+        : null;
+
+      const staffList = await this.prisma.tenantMembership.findMany({
+        where: {
+          tenantId,
+          isActive: true,
+          role: { not: 'PLATFORM_SUPER_ADMIN' },
+          ...(staffMembershipId ? { id: staffMembershipId } : {}),
+        },
+        orderBy: { createdAt: 'desc' },
+        select: {
+          id: true,
+          role: true,
+          designation: true,
+          assignedScope: true,
+          user: { select: { id: true, name: true, email: true } },
+        },
+      });
+
+      const targetLower = code.toLowerCase();
+      const matchedStaffIndex = staffMembershipId
+        ? staffList.length > 0
+          ? 0
+          : -1
+        : staffList.findIndex((m, idx) => {
+            const scope = (m.assignedScope as Record<string, any>) || {};
+            const scopeEmpId = String(scope.employeeId || '').toLowerCase();
+            const genEmpId = `emp-${String(idx + 1).padStart(4, '0')}`;
+            return (
+              m.id.toLowerCase() === targetLower ||
+              scopeEmpId === targetLower ||
+              genEmpId === targetLower
+            );
+          });
+
+      if (matchedStaffIndex !== -1) {
+        const staffMember = staffList[matchedStaffIndex];
+        const scope = (staffMember.assignedScope as Record<string, any>) || {};
+        const empCode =
+          String(scope.employeeId || '').trim() ||
+          `EMP-${String(matchedStaffIndex + 1).padStart(4, '0')}`;
+        const department =
+          String(scope.department || '').trim() ||
+          departmentFor(staffMember.role, staffMember.designation);
+
+        const today = parseDateOnly(undefined);
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const nowTime = `${hh}:${mm}`;
+
+        const existingRec = await this.prisma.staffAttendance.findUnique({
+          where: {
+            tenantId_membershipId_date: {
+              tenantId,
+              membershipId: staffMember.id,
+              date: today,
+            },
+          },
+        });
+
+        let direction: 'IN' | 'OUT' = 'IN';
+        let alreadyMarked = false;
+        let checkInOutTime = nowTime;
+        let computedWorkMinutes: number | null = null;
+
+        if (!existingRec) {
+          await this.prisma.staffAttendance.create({
+            data: {
+              tenantId,
+              membershipId: staffMember.id,
+              date: today,
+              status: 'PRESENT',
+              checkInTime: nowTime,
+              source: 'BIOMETRIC',
+              remarks: 'QR ID Card Check-In',
+              editedBy: actor.sub,
+            },
+          });
+        } else if (existingRec.checkInTime && !existingRec.checkOutTime) {
+          direction = 'OUT';
+          const [inH, inM] = existingRec.checkInTime.split(':').map(Number);
+          computedWorkMinutes =
+            Number.isFinite(inH) && Number.isFinite(inM)
+              ? Math.max(0, now.getHours() * 60 + now.getMinutes() - (inH * 60 + inM))
+              : existingRec.workMinutes;
+          await this.prisma.staffAttendance.update({
+            where: { id: existingRec.id },
+            data: {
+              checkOutTime: nowTime,
+              workMinutes: computedWorkMinutes,
+              remarks: 'QR ID Card Check-Out',
+              editedBy: actor.sub,
+            },
+          });
+        } else {
+          alreadyMarked = true;
+          direction = existingRec.checkOutTime ? 'OUT' : 'IN';
+          checkInOutTime = existingRec.checkOutTime || existingRec.checkInTime || nowTime;
+        }
+
+        if (!alreadyMarked && staffMember.user?.email) {
+          void this.sendStaffAttendanceEmail({
+            tenantId,
+            recipientEmail: staffMember.user.email,
+            recipientName: staffMember.user.name || staffMember.user.email,
+            employeeId: empCode,
+            date: isoDate(today),
+            status: 'Present',
+            direction,
+            checkInTime: direction === 'IN' ? checkInOutTime : existingRec?.checkInTime,
+            checkOutTime: direction === 'OUT' ? checkInOutTime : null,
+            workMinutes: computedWorkMinutes,
+            sourceLabel: 'QR ID Card Scanner',
+          });
+        }
+
+        return {
+          success: true,
+          entityType: 'STAFF',
+          direction,
+          status: 'PRESENT',
+          alreadyMarked,
+          student: {
+            id: staffMember.id,
+            fullName: staffMember.user?.name || staffMember.user?.email || 'Staff Member',
+            admissionNo: empCode,
+            className: staffMember.designation || staffMember.role,
+            sectionName: department,
+            photoUrl: typeof scope.avatarUrl === 'string' ? scope.avatarUrl : null,
+          },
+          staff: {
+            membershipId: staffMember.id,
+            employeeId: empCode,
+            fullName: staffMember.user?.name || staffMember.user?.email || 'Staff Member',
+            designation: staffMember.designation || staffMember.role,
+            department,
+          },
+        };
+      }
+
+      throw new NotFoundException(`No active student or staff found for code "${code}".`);
+    }
     if (isQrToken && student.qrTokenRevoked) {
       throw new BadRequestException('This student QR ID token has been revoked. Please rotate QR.');
     }
@@ -2725,5 +3201,1087 @@ export class AttendanceService {
         confidenceScore: body?.confidenceScore ?? undefined,
       },
     };
+  }
+
+  // -----------------------------------------------------------------------
+  // Enterprise Staff Payroll Engine & Advance Salary
+  // -----------------------------------------------------------------------
+
+  private async getTenantPayrollState(tenantId: string): Promise<{
+    advances: Array<{
+      id: string;
+      membershipId: string;
+      employeeId: string;
+      staffName: string;
+      designation: string;
+      amount: number;
+      reason: string;
+      issueDate: string;
+      deductMonth: string;
+      status: 'Pending Recovery' | 'Recovered';
+    }>;
+    paidMap: Record<string, { paid: boolean; paidAt?: string; paidBy?: string }>;
+  }> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings =
+      tenant?.systemSettings && typeof tenant.systemSettings === 'object'
+        ? (tenant.systemSettings as Record<string, any>)
+        : {};
+    return {
+      advances: Array.isArray(settings.advanceSalaries) ? settings.advanceSalaries : [],
+      paidMap:
+        settings.payrollPaidMap && typeof settings.payrollPaidMap === 'object'
+          ? settings.payrollPaidMap
+          : {},
+    };
+  }
+
+  private async saveTenantPayrollState(
+    tenantId: string,
+    patch: {
+      advances?: any[];
+      paidMap?: Record<string, any>;
+    }
+  ): Promise<void> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings =
+      tenant?.systemSettings && typeof tenant.systemSettings === 'object'
+        ? (tenant.systemSettings as Record<string, any>)
+        : {};
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        systemSettings: {
+          ...settings,
+          ...(patch.advances !== undefined ? { advanceSalaries: patch.advances } : {}),
+          ...(patch.paidMap !== undefined ? { payrollPaidMap: patch.paidMap } : {}),
+        },
+      },
+    });
+  }
+
+  async getStaffPayroll(tenantId: string, monthParam?: string) {
+    const { year, month, start, end } = parseMonth(monthParam);
+    const monthKey = `${year}-${String(month).padStart(2, '0')}`;
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+
+    const [memberships, holidays, state] = await Promise.all([
+      this.getStaffMemberships(tenantId),
+      this.prisma.attendanceHoliday.findMany({
+        where: {
+          tenantId,
+          date: { gte: start, lt: end },
+        },
+        orderBy: { date: 'asc' },
+      }),
+      this.getTenantPayrollState(tenantId),
+    ]);
+
+    const ids = memberships.map((m) => m.id);
+    const monthRecords = ids.length
+      ? await this.prisma.staffAttendance.findMany({
+          where: {
+            tenantId,
+            membershipId: { in: ids },
+            date: { gte: start, lt: end },
+          },
+        })
+      : [];
+
+    // Count Sundays + declared School Holidays (without double-counting if holiday falls on Sunday)
+    const holidayDaySet = new Set<number>();
+    const sundayDaySet = new Set<number>();
+    for (let d = 1; d <= daysInMonth; d++) {
+      if (new Date(Date.UTC(year, month - 1, d)).getUTCDay() === 0) {
+        sundayDaySet.add(d);
+      }
+    }
+    for (const h of holidays) {
+      holidayDaySet.add(h.date.getUTCDate());
+    }
+    const nonWorkingPaidDays = new Set([...sundayDaySet, ...holidayDaySet]).size;
+
+    const recordsByMember = new Map<string, typeof monthRecords>();
+    for (const r of monthRecords) {
+      const list = recordsByMember.get(r.membershipId) || [];
+      list.push(r);
+      recordsByMember.set(r.membershipId, list);
+    }
+
+    const pendingAdvances = state.advances.filter(
+      (a) => a.deductMonth === monthKey && a.status === 'Pending Recovery'
+    );
+
+    const rows = memberships.map((m, idx) => {
+      const scope = (m.assignedScope as Record<string, any>) || {};
+      const empId =
+        String(scope.employeeId || '').trim() || `EMP-${String(idx + 1).padStart(4, '0')}`;
+      const designation = m.designation || ROLE_LABEL[m.role] || m.role;
+      const department =
+        String(scope.department || '').trim() || departmentFor(m.role, m.designation);
+      const baseSalary =
+        typeof scope.baseSalary === 'number' && scope.baseSalary > 0
+          ? scope.baseSalary
+          : 30000;
+
+      const perDayRate = baseSalary / daysInMonth;
+      const recs = recordsByMember.get(m.id) || [];
+
+      let presentDays = 0;
+      let lateDays = 0;
+      let halfDays = 0;
+      let paidLeaveDays = 0;
+      let absentDays = 0;
+
+      for (const r of recs) {
+        const dayNum = r.date.getUTCDate();
+        const isPaidHoliday = sundayDaySet.has(dayNum) || holidayDaySet.has(dayNum);
+        if (isPaidHoliday) continue; // Sundays & School Holidays are already counted in nonWorkingPaidDays
+        if (r.status === 'PRESENT') presentDays += 1;
+        else if (r.status === 'LATE') lateDays += 1;
+        else if (r.status === 'HALF_DAY') halfDays += 1;
+        else if (r.status === 'ON_LEAVE') paidLeaveDays += 1;
+        else if (r.status === 'ABSENT') absentDays += 1;
+      }
+
+      const accountedWorkingDays =
+        presentDays + lateDays + halfDays + paidLeaveDays + absentDays;
+      const totalWorkingDaysInMonth = Math.max(0, daysInMonth - nonWorkingPaidDays);
+      const unmarkedDays = Math.max(0, totalWorkingDaysInMonth - accountedWorkingDays);
+
+      const paidDays =
+        presentDays + lateDays + halfDays * 0.5 + paidLeaveDays + nonWorkingPaidDays;
+      const deductibleDays = absentDays + halfDays * 0.5 + unmarkedDays;
+
+      const earnedSalary =
+        paidDays >= daysInMonth
+          ? baseSalary
+          : Math.round(paidDays * perDayRate);
+      const absenceDeduction = Math.max(0, baseSalary - earnedSalary);
+      const advanceDeduction = pendingAdvances
+        .filter((a) => a.membershipId === m.id)
+        .reduce((sum, a) => sum + Number(a.amount || 0), 0);
+      const netPayable = Math.max(0, earnedSalary - advanceDeduction);
+      const paidInfo = state.paidMap[`${monthKey}:${m.id}`];
+
+      return {
+        membershipId: m.id,
+        userId: m.user?.id || '',
+        employeeId: empId,
+        name: m.user?.name || m.user?.email || 'Staff Member',
+        email: m.user?.email || '',
+        designation,
+        department,
+        baseSalary,
+        daysInMonth,
+        perDayRate: Number(perDayRate.toFixed(2)),
+        sundaysCount: sundayDaySet.size,
+        schoolHolidaysCount: holidayDaySet.size,
+        paidNonWorkingDays: nonWorkingPaidDays,
+        presentDays,
+        lateDays,
+        halfDays,
+        paidLeaveDays,
+        absentDays,
+        unmarkedDays,
+        paidDays,
+        earnedSalary,
+        deductibleDays,
+        absenceDeduction,
+        advanceDeduction,
+        netPayable,
+        isPaid: Boolean(paidInfo?.paid),
+        paidAt: paidInfo?.paidAt || null,
+      };
+    });
+
+    return {
+      success: true,
+      month: monthKey,
+      daysInMonth,
+      sundaysCount: sundayDaySet.size,
+      schoolHolidaysCount: holidayDaySet.size,
+      holidays: holidays.map((h) => ({
+        id: h.id,
+        date: isoDate(h.date),
+        name: h.name,
+        type: h.type,
+      })),
+      staff: rows,
+    };
+  }
+
+  async getMyStaffPayroll(tenantId: string, actor: JwtPayload, monthParam?: string) {
+    const payroll = await this.getStaffPayroll(tenantId, monthParam);
+    const mine =
+      payroll.staff.find(
+        (s) =>
+          s.userId === actor.sub ||
+          (actor.email && s.email.toLowerCase() === actor.email.toLowerCase())
+      ) || null;
+    if (!mine) {
+      throw new NotFoundException('Staff payroll record not found for current user.');
+    }
+    return {
+      success: true,
+      month: payroll.month,
+      daysInMonth: payroll.daysInMonth,
+      sundaysCount: payroll.sundaysCount,
+      schoolHolidaysCount: payroll.schoolHolidaysCount,
+      holidays: payroll.holidays,
+      payroll: mine,
+    };
+  }
+
+  async getStaffPayrollHistory(
+    tenantId: string,
+    membershipId: string,
+    monthsParam?: number,
+    endMonthParam?: string
+  ) {
+    const count = Math.min(12, Math.max(1, Number(monthsParam) || 5));
+    const { year, month } = parseMonth(endMonthParam);
+    const monthKeys: string[] = [];
+    for (let i = count - 1; i >= 0; i--) {
+      const dt = new Date(Date.UTC(year, month - 1 - i, 1));
+      const y = dt.getUTCFullYear();
+      const m = String(dt.getUTCMonth() + 1).padStart(2, '0');
+      monthKeys.push(`${y}-${m}`);
+    }
+
+    const monthlyResults = await Promise.all(
+      monthKeys.map((mKey) => this.getStaffPayroll(tenantId, mKey))
+    );
+
+    const history = monthlyResults.map((res) => {
+      const row = res.staff.find((s) => s.membershipId === membershipId) || null;
+      return {
+        month: res.month,
+        daysInMonth: res.daysInMonth,
+        sundaysCount: res.sundaysCount,
+        schoolHolidaysCount: res.schoolHolidaysCount,
+        holidays: res.holidays,
+        ...(row || {}),
+      };
+    });
+
+    const latestRow = monthlyResults[monthlyResults.length - 1]?.staff.find(
+      (s) => s.membershipId === membershipId
+    );
+    if (!latestRow) {
+      throw new NotFoundException('Staff member not found for payroll history.');
+    }
+
+    return {
+      success: true,
+      staff: {
+        membershipId: latestRow.membershipId,
+        employeeId: latestRow.employeeId,
+        name: latestRow.name,
+        email: latestRow.email,
+        designation: latestRow.designation,
+        department: latestRow.department,
+        baseSalary: latestRow.baseSalary,
+      },
+      history,
+    };
+  }
+
+  async getMyStaffPayrollHistory(
+    tenantId: string,
+    actor: JwtPayload,
+    monthsParam?: number,
+    endMonthParam?: string
+  ) {
+    const current = await this.getMyStaffPayroll(tenantId, actor, endMonthParam);
+    return this.getStaffPayrollHistory(
+      tenantId,
+      current.payroll.membershipId,
+      monthsParam,
+      endMonthParam
+    );
+  }
+
+  async toggleStaffPayrollPaid(
+    tenantId: string,
+    actor: JwtPayload,
+    body: { month?: string; membershipId?: string; paid?: boolean }
+  ) {
+    const monthKey = (body?.month || '').trim();
+    const membershipId = (body?.membershipId || '').trim();
+    if (!monthKey || !membershipId) {
+      throw new BadRequestException('month and membershipId are required.');
+    }
+    const state = await this.getTenantPayrollState(tenantId);
+    const key = `${monthKey}:${membershipId}`;
+    const nextPaid = body?.paid !== undefined ? Boolean(body.paid) : !state.paidMap[key]?.paid;
+    const nextPaidMap = {
+      ...state.paidMap,
+      [key]: {
+        paid: nextPaid,
+        paidAt: nextPaid ? new Date().toISOString() : undefined,
+        paidBy: actor.email || actor.sub,
+      },
+    };
+    await this.saveTenantPayrollState(tenantId, { paidMap: nextPaidMap });
+    return { success: true, key, isPaid: nextPaid };
+  }
+
+  async listAdvanceSalaries(tenantId: string) {
+    const state = await this.getTenantPayrollState(tenantId);
+    return { success: true, records: state.advances };
+  }
+
+  async createAdvanceSalary(
+    tenantId: string,
+    actor: JwtPayload,
+    body: {
+      membershipId?: string;
+      amount?: number;
+      reason?: string;
+      deductMonth?: string;
+    }
+  ) {
+    const membershipId = (body?.membershipId || '').trim();
+    const amount = Number(body?.amount || 0);
+    if (!membershipId || !Number.isFinite(amount) || amount <= 0) {
+      throw new BadRequestException('Valid membershipId and amount > 0 are required.');
+    }
+
+    const member = await this.prisma.tenantMembership.findFirst({
+      where: { id: membershipId, tenantId, isActive: true },
+      select: {
+        id: true,
+        role: true,
+        designation: true,
+        assignedScope: true,
+        user: { select: { name: true, email: true } },
+      },
+    });
+    if (!member) {
+      throw new NotFoundException('Staff member not found in this school.');
+    }
+
+    const scope = (member.assignedScope as Record<string, any>) || {};
+    const empId = String(scope.employeeId || '').trim() || employeeCode(member.id);
+    const now = new Date();
+    const defaultMonth = `${now.getUTCFullYear()}-${String(now.getUTCMonth() + 1).padStart(2, '0')}`;
+
+    const newRec = {
+      id: `adv-${Date.now()}`,
+      membershipId: member.id,
+      employeeId: empId,
+      staffName: member.user?.name || member.user?.email || 'Staff Member',
+      designation: member.designation || ROLE_LABEL[member.role] || member.role,
+      amount: Math.round(amount),
+      reason: (body?.reason || '').trim() || 'Personal Advance',
+      issueDate: isoDate(parseDateOnly(undefined)),
+      deductMonth: (body?.deductMonth || defaultMonth).trim(),
+      status: 'Pending Recovery' as const,
+      issuedBy: actor.email || actor.sub,
+    };
+
+    const state = await this.getTenantPayrollState(tenantId);
+    const nextAdvances = [newRec, ...state.advances];
+    await this.saveTenantPayrollState(tenantId, { advances: nextAdvances });
+    return { success: true, record: newRec };
+  }
+
+  async updateAdvanceSalary(
+    tenantId: string,
+    id: string,
+    body: { status?: 'Pending Recovery' | 'Recovered' }
+  ) {
+    const state = await this.getTenantPayrollState(tenantId);
+    const nextAdvances = state.advances.map((a) =>
+      a.id === id
+        ? {
+            ...a,
+            status:
+              body?.status === 'Recovered' || body?.status === 'Pending Recovery'
+                ? body.status
+                : a.status === 'Pending Recovery'
+                ? ('Recovered' as const)
+                : ('Pending Recovery' as const),
+          }
+        : a
+    );
+    await this.saveTenantPayrollState(tenantId, { advances: nextAdvances });
+    return { success: true };
+  }
+
+  async deleteAdvanceSalary(tenantId: string, id: string) {
+    const state = await this.getTenantPayrollState(tenantId);
+    const nextAdvances = state.advances.filter((a) => a.id !== id);
+    await this.saveTenantPayrollState(tenantId, { advances: nextAdvances });
+    return { success: true };
+  }
+
+  // -----------------------------------------------------------------------
+  // Staff Leave Requests & Balances (persisted in Tenant.systemSettings)
+  // -----------------------------------------------------------------------
+
+  private async getTenantStaffLeaves(tenantId: string): Promise<Array<Record<string, any>>> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings = (tenant?.systemSettings as Record<string, any>) || {};
+    return Array.isArray(settings.staffLeaves) ? settings.staffLeaves : [];
+  }
+
+  private async saveTenantStaffLeaves(tenantId: string, leaves: Array<Record<string, any>>) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings = (tenant?.systemSettings as Record<string, any>) || {};
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        systemSettings: {
+          ...settings,
+          staffLeaves: leaves,
+        } as any,
+      },
+    });
+  }
+
+  async listStaffLeaves(tenantId: string) {
+    const [requests, memberships] = await Promise.all([
+      this.getTenantStaffLeaves(tenantId),
+      this.getStaffMemberships(tenantId),
+    ]);
+
+    const staff = memberships.map((m, idx) => {
+      const scope = (m.assignedScope as Record<string, any>) || {};
+      const employeeId =
+        String(scope.employeeId || '').trim() || `EMP-${String(idx + 1).padStart(4, '0')}`;
+      return {
+        membershipId: m.id,
+        userId: m.user?.id || '',
+        employeeId,
+        name: m.user?.name || m.user?.email || 'Staff Member',
+        email: m.user?.email || '',
+        designation: m.designation || ROLE_LABEL[m.role] || m.role,
+        department:
+          String(scope.department || '').trim() || departmentFor(m.role, m.designation),
+        avatarUrl: typeof scope.avatarUrl === 'string' ? scope.avatarUrl : '',
+      };
+    });
+
+    const todayIso = isoDate(parseDateOnly(undefined));
+    const currentMonth = todayIso.slice(0, 7);
+
+    const pending = requests.filter((r) => r.status === 'Pending').length;
+    const approvedThisMonth = requests.filter(
+      (r) =>
+        r.status === 'Approved' &&
+        (String(r.reviewedOn || r.startDate || '').startsWith(currentMonth))
+    ).length;
+    const onLeaveToday = requests.filter(
+      (r) =>
+        r.status === 'Approved' &&
+        String(r.startDate || '') <= todayIso &&
+        String(r.endDate || '') >= todayIso
+    ).length;
+
+    return {
+      success: true,
+      requests,
+      staff,
+      counts: {
+        total: requests.length,
+        pending,
+        approvedThisMonth,
+        onLeaveToday,
+      },
+    };
+  }
+
+  async createStaffLeave(
+    tenantId: string,
+    actor: JwtPayload,
+    body: {
+      membershipId?: string;
+      leaveType?: string;
+      startDate?: string;
+      endDate?: string;
+      reason?: string;
+    }
+  ) {
+    const memberships = await this.getStaffMemberships(tenantId);
+    const targetMembershipId = (body?.membershipId || '').trim();
+    const member =
+      (targetMembershipId
+        ? memberships.find((m) => m.id === targetMembershipId)
+        : memberships.find(
+            (m) =>
+              m.user?.id === actor.sub ||
+              (actor.email && m.user?.email?.toLowerCase() === actor.email.toLowerCase())
+          )) || null;
+
+    if (!member) {
+      throw new NotFoundException('Staff member not found for leave application.');
+    }
+
+    const start = parseDateOnly(body?.startDate);
+    const end = parseDateOnly(body?.endDate || body?.startDate);
+    if (end.getTime() < start.getTime()) {
+      throw new BadRequestException('End date cannot be before start date.');
+    }
+    const reason = String(body?.reason || '').trim();
+    if (!reason) {
+      throw new BadRequestException('Reason is required.');
+    }
+
+    const totalDays = Math.max(
+      1,
+      Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1
+    );
+    const scope = (member.assignedScope as Record<string, any>) || {};
+    const empId = String(scope.employeeId || '').trim() || employeeCode(member.id);
+    const dept =
+      String(scope.department || '').trim() || departmentFor(member.role, member.designation);
+
+    const newReq = {
+      id: `LR-${Date.now()}`,
+      membershipId: member.id,
+      employeeId: empId,
+      employeeName: member.user?.name || member.user?.email || 'Staff Member',
+      designation: member.designation || ROLE_LABEL[member.role] || member.role,
+      department: dept,
+      avatarUrl: typeof scope.avatarUrl === 'string' ? scope.avatarUrl : '',
+      leaveType: String(body?.leaveType || 'Casual Leave').trim(),
+      startDate: isoDate(start),
+      endDate: isoDate(end),
+      totalDays,
+      reason,
+      status: 'Pending',
+      appliedOn: isoDate(parseDateOnly(undefined)),
+    };
+
+    const existing = await this.getTenantStaffLeaves(tenantId);
+    await this.saveTenantStaffLeaves(tenantId, [newReq, ...existing]);
+    return { success: true, request: newReq };
+  }
+
+  async reviewStaffLeave(
+    tenantId: string,
+    id: string,
+    actor: JwtPayload,
+    body: { action?: 'Approve' | 'Reject'; reviewRemarks?: string }
+  ) {
+    const existing = await this.getTenantStaffLeaves(tenantId);
+    const target = existing.find((r) => r.id === id);
+    if (!target) {
+      throw new NotFoundException('Leave request not found.');
+    }
+
+    const action = body?.action === 'Reject' ? 'Reject' : 'Approve';
+    const nextStatus = action === 'Approve' ? 'Approved' : 'Rejected';
+    const todayIso = isoDate(parseDateOnly(undefined));
+
+    const updated = existing.map((r) =>
+      r.id === id
+        ? {
+            ...r,
+            status: nextStatus,
+            reviewedBy: actor.name || actor.email || 'School Admin',
+            reviewedOn: todayIso,
+            reviewRemarks: String(body?.reviewRemarks || '').trim(),
+          }
+        : r
+    );
+    await this.saveTenantStaffLeaves(tenantId, updated);
+
+    // Automatically sync approved leave dates into staff_attendances for payroll & report accuracy
+    if (action === 'Approve' && target.membershipId && target.startDate && target.endDate) {
+      const start = parseDateOnly(target.startDate);
+      const end = parseDateOnly(target.endDate);
+      const attStatus =
+        String(target.leaveType || '').toLowerCase() === 'unpaid leave'
+          ? 'ABSENT'
+          : 'ON_LEAVE';
+      for (
+        let cur = new Date(start.getTime());
+        cur.getTime() <= end.getTime();
+        cur = new Date(cur.getTime() + 86_400_000)
+      ) {
+        await this.prisma.staffAttendance
+          .upsert({
+            where: {
+              tenantId_membershipId_date: {
+                tenantId,
+                membershipId: String(target.membershipId),
+                date: cur,
+              },
+            },
+            update: {
+              status: attStatus as any,
+              remarks: `Approved ${target.leaveType || 'Leave'}`,
+              editedBy: actor.email || actor.sub,
+            },
+            create: {
+              tenantId,
+              membershipId: String(target.membershipId),
+              date: cur,
+              status: attStatus as any,
+              remarks: `Approved ${target.leaveType || 'Leave'}`,
+              editedBy: actor.email || actor.sub,
+            },
+          })
+          .catch(() => {});
+      }
+    }
+
+    return { success: true, status: nextStatus };
+  }
+
+  async deleteStaffLeave(tenantId: string, id: string) {
+    const existing = await this.getTenantStaffLeaves(tenantId);
+    const next = existing.filter((r) => r.id !== id);
+    await this.saveTenantStaffLeaves(tenantId, next);
+    return { success: true };
+  }
+
+  // -----------------------------------------------------------------------
+  // Staff Weekly Timetable (persisted in Tenant.systemSettings.staffTimetableSlots)
+  // -----------------------------------------------------------------------
+
+  private async getTenantTimetableSlots(tenantId: string): Promise<Array<Record<string, any>>> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings = (tenant?.systemSettings as Record<string, any>) || {};
+    return Array.isArray(settings.staffTimetableSlots) ? settings.staffTimetableSlots : [];
+  }
+
+  private async saveTenantTimetableSlots(tenantId: string, slots: Array<Record<string, any>>) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings = (tenant?.systemSettings as Record<string, any>) || {};
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        systemSettings: {
+          ...settings,
+          staffTimetableSlots: slots,
+        } as any,
+      },
+    });
+  }
+
+  async getStaffTimetable(tenantId: string, membershipId?: string) {
+    const [memberships, slots, classes, subjects] = await Promise.all([
+      this.getStaffMemberships(tenantId),
+      this.getTenantTimetableSlots(tenantId),
+      this.prisma.class.findMany({
+        where: { tenantId },
+        orderBy: [{ numericGrade: 'asc' }, { name: 'asc' }],
+        select: {
+          id: true,
+          name: true,
+          sections: { orderBy: { name: 'asc' }, select: { id: true, name: true } },
+        },
+      }),
+      this.prisma.subject.findMany({
+        where: { tenantId, isActive: true },
+        orderBy: { name: 'asc' },
+        select: { id: true, name: true, code: true },
+      }),
+    ]);
+
+    const teachers = memberships.map((m, idx) => {
+      const scope = (m.assignedScope as Record<string, any>) || {};
+      const employeeId =
+        String(scope.employeeId || '').trim() || `EMP-${String(idx + 1).padStart(4, '0')}`;
+      return {
+        membershipId: m.id,
+        employeeId,
+        name: m.user?.name || m.user?.email || 'Staff Member',
+        designation: m.designation || ROLE_LABEL[m.role] || m.role,
+        department:
+          String(scope.department || '').trim() || departmentFor(m.role, m.designation),
+        avatarUrl: typeof scope.avatarUrl === 'string' ? scope.avatarUrl : '',
+      };
+    });
+
+    const filteredSlots = membershipId
+      ? slots.filter((s) => s.membershipId === membershipId)
+      : slots;
+
+    return {
+      success: true,
+      teachers,
+      classes,
+      subjects,
+      slots: filteredSlots,
+    };
+  }
+
+  async upsertStaffTimetableSlot(
+    tenantId: string,
+    body: {
+      membershipId?: string;
+      day?: string;
+      periodNumber?: number;
+      startTime?: string;
+      endTime?: string;
+      subjectName?: string;
+      className?: string;
+      roomNo?: string;
+      slotType?: string;
+    }
+  ) {
+    const membershipId = String(body?.membershipId || '').trim();
+    const day = String(body?.day || '').trim();
+    const periodNumber = Number(body?.periodNumber || 0);
+    const subjectName = String(body?.subjectName || '').trim();
+    if (!membershipId || !day || !periodNumber || !subjectName) {
+      throw new BadRequestException(
+        'membershipId, day, periodNumber, and subjectName are required.'
+      );
+    }
+
+    const slots = await this.getTenantTimetableSlots(tenantId);
+    const existingIdx = slots.findIndex(
+      (s) =>
+        s.membershipId === membershipId &&
+        s.day === day &&
+        Number(s.periodNumber) === periodNumber
+    );
+
+    const newSlot = {
+      id: existingIdx >= 0 ? slots[existingIdx].id : `tt-${Date.now()}`,
+      membershipId,
+      day,
+      periodNumber,
+      startTime: String(body?.startTime || '').trim() || '08:30 AM',
+      endTime: String(body?.endTime || '').trim() || '09:15 AM',
+      subjectName,
+      className: String(body?.className || '').trim() || 'General',
+      roomNo: String(body?.roomNo || '').trim() || 'Room 101',
+      slotType: String(body?.slotType || '').trim() || 'Lecture',
+    };
+
+    const nextSlots =
+      existingIdx >= 0
+        ? slots.map((s, idx) => (idx === existingIdx ? newSlot : s))
+        : [...slots, newSlot];
+
+    await this.saveTenantTimetableSlots(tenantId, nextSlots);
+    return { success: true, slot: newSlot };
+  }
+
+  async deleteStaffTimetableSlot(tenantId: string, id: string) {
+    const slots = await this.getTenantTimetableSlots(tenantId);
+    const nextSlots = slots.filter((s) => s.id !== id);
+    await this.saveTenantTimetableSlots(tenantId, nextSlots);
+    return { success: true };
+  }
+
+  // -----------------------------------------------------------------------
+  // Staff Documents Locker (persisted in Tenant.systemSettings.staffDocuments)
+  // -----------------------------------------------------------------------
+
+  private async getTenantStaffDocuments(tenantId: string): Promise<Array<Record<string, any>>> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings = (tenant?.systemSettings as Record<string, any>) || {};
+    return Array.isArray(settings.staffDocuments) ? settings.staffDocuments : [];
+  }
+
+  private async saveTenantStaffDocuments(tenantId: string, docs: Array<Record<string, any>>) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings = (tenant?.systemSettings as Record<string, any>) || {};
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        systemSettings: {
+          ...settings,
+          staffDocuments: docs,
+        } as any,
+      },
+    });
+  }
+
+  async listStaffDocuments(tenantId: string) {
+    const [documents, memberships] = await Promise.all([
+      this.getTenantStaffDocuments(tenantId),
+      this.getStaffMemberships(tenantId),
+    ]);
+
+    const staff = memberships.map((m, idx) => {
+      const scope = (m.assignedScope as Record<string, any>) || {};
+      const employeeId =
+        String(scope.employeeId || '').trim() || `EMP-${String(idx + 1).padStart(4, '0')}`;
+      return {
+        membershipId: m.id,
+        employeeId,
+        name: m.user?.name || m.user?.email || 'Staff Member',
+        designation: m.designation || ROLE_LABEL[m.role] || m.role,
+        department:
+          String(scope.department || '').trim() || departmentFor(m.role, m.designation),
+      };
+    });
+
+    return { success: true, documents, staff };
+  }
+
+  async createStaffDocument(
+    tenantId: string,
+    actor: JwtPayload,
+    body: {
+      membershipId?: string;
+      title?: string;
+      category?: string;
+      fileName?: string;
+      fileSize?: string;
+      mimeType?: string;
+      fileDataUrl?: string;
+    }
+  ) {
+    const membershipId = String(body?.membershipId || '').trim();
+    const title = String(body?.title || '').trim();
+    if (!membershipId || !title) {
+      throw new BadRequestException('membershipId and title are required.');
+    }
+
+    const memberships = await this.getStaffMemberships(tenantId);
+    const member = memberships.find((m) => m.id === membershipId);
+    if (!member) {
+      throw new NotFoundException('Staff member not found.');
+    }
+
+    const scope = (member.assignedScope as Record<string, any>) || {};
+    const empId = String(scope.employeeId || '').trim() || employeeCode(member.id);
+
+    const newDoc = {
+      id: `doc-${Date.now()}`,
+      membershipId: member.id,
+      employeeId: empId,
+      employeeName: member.user?.name || member.user?.email || 'Staff Member',
+      designation: member.designation || ROLE_LABEL[member.role] || member.role,
+      title,
+      category: String(body?.category || 'Identity Proof').trim(),
+      fileName: String(body?.fileName || '').trim() || `${title.replace(/\s+/g, '_')}.pdf`,
+      fileSize: String(body?.fileSize || '').trim() || '1.0 MB',
+      mimeType: String(body?.mimeType || '').trim() || 'application/pdf',
+      fileDataUrl: typeof body?.fileDataUrl === 'string' ? body.fileDataUrl : '',
+      uploadDate: isoDate(parseDateOnly(undefined)),
+      status: 'Pending Verification',
+      uploadedBy: actor.email || actor.sub,
+    };
+
+    const existing = await this.getTenantStaffDocuments(tenantId);
+    await this.saveTenantStaffDocuments(tenantId, [newDoc, ...existing]);
+    return { success: true, document: newDoc };
+  }
+
+  async updateStaffDocumentStatus(
+    tenantId: string,
+    id: string,
+    body: { status?: 'Pending Verification' | 'Verified' | 'Rejected' }
+  ) {
+    const existing = await this.getTenantStaffDocuments(tenantId);
+    const nextStatus =
+      body?.status === 'Verified' || body?.status === 'Rejected'
+        ? body.status
+        : 'Pending Verification';
+    const next = existing.map((d) => (d.id === id ? { ...d, status: nextStatus } : d));
+    await this.saveTenantStaffDocuments(tenantId, next);
+    return { success: true, status: nextStatus };
+  }
+
+  async deleteStaffDocument(tenantId: string, id: string) {
+    const existing = await this.getTenantStaffDocuments(tenantId);
+    const next = existing.filter((d) => d.id !== id);
+    await this.saveTenantStaffDocuments(tenantId, next);
+    return { success: true };
+  }
+
+  // -----------------------------------------------------------------------
+  // Staff Performance Appraisals (persisted in Tenant.systemSettings.staffPerformanceReviews)
+  // -----------------------------------------------------------------------
+
+  private async getTenantPerformanceReviews(
+    tenantId: string
+  ): Promise<Array<Record<string, any>>> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings = (tenant?.systemSettings as Record<string, any>) || {};
+    return Array.isArray(settings.staffPerformanceReviews)
+      ? settings.staffPerformanceReviews
+      : [];
+  }
+
+  private async saveTenantPerformanceReviews(
+    tenantId: string,
+    reviews: Array<Record<string, any>>
+  ) {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { systemSettings: true },
+    });
+    const settings = (tenant?.systemSettings as Record<string, any>) || {};
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        systemSettings: {
+          ...settings,
+          staffPerformanceReviews: reviews,
+        } as any,
+      },
+    });
+  }
+
+  async listStaffPerformance(tenantId: string, actor?: JwtPayload) {
+    const [reviews, memberships] = await Promise.all([
+      this.getTenantPerformanceReviews(tenantId),
+      this.getStaffMemberships(tenantId),
+    ]);
+
+    const staff = memberships.map((m, idx) => {
+      const scope = (m.assignedScope as Record<string, any>) || {};
+      const employeeId =
+        String(scope.employeeId || '').trim() || `EMP-${String(idx + 1).padStart(4, '0')}`;
+      return {
+        membershipId: m.id,
+        userId: m.user?.id || '',
+        email: m.user?.email || '',
+        employeeId,
+        name: m.user?.name || m.user?.email || 'Staff Member',
+        designation: m.designation || ROLE_LABEL[m.role] || m.role,
+        department:
+          String(scope.department || '').trim() || departmentFor(m.role, m.designation),
+        avatarUrl: typeof scope.avatarUrl === 'string' ? scope.avatarUrl : '',
+      };
+    });
+
+    const isTeacher = String(actor?.role || '').toUpperCase() === 'TEACHER';
+    if (isTeacher && actor) {
+      const myMember = staff.find(
+        (s) =>
+          s.userId === actor.sub ||
+          (actor.email && s.email.toLowerCase() === actor.email.toLowerCase())
+      );
+      const filteredReviews = myMember
+        ? reviews.filter((r) => r.membershipId === myMember.membershipId)
+        : [];
+      return { success: true, reviews: filteredReviews, staff: myMember ? [myMember] : [] };
+    }
+
+    return { success: true, reviews, staff };
+  }
+
+  async createStaffPerformance(
+    tenantId: string,
+    actor: JwtPayload,
+    body: {
+      membershipId?: string;
+      cycle?: string;
+      teachingEffectivenessScore?: number;
+      curriculumCompletionScore?: number;
+      studentEngagementScore?: number;
+      punctualityScore?: number;
+      goals?: string;
+      feedback?: string;
+      recommendation?: string;
+    }
+  ) {
+    const membershipId = String(body?.membershipId || '').trim();
+    if (!membershipId) {
+      throw new BadRequestException('membershipId is required.');
+    }
+
+    const memberships = await this.getStaffMemberships(tenantId);
+    const member = memberships.find((m) => m.id === membershipId);
+    if (!member) {
+      throw new NotFoundException('Staff member not found.');
+    }
+
+    const tScore = Math.min(5, Math.max(1, Number(body?.teachingEffectivenessScore || 5)));
+    const cScore = Math.min(5, Math.max(1, Number(body?.curriculumCompletionScore || 5)));
+    const sScore = Math.min(5, Math.max(1, Number(body?.studentEngagementScore || 5)));
+    const pScore = Math.min(5, Math.max(1, Number(body?.punctualityScore || 5)));
+    const overallRating = Number(((tScore + cScore + sScore + pScore) / 4).toFixed(1));
+
+    const scope = (member.assignedScope as Record<string, any>) || {};
+    const empId = String(scope.employeeId || '').trim() || employeeCode(member.id);
+
+    const newRev = {
+      id: `perf-${Date.now()}`,
+      membershipId: member.id,
+      employeeId: empId,
+      employeeName: member.user?.name || member.user?.email || 'Staff Member',
+      designation: member.designation || ROLE_LABEL[member.role] || member.role,
+      department:
+        String(scope.department || '').trim() || departmentFor(member.role, member.designation),
+      avatarUrl: typeof scope.avatarUrl === 'string' ? scope.avatarUrl : '',
+      cycle: String(body?.cycle || 'Annual Academic Appraisal 2026-2027').trim(),
+      reviewDate: isoDate(parseDateOnly(undefined)),
+      teachingEffectivenessScore: tScore,
+      curriculumCompletionScore: cScore,
+      studentEngagementScore: sScore,
+      punctualityScore: pScore,
+      overallRating,
+      goalsAchieved: String(body?.goals || '').trim()
+        ? [String(body?.goals || '').trim()]
+        : [],
+      managerFeedback: String(body?.feedback || '').trim(),
+      recommendation: String(body?.recommendation || 'Annual Increment').trim(),
+      reviewerName: actor.name || actor.email || 'Principal',
+      reviewerDesignation: actor.role || 'School Admin',
+      status: 'Completed',
+    };
+
+    const existing = await this.getTenantPerformanceReviews(tenantId);
+    await this.saveTenantPerformanceReviews(tenantId, [newRev, ...existing]);
+
+    await this.prisma.auditLog
+      .create({
+        data: {
+          tenantId,
+          userId: actor.sub || null,
+          action: 'FACULTY_APPRAISAL_PUBLISHED',
+          resource: 'PerformanceReview',
+          details: {
+            reviewId: newRev.id,
+            targetUserId: member.user?.id || '',
+            targetEmail: member.user?.email || '',
+            employeeName: newRev.employeeName,
+            overallRating: newRev.overallRating,
+            cycle: newRev.cycle,
+            recommendation: newRev.recommendation,
+          },
+        },
+      })
+      .catch(() => {});
+
+    return { success: true, review: newRev };
+  }
+
+  async deleteStaffPerformance(tenantId: string, id: string) {
+    const existing = await this.getTenantPerformanceReviews(tenantId);
+    const next = existing.filter((r) => r.id !== id);
+    await this.saveTenantPerformanceReviews(tenantId, next);
+    return { success: true };
   }
 }

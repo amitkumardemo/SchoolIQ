@@ -22,6 +22,7 @@ import { Card, CardContent } from "@/components/ui/Card";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { AttendanceNav } from "@/components/attendance/AttendanceNav";
 import { resolveMediaSrc } from "@/lib/studentMappers";
+import { speakStaffAttendanceGreeting } from "@/lib/attendanceVoice";
 
 interface KioskStudent {
   id: string;
@@ -227,10 +228,19 @@ export const AttendanceKioskView: React.FC = () => {
               : `${json.student?.fullName} marked ${json.status} (${json.direction}).`,
           };
           setLastResult(feedback);
-          playFeedbackTone(
-            json.isDuplicate || json.status === "Late" ? "warn" : "success",
-            muted
-          );
+          if (json.entityType === "STAFF") {
+            speakStaffAttendanceGreeting({
+              name: json.staff?.fullName || json.student?.fullName || "Teacher",
+              direction: json.direction === "OUT" ? "OUT" : "IN",
+              alreadyMarked: Boolean(json.alreadyMarked || json.isDuplicate),
+              enabled: !muted,
+            });
+          } else {
+            playFeedbackTone(
+              json.isDuplicate || json.status === "Late" ? "warn" : "success",
+              muted
+            );
+          }
           if (json.punchLog) {
             setPunchLogs((prev) => [
               json.punchLog,

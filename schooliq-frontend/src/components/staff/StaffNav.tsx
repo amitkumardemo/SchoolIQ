@@ -34,7 +34,6 @@ const navItems: ModuleIconNavItem[] = [
   { label: "Salary Slips", href: "/staff/payslips", icon: FileText },
   { label: "Appraisal & Reviews", href: "/staff/reviews", icon: TrendingUp },
   { label: "HR Reports", href: "/staff/reports", icon: FileSpreadsheet },
-  { label: "Employee Master (ERP)", href: "/staff/employee-master", icon: IdCard },
 ];
 
 export const StaffNav: React.FC = () => (

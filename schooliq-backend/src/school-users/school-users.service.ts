@@ -6,7 +6,7 @@ import {
   NotFoundException,
   Optional,
 } from '@nestjs/common';
-import type { RoleScope } from '@prisma/client';
+import type { Prisma, RoleScope } from '@prisma/client';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { JwtPayload } from '../auth/jwt.util.js';
@@ -320,6 +320,8 @@ export class SchoolUsersService {
       experienceYears?: number;
       bloodGroup?: string;
       dateOfBirth?: string;
+      address?: string;
+      baseSalary?: number;
       modules?: string[];
       classes?: string[];
       subjects?: string[];
@@ -346,6 +348,11 @@ export class SchoolUsersService {
     const experienceYears = typeof body?.experienceYears === 'number' ? body.experienceYears : undefined;
     const bloodGroup = body?.bloodGroup?.trim() || undefined;
     const dateOfBirth = body?.dateOfBirth?.trim() || undefined;
+    const address = body?.address?.trim() || undefined;
+    const baseSalary =
+      typeof body?.baseSalary === 'number' && Number.isFinite(body.baseSalary)
+        ? Math.max(0, body.baseSalary)
+        : undefined;
     const assignedScope =
       modules.length > 0 ||
       classes.length > 0 ||
@@ -362,7 +369,9 @@ export class SchoolUsersService {
       highestQualification ||
       experienceYears !== undefined ||
       bloodGroup ||
-      dateOfBirth
+      dateOfBirth ||
+      address ||
+      baseSalary !== undefined
         ? {
             ...(employeeId ? { employeeId } : {}),
             ...(department ? { department } : {}),
@@ -377,6 +386,8 @@ export class SchoolUsersService {
             ...(experienceYears !== undefined ? { experienceYears } : {}),
             ...(bloodGroup ? { bloodGroup } : {}),
             ...(dateOfBirth ? { dateOfBirth } : {}),
+            ...(address ? { address } : {}),
+            ...(baseSalary !== undefined ? { baseSalary } : {}),
             ...(modules.length > 0 ? { modules } : {}),
             ...(classes.length > 0 ? { classes } : {}),
             ...(subjects.length > 0 ? { subjects } : {}),
@@ -585,6 +596,7 @@ export class SchoolUsersService {
     actor: JwtPayload,
     membershipId: string,
     body: {
+      name?: string;
       role?: string;
       designation?: string;
       isActive?: boolean;
@@ -608,7 +620,7 @@ export class SchoolUsersService {
       role?: RoleScope;
       designation?: string;
       isActive?: boolean;
-      assignedScope?: Record<string, unknown>;
+      assignedScope?: Prisma.InputJsonValue;
     } = {};
 
     if (body?.role !== undefined) {
@@ -639,7 +651,14 @@ export class SchoolUsersService {
       updateData.assignedScope = {
         ...prevScope,
         ...body.assignedScope,
-      };
+      } as Prisma.InputJsonValue;
+    }
+
+    if (typeof body?.name === 'string' && body.name.trim()) {
+      await this.prisma.user.update({
+        where: { id: existing.userId },
+        data: { name: body.name.trim() },
+      });
     }
 
     const updated = await this.prisma.tenantMembership.update({
