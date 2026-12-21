@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import { Select } from "@/components/ui/Select";
 import { useToast } from "@/components/ui/Toast";
 import {
@@ -338,16 +339,13 @@ export const OmrConsolidatedMeritModal: React.FC<OmrConsolidatedMeritModalProps>
               </div>
 
               <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
+                <AnimatedDownloadButton
+                  label="Export CSV"
+                  doneLabel="Saved"
                   onClick={handleExportCsv}
                   disabled={filteredStudents.length === 0}
-                  leftIcon={<Download className="h-3.5 w-3.5" />}
-                >
-                  Export CSV
-                </Button>
+                  title="Export Consolidated Merit CSV"
+                />
                 <Button
                   type="button"
                   size="sm"

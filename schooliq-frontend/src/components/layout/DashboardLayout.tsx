@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { ShieldAlert, Building2, ExternalLink } from "lucide-react";
@@ -8,6 +8,7 @@ import { DashboardSidebar } from "./DashboardSidebar";
 import { DashboardTopbar } from "./DashboardTopbar";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { DynamicTabBranding } from "./DynamicTabBranding";
+import { GooeyLoader } from "@/components/ui/GooeyLoader";
 import { cn } from "@/lib/utils";
 import {
   getActiveAuthSession,
@@ -35,6 +36,21 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
   const [verifiedRole, setVerifiedRole] = useState<string | null>(null);
   const [activeSession, setActiveSession] = useState<AuthSession | null>(null);
   const [targetSchool, setTargetSchool] = useState<SchoolTenant | null>(null);
+  const [isRouteLoading, setIsRouteLoading] = useState(false);
+  const prevPathRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (prevPathRef.current === null) {
+      prevPathRef.current = pathname;
+      return;
+    }
+    if (prevPathRef.current !== pathname) {
+      prevPathRef.current = pathname;
+      setIsRouteLoading(true);
+      const t = setTimeout(() => setIsRouteLoading(false), 500);
+      return () => clearTimeout(t);
+    }
+  }, [pathname]);
 
   // Authoritatively verify session cookie with backend /api/auth/me on mount
   useEffect(() => {
@@ -181,6 +197,11 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
                 </div>
               </div>
             )}
+          {isRouteLoading && (
+            <div className="fixed inset-0 z-50 flex items-center justify-center bg-white/75 dark:bg-[#0B1222]/80 backdrop-blur-xs">
+              <GooeyLoader size="md" label="Loading..." />
+            </div>
+          )}
           {isAuthorized ? (
             <div key={pathname} className="mac-page-enter">
               {children}

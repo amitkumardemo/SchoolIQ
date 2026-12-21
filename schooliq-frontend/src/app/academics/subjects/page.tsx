@@ -1,16 +1,12 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { SubjectsCurriculumView } from "@/components/academics/curriculum/SubjectsCurriculumView";
+import { SubjectsConsoleView } from "@/components/academics/SubjectsConsoleView";
 
-export const metadata = {
-  title: "Subject Directory & Syllabus — SchoolIQ",
-  description: "Core, elective, and vocational subjects mapping with theory/practical breakdowns.",
-};
+export const metadata = { title: "Subjects — Academics | SchoolIQ" };
 
-export default function SubjectsPage() {
+export default function AcademicsSubjectsPage() {
   return (
     <DashboardLayout>
-      <SubjectsCurriculumView />
+      <SubjectsConsoleView />
     </DashboardLayout>
   );
 }
-

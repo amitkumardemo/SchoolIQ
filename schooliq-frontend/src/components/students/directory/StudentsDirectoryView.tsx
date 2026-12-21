@@ -18,7 +18,18 @@ import {
   Users,
   GraduationCap,
   Phone,
+  UserX,
+  AlertTriangle,
+  Pencil,
+  Trash2,
+  FileText,
+  RotateCcw,
+  Printer,
+  Upload,
 } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { resolveMediaSrc } from "@/lib/studentMappers";
+import { useToast } from "@/components/ui/Toast";
 import { BloodGroup, Student } from "@/types/students";
 import { apiFetchSchoolStudents, SchoolStudentDto } from "@/services/admissionsApiService";
 import { resolveStudentPhotoSrc } from "@/lib/studentMappers";
@@ -33,6 +44,46 @@ import { Card } from "@/components/ui/Card";
 import { StudentsNav } from "../StudentsNav";
 
 export const StudentsDirectoryView: React.FC = () => {
+  const { toast } = useToast();
+  const [studentToDisable, setStudentToDisable] = useState<Student | null>(null);
+  const [isDisabling, setIsDisabling] = useState(false);
+  const [studentToDelete, setStudentToDelete] = useState<Student | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [editingStudent, setEditingStudent] = useState<Student | null>(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [admissionFormStudent, setAdmissionFormStudent] = useState<Student | null>(null);
+  const [schoolInfo, setSchoolInfo] = useState<{
+    name: string;
+    code: string;
+    logoUrl: string;
+    address: string;
+    phone: string;
+    email: string;
+  }>({
+    name: "SchoolIQ Academy",
+    code: "",
+    logoUrl: "",
+    address: "",
+    phone: "",
+    email: "",
+  });
+  const [classSections, setClassSections] = useState<
+    Array<{ id: string; label: string; className: string; sectionName: string }>
+  >([]);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    admissionNo: "",
+    rollNo: "",
+    sectionId: "",
+    dateOfBirth: "",
+    gender: "MALE",
+    bloodGroup: "O+",
+    photoUrl: "",
+    guardianName: "",
+    guardianMobile: "",
+    guardianEmail: "",
+    address: "",
+  });
   const router = useRouter();
 
   const [students, setStudents] = useState<Student[]>([]);
@@ -121,6 +172,49 @@ export const StudentsDirectoryView: React.FC = () => {
       setLoading(false);
     };
     void loadStudents();
+
+    const loadMetaAndSchool = async () => {
+      try {
+        const [meRes, metaRes] = await Promise.all([
+          fetch("/api/auth/me", { cache: "no-store" }),
+          fetch("/api/school/students/meta", { cache: "no-store" }),
+        ]);
+        if (meRes.ok) {
+          const meJson = await meRes.json().catch(() => ({}));
+          const t = meJson?.tenant;
+          if (t) {
+            setSchoolInfo({
+              name: t.name || "SchoolIQ Academy",
+              code: t.schoolCode || "",
+              logoUrl: resolveMediaSrc(t.logoUrl) || "",
+              address: [t.address, t.city, t.state].filter(Boolean).join(", "),
+              phone: t.phone || "",
+              email: t.email || "",
+            });
+          }
+        }
+        if (metaRes.ok) {
+          const metaJson = await metaRes.json().catch(() => ({}));
+          const classesList = Array.isArray(metaJson?.classes) ? metaJson.classes : [];
+          const flat: Array<{ id: string; label: string; className: string; sectionName: string }> = [];
+          for (const c of classesList) {
+            const secs = Array.isArray(c.sections) ? c.sections : [];
+            for (const sec of secs) {
+              flat.push({
+                id: sec.id,
+                label: `${c.name} - ${sec.name}`,
+                className: c.name,
+                sectionName: sec.name,
+              });
+            }
+          }
+          setClassSections(flat);
+        }
+      } catch {
+        // ignore
+      }
+    };
+    void loadMetaAndSchool();
     const handler = () => void loadStudents();
     window.addEventListener("schooliq_students_updated", handler);
     window.addEventListener("schooliq_session_updated", handler);
@@ -160,7 +254,9 @@ export const StudentsDirectoryView: React.FC = () => {
       const matchesSection =
         sectionFilter === "all" || student.currentSection === sectionFilter;
       const matchesStatus =
-        statusFilter === "all" || student.status === statusFilter;
+        statusFilter === "all"
+          ? student.status !== "Inactive"
+          : student.status === statusFilter;
       const matchesGender =
         genderFilter === "all" || student.gender === genderFilter;
 
@@ -173,6 +269,212 @@ export const StudentsDirectoryView: React.FC = () => {
       );
     });
   }, [students, searchQuery, classFilter, sectionFilter, statusFilter, genderFilter]);
+
+  const handleConfirmDisableStudent = async () => {
+    if (!studentToDisable) return;
+    setIsDisabling(true);
+    try {
+      const res = await fetch(
+        `/api/school/students/${encodeURIComponent(studentToDisable.id)}/status`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "INACTIVE" }),
+        }
+      );
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d?.message || "Failed to disable student");
+      }
+      setStudents((prev) =>
+        prev.map((s) =>
+          s.id === studentToDisable.id ? { ...s, status: "Inactive" } : s
+        )
+      );
+      toast({
+        title: `${studentToDisable.fullName} moved to Settings → Trash`,
+        variant: "success",
+      });
+      setStudentToDisable(null);
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Could not disable student",
+        variant: "danger",
+      });
+    } finally {
+      setIsDisabling(false);
+    }
+  };
+
+  const handleEnableStudent = async (student: Student) => {
+    try {
+      const res = await fetch(
+        `/api/school/students/${encodeURIComponent(student.id)}/status`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ status: "ACTIVE" }),
+        }
+      );
+      if (!res.ok) throw new Error("Failed to enable student");
+      setStudents((prev) =>
+        prev.map((s) => (s.id === student.id ? { ...s, status: "Active" } : s))
+      );
+      toast({ title: `${student.fullName} is now Active`, variant: "success" });
+    } catch {
+      toast({ title: "Could not enable student", variant: "danger" });
+    }
+  };
+
+  const handleConfirmDeleteStudent = async () => {
+    if (!studentToDelete) return;
+    setIsDeleting(true);
+    try {
+      const res = await fetch("/api/school/students/bulk-cleanup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: [studentToDelete.id], permanent: true }),
+      });
+      if (!res.ok) throw new Error("Failed to delete student");
+      setStudents((prev) => prev.filter((s) => s.id !== studentToDelete.id));
+      toast({
+        title: `${studentToDelete.fullName} permanently deleted`,
+        variant: "info",
+      });
+      setStudentToDelete(null);
+    } catch {
+      toast({ title: "Could not delete student", variant: "danger" });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
+  const openEditModal = (student: Student) => {
+    const primaryG =
+      student.guardians.find((g) => g.isPrimaryContact) || student.guardians[0];
+    const matchedSection = classSections.find(
+      (cs) =>
+        cs.className === student.currentClass &&
+        cs.sectionName === student.currentSection
+    );
+    setEditForm({
+      name: student.fullName,
+      admissionNo: student.admissionNumber,
+      rollNo: student.currentRollNumber === "—" ? "" : student.currentRollNumber,
+      sectionId: matchedSection?.id || "",
+      dateOfBirth: student.dateOfBirth
+        ? String(student.dateOfBirth).slice(0, 10)
+        : "",
+      gender: student.gender.toUpperCase(),
+      bloodGroup: student.bloodGroup || "O+",
+      photoUrl: student.avatarUrl || "",
+      guardianName: primaryG?.name || student.emergencyContactName || "",
+      guardianMobile: primaryG?.mobile || student.emergencyContactNumber || "",
+      guardianEmail: primaryG?.email || "",
+      address: student.address?.residentialAddress || "",
+    });
+    setEditingStudent(student);
+  };
+
+  const handleEditPhotoUpload = async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("folder", "students");
+    try {
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.url) {
+        setEditForm((prev) => ({
+          ...prev,
+          photoUrl: resolveMediaSrc(data.url) || data.url,
+        }));
+        toast({ title: "Photo uploaded", variant: "success" });
+      }
+    } catch {
+      toast({ title: "Photo upload failed", variant: "danger" });
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingStudent) return;
+    setIsSavingEdit(true);
+    try {
+      const res = await fetch(
+        `/api/school/students/${encodeURIComponent(editingStudent.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(editForm),
+        }
+      );
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d?.message || "Failed to update student");
+      }
+      toast({ title: "Student details updated!", variant: "success" });
+      setEditingStudent(null);
+      window.dispatchEvent(new Event("schooliq_students_updated"));
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Could not update student",
+        variant: "danger",
+      });
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handlePrintAdmissionForm = () => {
+    if (!admissionFormStudent) return;
+    const primaryG =
+      admissionFormStudent.guardians.find((g) => g.isPrimaryContact) ||
+      admissionFormStudent.guardians[0];
+    const win = window.open("", "_blank", "width=850,height=980");
+    if (!win) return;
+    const logoHtml = schoolInfo.logoUrl
+      ? `<img src="${schoolInfo.logoUrl}" style="height:64px;width:64px;object-fit:contain;border-radius:10px;border:1px solid #e2e8f0;padding:4px;background:#fff;" />`
+      : "";
+    const photoHtml = admissionFormStudent.avatarUrl
+      ? `<img src="${admissionFormStudent.avatarUrl}" style="height:105px;width:90px;object-fit:cover;border-radius:8px;border:1px solid #cbd5e1;" />`
+      : `<div style="height:105px;width:90px;border:1px dashed #94a3b8;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:11px;color:#64748b;">Photo</div>`;
+    win.document.write(`<!doctype html><html><head><title>Admission Form - ${admissionFormStudent.fullName}</title>
+      <style>
+        body{font-family:Arial,sans-serif;padding:28px;color:#0f172a;max-width:800px;margin:auto;}
+        .hdr{display:flex;align-items:center;justify-content:space-between;border-bottom:2px solid #081b4b;padding-bottom:14px;margin-bottom:18px;}
+        .hdr-left{display:flex;align-items:center;gap:14px;}
+        .title{font-size:20px;font-weight:800;color:#081b4b;margin:0;}
+        .sub{font-size:11px;color:#475569;margin:3px 0 0;}
+        .badge{background:#081b4b;color:#fff;padding:6px 12px;border-radius:6px;font-size:11px;font-weight:700;letter-spacing:.5px;}
+        .top-row{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;}
+        table{width:100%;border-collapse:collapse;margin-bottom:18px;font-size:12px;}
+        th,td{border:1px solid #cbd5e1;padding:8px 10px;text-align:left;}
+        th{background:#f8fafc;color:#334155;width:28%;font-weight:700;}
+        .sigs{display:flex;justify-content:space-between;margin-top:44px;font-size:12px;}
+        .sig-box{border-top:1px solid #475569;padding-top:6px;width:190px;text-align:center;font-weight:600;}
+      </style></head><body>
+      <div class="hdr">
+        <div class="hdr-left">${logoHtml}<div><h1 class="title">${schoolInfo.name}</h1><p class="sub">${schoolInfo.address || ""} ${schoolInfo.phone ? " • " + schoolInfo.phone : ""}</p></div></div>
+        <div class="badge">ADMISSION FORM</div>
+      </div>
+      <div class="top-row">
+        <div><strong>Admission No:</strong> ${admissionFormStudent.admissionNumber}<br/><strong>Date:</strong> ${admissionFormStudent.admissionDate || "—"}<br/><strong>Session:</strong> ${admissionFormStudent.currentSession}</div>
+        ${photoHtml}
+      </div>
+      <table>
+        <tr><th>Student Full Name</th><td>${admissionFormStudent.fullName}</td></tr>
+        <tr><th>Class & Section</th><td>${admissionFormStudent.currentClass} — ${admissionFormStudent.currentSection} (Roll: ${admissionFormStudent.currentRollNumber})</td></tr>
+        <tr><th>Date of Birth</th><td>${admissionFormStudent.dateOfBirth ? String(admissionFormStudent.dateOfBirth).slice(0, 10) : "—"}</td></tr>
+        <tr><th>Gender / Blood Group</th><td>${admissionFormStudent.gender} / ${admissionFormStudent.bloodGroup}</td></tr>
+        <tr><th>Parent / Guardian Name</th><td>${primaryG?.name || admissionFormStudent.emergencyContactName || "—"}</td></tr>
+        <tr><th>Mobile / Email</th><td>${primaryG?.mobile || admissionFormStudent.emergencyContactNumber || "—"} ${primaryG?.email ? " • " + primaryG.email : ""}</td></tr>
+        <tr><th>Residential Address</th><td>${admissionFormStudent.address?.residentialAddress || "—"}</td></tr>
+      </table>
+      <p style="font-size:11px;color:#475569;line-height:1.5;"><strong>Declaration:</strong> I hereby declare that the information provided above is true and correct to the best of my knowledge, and I agree to abide by the rules and regulations of ${schoolInfo.name}.</p>
+      <div class="sigs"><div class="sig-box">Parent / Guardian Signature</div><div class="sig-box">Principal / Authorized Signatory</div></div>
+      <script>window.onload=function(){window.print();}</script></body></html>`);
+    win.document.close();
+  };
 
   // Paginated items
   const paginatedStudents = useMemo(() => {
@@ -402,7 +704,7 @@ export const StudentsDirectoryView: React.FC = () => {
       header: "Actions",
       align: "right",
       render: (student) => (
-        <div className="flex items-center justify-end gap-1.5">
+        <div className="flex items-center justify-end gap-1">
           <Link
             href={`/academics/students/${student.id}`}
             title="View Full Profile"
@@ -410,6 +712,22 @@ export const StudentsDirectoryView: React.FC = () => {
           >
             <Eye className="h-4 w-4" />
           </Link>
+          <button
+            type="button"
+            onClick={() => openEditModal(student)}
+            title="Edit Student"
+            className="p-1.5 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setAdmissionFormStudent(student)}
+            title="Admission Form (with School Logo)"
+            className="p-1.5 rounded-lg text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
+          >
+            <FileText className="h-4 w-4" />
+          </button>
           <Link
             href={`/academics/students/${student.id}/id-card`}
             title="Generate Student ID Card"
@@ -417,6 +735,33 @@ export const StudentsDirectoryView: React.FC = () => {
           >
             <IdCard className="h-4 w-4" />
           </Link>
+          {student.status === "Inactive" ? (
+            <button
+              type="button"
+              onClick={() => void handleEnableStudent(student)}
+              title="Enable Student"
+              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors"
+            >
+              <RotateCcw className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setStudentToDisable(student)}
+              title="Disable Student (Move to Settings → Trash)"
+              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors"
+            >
+              <UserX className="h-4 w-4" />
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setStudentToDelete(student)}
+            title="Delete Student Permanently"
+            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         </div>
       ),
     },
@@ -792,6 +1137,363 @@ export const StudentsDirectoryView: React.FC = () => {
         isOpen={showBulkImport}
         onClose={() => setShowBulkImport(false)}
       />
+
+      <Modal
+        isOpen={Boolean(studentToDisable)}
+        onClose={() => !isDisabling && setStudentToDisable(null)}
+        title="Disable Student"
+        size="sm"
+      >
+        {studentToDisable && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-rose-200/80 dark:border-rose-900/50 bg-rose-50/70 dark:bg-rose-950/30 p-3.5">
+              <div className="h-9 w-9 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="text-xs space-y-1">
+                <p className="font-bold text-slate-900 dark:text-white">
+                  {studentToDisable.fullName}
+                </p>
+                <p className="text-slate-600 dark:text-slate-300 font-mono text-[11px]">
+                  Adm No: {studentToDisable.admissionNumber} • {studentToDisable.currentClass} - {studentToDisable.currentSection}
+                </p>
+              </div>
+            </div>
+
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              This student will be removed from the active directory and moved to{" "}
+              <span className="font-semibold text-slate-900 dark:text-white">
+                Settings → Trash
+              </span>
+              . You can re-enable them anytime.
+            </p>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isDisabling}
+                onClick={() => setStudentToDisable(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                isLoading={isDisabling}
+                onClick={() => void handleConfirmDisableStudent()}
+                leftIcon={<UserX className="h-3.5 w-3.5" />}
+              >
+                Move to Trash
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Permanent Delete Modal */}
+      <Modal
+        isOpen={Boolean(studentToDelete)}
+        onClose={() => !isDeleting && setStudentToDelete(null)}
+        title="Delete Student Permanently"
+        size="sm"
+      >
+        {studentToDelete && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-3.5">
+              <div className="h-9 w-9 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-600 flex items-center justify-center shrink-0">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div className="text-xs space-y-1">
+                <p className="font-bold text-slate-900 dark:text-white">
+                  {studentToDelete.fullName}
+                </p>
+                <p className="text-slate-600 dark:text-slate-300 font-mono text-[11px]">
+                  Adm No: {studentToDelete.admissionNumber}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              This will permanently delete the student record from the database. If you only want to deactivate them, use <strong>Disable</strong> instead.
+            </p>
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isDeleting}
+                onClick={() => setStudentToDelete(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                isLoading={isDeleting}
+                onClick={() => void handleConfirmDeleteStudent()}
+                leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+              >
+                Delete Permanently
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* End-to-End Edit Student Modal */}
+      <Modal
+        isOpen={Boolean(editingStudent)}
+        onClose={() => !isSavingEdit && setEditingStudent(null)}
+        title={`Edit Student — ${editingStudent?.fullName || ""}`}
+        size="lg"
+      >
+        <form onSubmit={(e) => void handleSaveEdit(e)} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Full Name *
+              </label>
+              <Input
+                required
+                value={editForm.name}
+                onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Admission No *
+              </label>
+              <Input
+                required
+                value={editForm.admissionNo}
+                onChange={(e) => setEditForm((p) => ({ ...p, admissionNo: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Class & Section
+              </label>
+              <Select
+                value={editForm.sectionId}
+                onChange={(e) => setEditForm((p) => ({ ...p, sectionId: e.target.value }))}
+              >
+                <option value="">Keep Current Class</option>
+                {classSections.map((cs) => (
+                  <option key={cs.id} value={cs.id}>
+                    {cs.label}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Roll No
+              </label>
+              <Input
+                value={editForm.rollNo}
+                onChange={(e) => setEditForm((p) => ({ ...p, rollNo: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Date of Birth
+              </label>
+              <Input
+                type="date"
+                value={editForm.dateOfBirth}
+                onChange={(e) => setEditForm((p) => ({ ...p, dateOfBirth: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Gender / Blood Group
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <Select
+                  value={editForm.gender}
+                  onChange={(e) => setEditForm((p) => ({ ...p, gender: e.target.value }))}
+                >
+                  <option value="MALE">Male</option>
+                  <option value="FEMALE">Female</option>
+                  <option value="OTHER">Other</option>
+                </Select>
+                <Input
+                  value={editForm.bloodGroup}
+                  onChange={(e) => setEditForm((p) => ({ ...p, bloodGroup: e.target.value }))}
+                  placeholder="O+"
+                />
+              </div>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Guardian Name
+              </label>
+              <Input
+                value={editForm.guardianName}
+                onChange={(e) => setEditForm((p) => ({ ...p, guardianName: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Guardian Mobile
+              </label>
+              <Input
+                value={editForm.guardianMobile}
+                onChange={(e) => setEditForm((p) => ({ ...p, guardianMobile: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Guardian Email
+              </label>
+              <Input
+                type="email"
+                value={editForm.guardianEmail}
+                onChange={(e) => setEditForm((p) => ({ ...p, guardianEmail: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Student Photo
+              </label>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
+                <Upload className="h-3.5 w-3.5" />
+                <span>Upload New Photo</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handleEditPhotoUpload(f);
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Residential Address
+            </label>
+            <Input
+              value={editForm.address}
+              onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isSavingEdit}
+              onClick={() => setEditingStudent(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" isLoading={isSavingEdit}>
+              Save Changes
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Admission Form Modal with School Logo */}
+      <Modal
+        isOpen={Boolean(admissionFormStudent)}
+        onClose={() => setAdmissionFormStudent(null)}
+        title="Official Admission Form"
+        size="lg"
+      >
+        {admissionFormStudent && (
+          <div className="space-y-4 text-xs">
+            <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 p-5 space-y-4">
+              <div className="flex items-center justify-between border-b-2 border-[#081B4B] pb-3">
+                <div className="flex items-center gap-3">
+                  {schoolInfo.logoUrl ? (
+                    <img
+                      src={schoolInfo.logoUrl}
+                      alt={schoolInfo.name}
+                      className="h-14 w-14 rounded-xl object-contain border border-slate-200 bg-white p-1"
+                    />
+                  ) : (
+                    <div className="h-14 w-14 rounded-xl bg-[#081B4B] text-white flex items-center justify-center font-bold text-lg">
+                      {schoolInfo.name.slice(0, 2).toUpperCase()}
+                    </div>
+                  )}
+                  <div>
+                    <h3 className="text-base font-extrabold text-[#081B4B] dark:text-white">
+                      {schoolInfo.name}
+                    </h3>
+                    <p className="text-[11px] text-slate-500">
+                      {schoolInfo.address || "School Campus"}{schoolInfo.phone ? ` • ${schoolInfo.phone}` : ""}
+                    </p>
+                  </div>
+                </div>
+                <span className="px-3 py-1 rounded-md bg-[#081B4B] text-white text-[10px] font-bold uppercase tracking-wider">
+                  Admission Form
+                </span>
+              </div>
+
+              <div className="flex items-start justify-between gap-4">
+                <div className="space-y-1 text-slate-700 dark:text-slate-300">
+                  <div>
+                    <strong>Admission No:</strong> {admissionFormStudent.admissionNumber}
+                  </div>
+                  <div>
+                    <strong>Admission Date:</strong> {admissionFormStudent.admissionDate || "—"}
+                  </div>
+                  <div>
+                    <strong>Session:</strong> {admissionFormStudent.currentSession}
+                  </div>
+                </div>
+                {admissionFormStudent.avatarUrl ? (
+                  <img
+                    src={admissionFormStudent.avatarUrl}
+                    alt={admissionFormStudent.fullName}
+                    className="h-24 w-20 rounded-lg object-cover border border-slate-300"
+                  />
+                ) : (
+                  <div className="h-24 w-20 rounded-lg border border-dashed border-slate-300 flex items-center justify-center text-[10px] text-slate-400">
+                    Photo
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 border rounded-lg p-3 bg-slate-50/70 dark:bg-slate-800/40">
+                <div><strong>Student Name:</strong> {admissionFormStudent.fullName}</div>
+                <div><strong>Class / Section:</strong> {admissionFormStudent.currentClass} — {admissionFormStudent.currentSection}</div>
+                <div><strong>Date of Birth:</strong> {admissionFormStudent.dateOfBirth ? String(admissionFormStudent.dateOfBirth).slice(0, 10) : "—"}</div>
+                <div><strong>Gender / Blood:</strong> {admissionFormStudent.gender} / {admissionFormStudent.bloodGroup}</div>
+                <div><strong>Guardian:</strong> {admissionFormStudent.guardians[0]?.name || admissionFormStudent.emergencyContactName || "—"}</div>
+                <div><strong>Mobile:</strong> {admissionFormStudent.guardians[0]?.mobile || admissionFormStudent.emergencyContactNumber || "—"}</div>
+                <div className="col-span-2"><strong>Address:</strong> {admissionFormStudent.address?.residentialAddress || "—"}</div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setAdmissionFormStudent(null)}
+              >
+                Close
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                onClick={handlePrintAdmissionForm}
+                leftIcon={<Printer className="h-3.5 w-3.5" />}
+              >
+                Print / Save PDF
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

@@ -1,26 +1,12 @@
-import React, { Suspense } from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { TimetableBuilderView } from "@/components/academics/timetable/TimetableBuilderView";
+import { ClassTimetableConsoleView } from "@/components/academics/ClassTimetableConsoleView";
 
-export const metadata = {
-  title: "Timetable Management & Builder — SchoolIQ",
-  description:
-    "Master class timetable, faculty schedules, room assignments, and double-booking conflict detection.",
-};
+export const metadata = { title: "Class Timetable — Academics | SchoolIQ" };
 
-export default function TimetablePage() {
+export default function AcademicsTimetablePage() {
   return (
     <DashboardLayout>
-      <Suspense
-        fallback={
-          <div className="p-8 text-center text-sm font-semibold text-slate-500 animate-pulse">
-            Loading Timetable Matrix...
-          </div>
-        }
-      >
-        <TimetableBuilderView />
-      </Suspense>
+      <ClassTimetableConsoleView />
     </DashboardLayout>
   );
 }
-

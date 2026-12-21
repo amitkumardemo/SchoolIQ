@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import {
   Bot,
   Building2,
@@ -1826,15 +1827,12 @@ export default function SchoolProfileSettingsView() {
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Download your school&apos;s branding, receipt rules, ID prefixes, and module visibility as JSON.
                   </p>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
+                  <AnimatedDownloadButton
+                    label="Backup"
+                    doneLabel="Saved"
                     onClick={handleExportSnapshot}
-                    leftIcon={<Download className="h-3.5 w-3.5" />}
-                  >
-                    Download JSON Backup
-                  </Button>
+                    title="Download JSON Backup"
+                  />
                 </div>
 
                 <div className="rounded-xl border border-slate-200 dark:border-[#253456] bg-slate-50/70 dark:bg-[#0B1222] p-4 space-y-3">

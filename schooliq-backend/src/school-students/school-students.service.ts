@@ -878,9 +878,15 @@ export class SchoolStudentsService {
     body: {
       name?: string;
       admissionNo?: string;
+      rollNo?: string;
       dateOfBirth?: string;
+      gender?: string;
+      bloodGroup?: string;
+      sectionId?: string;
       photoUrl?: string | null;
+      guardianName?: string;
       guardianMobile?: string;
+      guardianEmail?: string;
       address?: string;
     }
   ) {
@@ -898,6 +904,18 @@ export class SchoolStudentsService {
     }
     if (body?.admissionNo?.trim()) {
       data.admissionNo = body.admissionNo.trim();
+    }
+    if (typeof body?.rollNo === 'string' && body.rollNo.trim()) {
+      data.rollNo = body.rollNo.trim();
+    }
+    if (typeof body?.gender === 'string' && body.gender.trim()) {
+      data.gender = body.gender.trim().toUpperCase();
+    }
+    if (typeof body?.bloodGroup === 'string' && body.bloodGroup.trim()) {
+      data.bloodGroup = body.bloodGroup.trim();
+    }
+    if (typeof body?.sectionId === 'string' && body.sectionId.trim()) {
+      data.sectionId = body.sectionId.trim();
     }
     if (body?.dateOfBirth) {
       const parsed = new Date(body.dateOfBirth);
@@ -923,10 +941,20 @@ export class SchoolStudentsService {
     if (Object.keys(data).length > 0) {
       await this.prisma.student.update({ where: { id: existing.id }, data });
     }
+    const guardianPatch: Record<string, string> = {};
+    if (typeof body?.guardianName === 'string' && body.guardianName.trim()) {
+      guardianPatch.fullName = body.guardianName.trim();
+    }
     if (typeof body?.guardianMobile === 'string' && body.guardianMobile.trim()) {
+      guardianPatch.phone = body.guardianMobile.trim();
+    }
+    if (typeof body?.guardianEmail === 'string' && body.guardianEmail.trim()) {
+      guardianPatch.email = body.guardianEmail.trim();
+    }
+    if (Object.keys(guardianPatch).length > 0) {
       await this.prisma.guardian.updateMany({
         where: { studentId: existing.id, tenantId, isPrimary: true },
-        data: { phone: body.guardianMobile.trim() },
+        data: guardianPatch,
       });
     }
 

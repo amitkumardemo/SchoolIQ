@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import { useToast } from "@/components/ui/Toast";
 import {
   normalizePreviewGenderBucket,
@@ -210,15 +211,12 @@ export const BulkStudentImportModal: React.FC<BulkStudentImportModalProps> = ({
               <strong>.csv</strong>, or pasted rows (Name, Class, Section, Roll No, School Name, Gender, Mobile).
             </span>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
+          <AnimatedDownloadButton
+            label="Sample CSV"
+            doneLabel="Saved"
             onClick={handleDownloadSampleCsv}
-            leftIcon={<Download className="h-3.5 w-3.5" />}
-          >
-            Download Sample CSV
-          </Button>
+            title="Download Sample CSV"
+          />
         </div>
 
         <div className="flex items-center justify-between gap-2">

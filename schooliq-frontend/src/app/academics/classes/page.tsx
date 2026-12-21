@@ -1,17 +1,12 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { ClassesSectionsView } from "@/components/academics/classes/ClassesSectionsView";
+import { ClassesConsoleView } from "@/components/academics/ClassesConsoleView";
 
-export const metadata = {
-  title: "Classes & Sections Management — SchoolIQ",
-  description:
-    "Grade configurations, section capacities, student rosters, and Class Teacher allocations.",
-};
+export const metadata = { title: "Classes — Academics | SchoolIQ" };
 
-export default function ClassesPage() {
+export default function AcademicsClassesPage() {
   return (
     <DashboardLayout>
-      <ClassesSectionsView />
+      <ClassesConsoleView />
     </DashboardLayout>
   );
 }
-

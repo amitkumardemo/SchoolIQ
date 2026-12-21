@@ -23,6 +23,7 @@ import {
 import { setActiveAuthSession } from "@/services/masterAdminStore";
 import { AuthSession } from "@/types/masterAdmin";
 import { RoboticsBackdrop } from "./RoboticsBackdrop";
+import { SpeederAuthLoader } from "@/components/ui/SpeederAuthLoader";
 
 export const MasterAdminLoginView: React.FC = () => {
   const router = useRouter();
@@ -88,6 +89,7 @@ export const MasterAdminLoginView: React.FC = () => {
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-[#F0F7FF] via-[#FFFFFF] to-[#ECFDFB] relative flex items-center justify-center p-4 sm:p-8 lg:p-12 overflow-hidden font-sans select-none">
+      {isLoading && <SpeederAuthLoader message="Signing in to Master Console..." />}
       {/* Subtle Blueprint Dot Grid */}
       <div
         className="absolute inset-0 opacity-[0.5] pointer-events-none"

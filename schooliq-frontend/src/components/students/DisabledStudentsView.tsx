@@ -5,6 +5,7 @@ import { RotateCcw, Trash2, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { StudentsNav } from "@/components/students/StudentsNav";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { useToast } from "@/components/ui/Toast";
 
 interface StudentRow {
@@ -16,7 +17,9 @@ interface StudentRow {
   status: string;
 }
 
-export const DisabledStudentsView: React.FC = () => {
+export const DisabledStudentsView: React.FC<{ inSettings?: boolean }> = ({
+  inSettings = false,
+}) => {
   const { toast } = useToast();
   const [students, setStudents] = useState<StudentRow[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -63,14 +66,27 @@ export const DisabledStudentsView: React.FC = () => {
   return (
     <div className="space-y-6 pb-12">
       <PageHeader
-        title="Disabled / Archived Students"
-        breadcrumbs={[
-          { label: "Dashboard", href: "/" },
-          { label: "Students", href: "/students" },
-          { label: "Disabled Students" },
-        ]}
+        title={inSettings ? "Trash — Disabled Students" : "Disabled / Archived Students"}
+        subtitle={
+          inSettings
+            ? "Disabled students are stored safely here. You can re-enable or permanently delete them anytime."
+            : undefined
+        }
+        breadcrumbs={
+          inSettings
+            ? [
+                { label: "Dashboard", href: "/" },
+                { label: "Settings", href: "/settings" },
+                { label: "Trash" },
+              ]
+            : [
+                { label: "Dashboard", href: "/" },
+                { label: "Students", href: "/students" },
+                { label: "Disabled Students" },
+              ]
+        }
       />
-      <StudentsNav />
+      {!inSettings && <StudentsNav />}
       <Card className="overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
@@ -85,9 +101,8 @@ export const DisabledStudentsView: React.FC = () => {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={4} className="py-10 text-center text-slate-500">
-                    <Loader2 className="h-5 w-5 animate-spin inline mr-2" />
-                    Loading disabled students...
+                  <td colSpan={4} className="py-6 text-center text-slate-500">
+                    <OrbitLoader size="sm" label="loading" />
                   </td>
                 </tr>
               ) : students.length === 0 ? (
@@ -112,7 +127,7 @@ export const DisabledStudentsView: React.FC = () => {
                         onClick={() => void handleRestore(s.id)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold"
                       >
-                        <RotateCcw className="h-3.5 w-3.5" /> Restore
+                        <RotateCcw className="h-3.5 w-3.5" /> Enable / Restore
                       </button>
                       <button
                         type="button"

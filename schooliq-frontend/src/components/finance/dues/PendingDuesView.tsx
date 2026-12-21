@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { FinanceNav } from "@/components/finance/FinanceNav";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 
 interface BootstrapStudent {
   id: string;
@@ -440,9 +441,8 @@ export const PendingDuesView: React.FC = () => {
             <tbody className="divide-y divide-slate-100 text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="py-10 text-center text-slate-500">
-                    <Loader2 className="w-5 h-5 animate-spin inline-block mr-2" />
-                    Loading live pending dues from backend...
+                  <td colSpan={9} className="py-6 text-center text-slate-500">
+                    <OrbitLoader size="sm" label="loading" />
                   </td>
                 </tr>
               ) : filteredDues.length === 0 ? (

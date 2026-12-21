@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import {
   Plus,
   Search,
@@ -949,21 +950,13 @@ export const QuestionPaperDesignerView: React.FC = () => {
                 <Printer className="mr-1 h-3.5 w-3.5" /> Print
               </Button>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleDownloadPdf}
+              <AnimatedDownloadButton
+                label="Export PDF"
+                doneLabel="Open"
                 disabled={exportingPdf}
-                className="text-xs"
-              >
-                {exportingPdf ? (
-                  <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Download className="mr-1 h-3.5 w-3.5 text-blue-600" />
-                )}
-                Export PDF
-              </Button>
+                onClick={handleDownloadPdf}
+                title="Export Question Paper PDF"
+              />
 
               <Button
                 type="button"

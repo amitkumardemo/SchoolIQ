@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   QrCode,
   Volume2,
@@ -10,11 +10,18 @@ import {
   Save,
   Loader2,
   CheckCircle2,
+  FileSpreadsheet,
+  ScanLine,
+  Users,
+  Clock,
+  GraduationCap,
 } from "lucide-react";
-import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
+import { Input } from "@/components/ui/Input";
+import { Select } from "@/components/ui/Select";
 import { StudentsNav } from "@/components/students/StudentsNav";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
 
@@ -31,25 +38,33 @@ interface StudentRow {
 interface KioskLog {
   id: string;
   code?: string;
+  studentId?: string;
   studentName?: string;
   source?: string;
   status?: string;
   time?: string;
 }
 
+type StudentAttStatus = "PRESENT" | "ABSENT" | "LATE" | "HALF_DAY";
+
 export const StudentAttendanceView: React.FC = () => {
   const { toast } = useToast();
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [students, setStudents] = useState<StudentRow[]>([]);
-  const [statusMap, setStatusMap] = useState<Record<string, string>>({});
+  const [statusMap, setStatusMap] = useState<Record<string, StudentAttStatus>>({});
+  const [sourceMap, setSourceMap] = useState<Record<string, string>>({});
   const [logs, setLogs] = useState<KioskLog[]>([]);
   const [qrInput, setQrInput] = useState("");
+  const [showQrPanel, setShowQrPanel] = useState(true);
   const [voiceOn, setVoiceOn] = useState(true);
-  const [classFilter, setClassFilter] = useState("all");
+  const [classFilter, setClassFilter] = useState("ALL");
+  const [sectionFilter, setSectionFilter] = useState("ALL");
   const [search, setSearch] = useState("");
+  const [bulkStatus, setBulkStatus] = useState<StudentAttStatus>("PRESENT");
   const [isLoading, setIsLoading] = useState(true);
   const [isPunching, setIsPunching] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const qrInputRef = useRef<HTMLInputElement>(null);
 
   const speakFemale = useCallback(
     (text: string) => {
@@ -87,8 +102,25 @@ export const StudentAttendanceView: React.FC = () => {
       const list: StudentRow[] = Array.isArray(stuJson?.students)
         ? stuJson.students.filter((s: StudentRow) => s.status === "ACTIVE")
         : [];
+      const logList: KioskLog[] = Array.isArray(logJson?.logs) ? logJson.logs : [];
+
       setStudents(list);
-      setLogs(Array.isArray(logJson?.logs) ? logJson.logs : []);
+      setLogs(logList);
+
+      // Seed status & source from kiosk logs if present
+      const nextStatus: Record<string, StudentAttStatus> = {};
+      const nextSource: Record<string, string> = {};
+      for (const l of logList) {
+        const matched = list.find(
+          (s) => s.id === l.studentId || s.admissionNo === l.code
+        );
+        if (matched) {
+          nextStatus[matched.id] = "PRESENT";
+          nextSource[matched.id] = l.source || "QR Kiosk";
+        }
+      }
+      setStatusMap((prev) => ({ ...nextStatus, ...prev }));
+      setSourceMap((prev) => ({ ...nextSource, ...prev }));
     } finally {
       setIsLoading(false);
     }
@@ -113,6 +145,7 @@ export const StudentAttendanceView: React.FC = () => {
       const name = json?.studentName || json?.name || "Student";
       if (json?.studentId) {
         setStatusMap((prev) => ({ ...prev, [json.studentId]: "PRESENT" }));
+        setSourceMap((prev) => ({ ...prev, [json.studentId]: "QR Scan" }));
       }
       speakFemale(`Thank you ${name}, your today attendance is marked.`);
       toast({ title: `Attendance marked for ${name}`, variant: "success" });
@@ -129,29 +162,73 @@ export const StudentAttendanceView: React.FC = () => {
   };
 
   const classes = useMemo(
-    () => Array.from(new Set(students.map((s) => s.className).filter(Boolean))),
+    () => Array.from(new Set(students.map((s) => s.className).filter(Boolean))).sort(),
+    [students]
+  );
+
+  const sections = useMemo(
+    () => Array.from(new Set(students.map((s) => s.sectionName).filter(Boolean))).sort(),
     [students]
   );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return students.filter((s) => {
-      const matchClass = classFilter === "all" || s.className === classFilter;
+      const matchClass = classFilter === "ALL" || s.className === classFilter;
+      const matchSection = sectionFilter === "ALL" || s.sectionName === sectionFilter;
       const matchSearch =
-        !q || s.name.toLowerCase().includes(q) || s.admissionNo.toLowerCase().includes(q);
-      return matchClass && matchSearch;
+        !q ||
+        s.name.toLowerCase().includes(q) ||
+        s.admissionNo.toLowerCase().includes(q) ||
+        s.className.toLowerCase().includes(q);
+      return matchClass && matchSection && matchSearch;
     });
-  }, [students, classFilter, search]);
+  }, [students, classFilter, sectionFilter, search]);
 
-  const counts = useMemo(() => {
-    const vals = students.map((s) => statusMap[s.id] || "UNMARKED");
-    const present = vals.filter((v) => v === "PRESENT").length;
-    const late = vals.filter((v) => v === "LATE").length;
-    const absent = vals.filter((v) => v === "ABSENT").length;
-    const qrCount = logs.filter((l) => String(l.source || "").includes("QR")).length;
-    const manualCount = present + late + absent;
-    return { total: students.length, present, late, absent, qrCount, manualCount };
-  }, [students, statusMap, logs]);
+  const sourceStats = useMemo(() => {
+    const total = students.length;
+    const qrCount = students.filter((s) =>
+      String(sourceMap[s.id] || "").toLowerCase().includes("qr")
+    ).length;
+    const manualCount = students.filter(
+      (s) => Boolean(statusMap[s.id]) && !String(sourceMap[s.id] || "").toLowerCase().includes("qr")
+    ).length;
+    const presentTotal = students.filter((s) => {
+      const st = statusMap[s.id];
+      return st === "PRESENT" || st === "LATE" || st === "HALF_DAY";
+    }).length;
+
+    return {
+      total,
+      qrCount,
+      manualCount,
+      presentTotal,
+      qrPct: total > 0 ? Math.round((qrCount / total) * 100) : 0,
+      manualPct: total > 0 ? Math.round((manualCount / total) * 100) : 0,
+      presentPct: total > 0 ? Math.round((presentTotal / total) * 100) : 0,
+    };
+  }, [students, statusMap, sourceMap]);
+
+  const handleApplyAll = () => {
+    setStatusMap((prev) => {
+      const next = { ...prev };
+      filtered.forEach((s) => {
+        next[s.id] = bulkStatus;
+      });
+      return next;
+    });
+    setSourceMap((prev) => {
+      const next = { ...prev };
+      filtered.forEach((s) => {
+        if (!next[s.id]) next[s.id] = "Manual";
+      });
+      return next;
+    });
+    toast({
+      title: `Applied "${bulkStatus}" to ${filtered.length} students`,
+      variant: "info",
+    });
+  };
 
   const handleSaveRegister = async () => {
     setIsSaving(true);
@@ -166,7 +243,10 @@ export const StudentAttendanceView: React.FC = () => {
       }
 
       if (bySection.size === 0) {
-        toast({ title: "Mark at least one student status before saving.", variant: "warning" });
+        toast({
+          title: "Mark at least one student status before saving.",
+          variant: "warning",
+        });
         setIsSaving(false);
         return;
       }
@@ -180,7 +260,10 @@ export const StudentAttendanceView: React.FC = () => {
           })
         )
       );
-      toast({ title: "Student attendance register saved!", variant: "success" });
+      toast({
+        title: `Saved student attendance for ${filtered.length} students!`,
+        variant: "success",
+      });
     } catch {
       toast({ title: "Could not save daily attendance", variant: "danger" });
     } finally {
@@ -189,221 +272,357 @@ export const StudentAttendanceView: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 pb-12">
-      <PageHeader
-        title="Student Attendance & QR Scanner"
-        breadcrumbs={[
-          { label: "Dashboard", href: "/" },
-          { label: "Students", href: "/students" },
-          { label: "Attendance" },
-        ]}
-        actions={
+    <div className="space-y-5 pb-12">
+      {/* Top Indigo Gradient Banner — Matches Staff Centralized Attendance */}
+      <div className="rounded-2xl bg-linear-to-r from-[#1E1B4B] via-[#312E81] to-[#3730A3] px-5 py-4 text-white shadow-md flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+            <GraduationCap className="h-5 w-5 text-white" />
+          </div>
+          <div>
+            <span className="inline-block px-2 py-0.5 rounded bg-white/15 text-[10px] font-bold uppercase tracking-wider text-indigo-100">
+              Attendance Management
+            </span>
+            <h1 className="text-lg sm:text-xl font-bold mt-0.5">
+              Student Daily Attendance
+            </h1>
+            <p className="text-xs text-indigo-100/90">
+              Mark, track, and manage daily student attendance across QR Voice Scan, Gate Kiosk, and Manual entry.
+            </p>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <Button
+            type="button"
             size="sm"
-            isLoading={isSaving}
-            onClick={() => void handleSaveRegister()}
-            leftIcon={<Save className="h-4 w-4" />}
+            onClick={() => {
+              setShowQrPanel(true);
+              setTimeout(() => qrInputRef.current?.focus(), 60);
+            }}
+            className="bg-white hover:bg-slate-100 text-[#1E1B4B] font-bold border-0"
+            leftIcon={<QrCode className="h-3.5 w-3.5" />}
           >
-            Save Register
+            QR Scan
           </Button>
-        }
-      />
+          <Button
+            href="/students/attendance/report"
+            size="sm"
+            className="bg-emerald-500 hover:bg-emerald-400 text-white font-bold border-0"
+            leftIcon={<FileSpreadsheet className="h-3.5 w-3.5" />}
+          >
+            Monthly Report
+          </Button>
+          <Button
+            href="/attendance/kiosk"
+            size="sm"
+            className="bg-white/15 hover:bg-white/25 text-white border border-white/25"
+            leftIcon={<ScanLine className="h-3.5 w-3.5" />}
+          >
+            Gate Kiosk
+          </Button>
+        </div>
+      </div>
 
       <StudentsNav />
 
-      {/* QR Scanner Banner */}
-      <div className="rounded-2xl bg-[#0B2447] text-white p-5 space-y-4 shadow-md">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="h-10 w-10 rounded-xl bg-white/10 flex items-center justify-center">
-              <QrCode className="h-5 w-5 text-emerald-400" />
+      {/* Animated Circular Source Breakdown Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <CircularMetricCard
+          title="QR ID Card Attendance"
+          subtitle="Scanned via QR pass"
+          count={sourceStats.qrCount}
+          total={sourceStats.total}
+          percentage={sourceStats.qrPct}
+          color="#10B981"
+          trackColor="#D1FAE5"
+          icon={<QrCode className="h-4 w-4 text-emerald-600" />}
+        />
+        <CircularMetricCard
+          title="Manual Register"
+          subtitle="Marked by Teacher / Admin"
+          count={sourceStats.manualCount}
+          total={sourceStats.total}
+          percentage={sourceStats.manualPct}
+          color="#4F46E5"
+          trackColor="#E0E7FF"
+          icon={<Users className="h-4 w-4 text-indigo-600" />}
+        />
+        <CircularMetricCard
+          title="Overall Turnout"
+          subtitle="Present + Late today"
+          count={sourceStats.presentTotal}
+          total={sourceStats.total}
+          percentage={sourceStats.presentPct}
+          color="#0D9488"
+          trackColor="#CCFBF1"
+          icon={<Clock className="h-4 w-4 text-teal-600" />}
+        />
+      </div>
+
+      {/* Live QR Voice Scanner Panel */}
+      {showQrPanel && (
+        <Card className="border-indigo-200/80 dark:border-indigo-800/60 bg-indigo-50/40 dark:bg-indigo-950/20">
+          <CardContent className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="h-9 w-9 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+                  <QrCode className="h-4 w-4" />
+                </div>
+                <div>
+                  <div className="text-xs font-bold text-[#081B4B] dark:text-white flex items-center gap-2">
+                    USB / Camera QR Voice Scanner
+                    <span className="rounded-full bg-emerald-100 text-emerald-700 px-2 py-0.5 text-[10px] font-bold">
+                      Live
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Scan Student ID Card QR or enter Admission No. for instant check-in
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() =>
+                    speakFemale("Thank you Student, your today attendance is marked.")
+                  }
+                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
+                >
+                  <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> Test Voice
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setVoiceOn(!voiceOn)}
+                  className={cn(
+                    "inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-semibold",
+                    voiceOn
+                      ? "bg-emerald-600 text-white"
+                      : "bg-slate-200 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
+                  )}
+                >
+                  {voiceOn ? (
+                    <Volume2 className="h-3.5 w-3.5" />
+                  ) : (
+                    <VolumeX className="h-3.5 w-3.5" />
+                  )}
+                  {voiceOn ? "Voice ON" : "Voice OFF"}
+                </button>
+              </div>
             </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void handlePunch();
+              }}
+              className="flex flex-col sm:flex-row gap-2"
+            >
+              <Input
+                ref={qrInputRef}
+                value={qrInput}
+                onChange={(e) => setQrInput(e.target.value)}
+                placeholder="Scan QR payload or enter Admission No (e.g. ADM-2026-001)..."
+                className="bg-white dark:bg-slate-900"
+              />
+              <Button
+                type="submit"
+                size="sm"
+                isLoading={isPunching}
+                leftIcon={<CheckCircle2 className="h-4 w-4" />}
+              >
+                Mark QR Attendance
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Search Criteria & Bulk Apply Strip */}
+      <Card className="border-slate-200/80 dark:border-slate-800">
+        <CardContent className="p-4 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <div>
-              <h2 className="text-sm font-bold">
-                Student QR Attendance Scanner{" "}
-                <span className="ml-2 rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] text-emerald-300">
-                  USB QR Ready
-                </span>
-              </h2>
-              <p className="text-xs text-slate-300">
-                Scan Student ID Card QR code or enter Admission No. for instant check-in
-              </p>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Attendance Date
+              </label>
+              <Input
+                type="date"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Class
+              </label>
+              <Select
+                value={classFilter}
+                onChange={(e) => setClassFilter(e.target.value)}
+                options={[
+                  { value: "ALL", label: "All Classes" },
+                  ...classes.map((c) => ({ value: c, label: c })),
+                ]}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Section
+              </label>
+              <Select
+                value={sectionFilter}
+                onChange={(e) => setSectionFilter(e.target.value)}
+                options={[
+                  { value: "ALL", label: "All Sections" },
+                  ...sections.map((sec) => ({ value: sec, label: `Section ${sec}` })),
+                ]}
+              />
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+                Search Student
+              </label>
+              <div className="relative">
+                <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Input
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Name or Admission No..."
+                  className="pl-8"
+                />
+              </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <button
+          {/* Bulk Apply & Save Bar */}
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+                Bulk Mark:
+              </span>
+              <Select
+                value={bulkStatus}
+                onChange={(e) => setBulkStatus(e.target.value as StudentAttStatus)}
+                options={[
+                  { value: "PRESENT", label: "Present" },
+                  { value: "ABSENT", label: "Absent" },
+                  { value: "LATE", label: "Late" },
+                  { value: "HALF_DAY", label: "Half-day" },
+                ]}
+                className="w-36"
+              />
+              <Button type="button" variant="outline" size="sm" onClick={handleApplyAll}>
+                Apply to Filtered ({filtered.length})
+              </Button>
+            </div>
+
+            <Button
               type="button"
-              onClick={() =>
-                speakFemale("Thank you Student, your today attendance is marked.")
-              }
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 hover:bg-white/20 px-3 py-1.5 text-xs font-semibold"
+              size="sm"
+              isLoading={isSaving}
+              onClick={() => void handleSaveRegister()}
+              leftIcon={<Save className="h-4 w-4" />}
             >
-              <Sparkles className="h-3.5 w-3.5" /> Test Voice
-            </button>
-            <button
-              type="button"
-              onClick={() => setVoiceOn(!voiceOn)}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold",
-                voiceOn ? "bg-emerald-600 text-white" : "bg-slate-700 text-slate-300"
-              )}
-            >
-              {voiceOn ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
-              {voiceOn ? "Female Voice ON" : "Voice OFF"}
-            </button>
+              Save Attendance
+            </Button>
           </div>
-        </div>
+        </CardContent>
+      </Card>
 
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            void handlePunch();
-          }}
-          className="flex gap-2"
-        >
-          <input
-            type="text"
-            value={qrInput}
-            onChange={(e) => setQrInput(e.target.value)}
-            placeholder="Scan Student QR (sqiqstudent.xxx) or enter Admission No..."
-            className="flex-1 rounded-xl bg-white text-slate-900 px-4 py-2.5 text-xs font-medium"
-          />
-          <Button type="submit" isLoading={isPunching}>
-            Punch Attendance
-          </Button>
-        </form>
-      </div>
-
-      {/* Animated Mode Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        {[
-          { label: "Total Active", val: counts.total, color: "text-slate-900 dark:text-white" },
-          { label: "QR Scan Mode", val: counts.qrCount, color: "text-blue-600" },
-          { label: "Present Today", val: counts.present, color: "text-emerald-600" },
-          { label: "Late Entry", val: counts.late, color: "text-amber-600" },
-          { label: "Absent", val: counts.absent, color: "text-rose-600" },
-        ].map((c) => (
-          <Card key={c.label}>
-            <CardContent className="p-4 flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-bold uppercase text-slate-500">{c.label}</p>
-                <p className={cn("text-2xl font-extrabold mt-1", c.color)}>{c.val}</p>
-              </div>
-              <div className="h-10 w-10 rounded-full border-4 border-blue-500/20 border-t-blue-600 flex items-center justify-center text-[10px] font-bold text-blue-600">
-                {counts.total > 0 ? Math.round((c.val / counts.total) * 100) : 0}%
-              </div>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
-
-      {/* Filters + Mark All */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
-          />
-          <select
-            value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-xs"
-          >
-            <option value="all">All Classes</option>
-            {classes.map((c) => (
-              <option key={c} value={c}>
-                {c}
-              </option>
-            ))}
-          </select>
-          <div className="relative">
-            <Search className="absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search student..."
-              className="rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-8 pr-3 py-2 text-xs"
-            />
-          </div>
-        </div>
-
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => {
-            const next: Record<string, string> = { ...statusMap };
-            for (const s of filtered) next[s.id] = "PRESENT";
-            setStatusMap(next);
-          }}
-          leftIcon={<CheckCircle2 className="h-3.5 w-3.5 text-emerald-600" />}
-        >
-          Mark All Present
-        </Button>
-      </div>
-
-      {/* Register Table */}
-      <Card className="overflow-hidden">
+      {/* Centralized Student Attendance Register Table */}
+      <Card className="border-slate-200/80 dark:border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse text-xs">
             <thead>
-              <tr className="bg-slate-50 dark:bg-slate-900/60 border-b text-[11px] font-bold uppercase text-slate-500">
+              <tr className="bg-slate-50 dark:bg-slate-900/70 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                 <th className="py-3 px-4">Student</th>
-                <th className="py-3 px-4">Class &amp; Section</th>
-                <th className="py-3 px-4 text-center">Attendance Status</th>
+                <th className="py-3 px-4">Class & Section</th>
+                <th className="py-3 px-4">Source</th>
+                <th className="py-3 px-4">Mark Status</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={3} className="py-10 text-center text-slate-500">
-                    <Loader2 className="h-5 w-5 animate-spin inline mr-2" />
-                    Loading student register...
+                  <td colSpan={4} className="py-6 text-center text-slate-500">
+                    <OrbitLoader size="sm" label="loading" />
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={3} className="py-10 text-center text-slate-500">
-                    No active students found.
+                  <td colSpan={4} className="py-10 text-center text-slate-500">
+                    No active students match the selected filter.
                   </td>
                 </tr>
               ) : (
                 filtered.map((stu) => {
-                  const cur = statusMap[stu.id] || "";
+                  const current = statusMap[stu.id];
+                  const source = sourceMap[stu.id] || (current ? "Manual" : "Not Marked");
                   return (
-                    <tr key={stu.id}>
+                    <tr
+                      key={stu.id}
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-900/40 transition-colors"
+                    >
                       <td className="py-3 px-4">
-                        <p className="font-bold text-slate-900 dark:text-white">{stu.name}</p>
-                        <p className="text-[10px] font-mono text-slate-500">{stu.admissionNo}</p>
+                        <div className="font-bold text-slate-900 dark:text-white">
+                          {stu.name}
+                        </div>
+                        <div className="text-[11px] font-mono text-slate-500">
+                          {stu.admissionNo}
+                        </div>
                       </td>
-                      <td className="py-3 px-4 text-slate-600 dark:text-slate-300">
-                        {stu.className} - {stu.sectionName}
+
+                      <td className="py-3 px-4 text-slate-700 dark:text-slate-300 font-medium">
+                        {stu.className} — {stu.sectionName}
                       </td>
-                      <td className="py-3 px-4 text-center">
-                        <div className="inline-flex items-center gap-1.5">
-                          {[
-                            { code: "P", val: "PRESENT", active: "bg-emerald-600 text-white" },
-                            { code: "L", val: "LATE", active: "bg-amber-500 text-white" },
-                            { code: "A", val: "ABSENT", active: "bg-rose-600 text-white" },
-                            { code: "OL", val: "ON_LEAVE", active: "bg-blue-600 text-white" },
-                          ].map((btn) => (
+
+                      <td className="py-3 px-4">
+                        <span
+                          className={cn(
+                            "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold",
+                            source.toLowerCase().includes("qr")
+                              ? "bg-emerald-100 text-emerald-700"
+                              : source === "Manual"
+                              ? "bg-indigo-100 text-indigo-700"
+                              : "bg-slate-100 text-slate-500"
+                          )}
+                        >
+                          {source}
+                        </span>
+                      </td>
+
+                      <td className="py-3 px-4">
+                        <div className="flex flex-wrap gap-1.5">
+                          {(
+                            [
+                              { key: "PRESENT", label: "Present", active: "bg-emerald-600 text-white border-emerald-600" },
+                              { key: "ABSENT", label: "Absent", active: "bg-rose-600 text-white border-rose-600" },
+                              { key: "LATE", label: "Late", active: "bg-amber-500 text-white border-amber-500" },
+                              { key: "HALF_DAY", label: "Half-day", active: "bg-indigo-600 text-white border-indigo-600" },
+                            ] as const
+                          ).map((opt) => (
                             <button
-                              key={btn.code}
+                              key={opt.key}
                               type="button"
-                              onClick={() =>
-                                setStatusMap((prev) => ({ ...prev, [stu.id]: btn.val }))
-                              }
+                              onClick={() => {
+                                setStatusMap((prev) => ({ ...prev, [stu.id]: opt.key }));
+                                setSourceMap((prev) => ({
+                                  ...prev,
+                                  [stu.id]: prev[stu.id] || "Manual",
+                                }));
+                              }}
                               className={cn(
-                                "h-7 w-8 rounded-lg font-bold text-[11px] border transition-colors",
-                                cur === btn.val
-                                  ? `${btn.active} border-transparent`
-                                  : "bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-700 text-slate-600"
+                                "px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors",
+                                current === opt.key
+                                  ? opt.active
+                                  : "bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-50"
                               )}
                             >
-                              {btn.code}
+                              {opt.label}
                             </button>
                           ))}
                         </div>
@@ -417,5 +636,72 @@ export const StudentAttendanceView: React.FC = () => {
         </div>
       </Card>
     </div>
+  );
+};
+
+/* Animated SVG Circular Progress Ring Card — Shared Centralized Style */
+const CircularMetricCard: React.FC<{
+  title: string;
+  subtitle: string;
+  count: number;
+  total: number;
+  percentage: number;
+  color: string;
+  trackColor: string;
+  icon: React.ReactNode;
+}> = ({ title, subtitle, count, total, percentage, color, trackColor, icon }) => {
+  const radius = 26;
+  const circumference = 2 * Math.PI * radius;
+  const clampedPct = Math.min(100, Math.max(0, percentage));
+  const strokeDashoffset = circumference - (clampedPct / 100) * circumference;
+
+  return (
+    <Card className="border-slate-200/80 dark:border-slate-800 hover:shadow-sm transition-all">
+      <CardContent className="p-4 flex items-center justify-between gap-3">
+        <div className="min-w-0 space-y-1">
+          <div className="flex items-center gap-1.5">
+            {icon}
+            <span className="text-xs font-bold text-[#081B4B] dark:text-white truncate">
+              {title}
+            </span>
+          </div>
+          <div className="text-lg font-extrabold text-[#081B4B] dark:text-white">
+            {count}{" "}
+            <span className="text-xs font-semibold text-slate-400">/ {total}</span>
+          </div>
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+            {subtitle}
+          </div>
+        </div>
+
+        <div className="relative w-16 h-16 shrink-0 flex items-center justify-center">
+          <svg className="w-16 h-16 -rotate-90" viewBox="0 0 64 64">
+            <circle
+              cx="32"
+              cy="32"
+              r={radius}
+              fill="none"
+              stroke={trackColor}
+              strokeWidth="6"
+            />
+            <circle
+              cx="32"
+              cy="32"
+              r={radius}
+              fill="none"
+              stroke={color}
+              strokeWidth="6"
+              strokeLinecap="round"
+              strokeDasharray={circumference}
+              strokeDashoffset={strokeDashoffset}
+              style={{ transition: "stroke-dashoffset 700ms cubic-bezier(0.22, 1, 0.36, 1)" }}
+            />
+          </svg>
+          <span className="absolute text-xs font-extrabold" style={{ color }}>
+            {clampedPct}%
+          </span>
+        </div>
+      </CardContent>
+    </Card>
   );
 };

@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { FinanceNav } from "@/components/finance/FinanceNav";
@@ -331,14 +332,12 @@ export const FeeReceiptsView: React.FC = () => {
 
             {/* Modal Controls */}
             <div className="flex justify-between items-center pt-2 border-t border-slate-100">
-              <Button
-                variant="outline"
-                size="sm"
+              <AnimatedDownloadButton
+                label="Download"
+                doneLabel="Open"
                 onClick={() => alert("Downloading PDF copy of receipt...")}
-                leftIcon={<Download className="w-4 h-4" />}
-              >
-                Download PDF
-              </Button>
+                title="Download PDF"
+              />
               <div className="flex items-center gap-2">
                 <Button
                   variant="outline"

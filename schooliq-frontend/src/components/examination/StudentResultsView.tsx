@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Award, Calendar, CheckCircle2, Download, FileText, RefreshCw, X } from "lucide-react";
 import { ExaminationNav } from "./ExaminationNav";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import {
   apiGetStudentPublishedResultDetail,
   apiListStudentPublishedResults,
@@ -178,13 +179,12 @@ export const StudentResultsView: React.FC = () => {
                     >
                       View Details
                     </button>
-                    <a
-                      href={getMarksheetPdfDownloadUrl(r.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-blue-700"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Marksheet PDF
-                    </a>
+                    <AnimatedDownloadButton
+                      label="Marksheet"
+                      doneLabel="Open"
+                      onClick={() => window.open(getMarksheetPdfDownloadUrl(r.id), "_blank", "noopener,noreferrer")}
+                      title="Download Marksheet PDF"
+                    />
                   </div>
                 </div>
               </div>

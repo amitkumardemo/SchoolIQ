@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import { useToast } from "@/components/ui/Toast";
 import {
   normalizePreviewGenderBucket,
@@ -188,15 +189,12 @@ export const ExpoCandidatesImportModal: React.FC<ExpoCandidatesImportModalProps>
               <strong>{examTitle}</strong>, and stay completely separate from admitted students.
             </span>
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
+          <AnimatedDownloadButton
+            label="Template"
+            doneLabel="Saved"
             onClick={handleDownloadSampleCsv}
-            leftIcon={<Download className="h-3.5 w-3.5" />}
-          >
-            Download Expo Template
-          </Button>
+            title="Download Expo Template"
+          />
         </div>
 
         <div className="flex items-center justify-between gap-2">

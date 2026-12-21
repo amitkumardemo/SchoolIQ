@@ -11,6 +11,7 @@ import {
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import { resolveMediaSrc } from "@/lib/studentMappers";
 import { getActiveAuthSession } from "@/services/masterAdminStore";
 
@@ -193,17 +194,17 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
         ) : (
           <div className="rounded-xl border border-blue-200/80 dark:border-blue-500/30 bg-blue-50/50 dark:bg-blue-500/10 p-4 space-y-3">
             {deferredPrompt ? (
-              <Button
-                type="button"
-                variant="primary"
-                size="md"
-                onClick={() => void handleInstallPwa()}
-                disabled={installing}
-                className="w-full justify-center"
-                leftIcon={<Download className="h-4 w-4" />}
-              >
-                {installing ? "Installing App..." : `Install ${schoolName} App`}
-              </Button>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-xs font-bold text-slate-900 dark:text-slate-100">
+                  {installing ? "Installing App..." : `Install ${schoolName} App`}
+                </span>
+                <AnimatedDownloadButton
+                  label="Install"
+                  doneLabel="Open"
+                  disabled={installing}
+                  onClick={() => void handleInstallPwa()}
+                />
+              </div>
             ) : (
               <div className="space-y-2">
                 <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-slate-100">
@@ -224,15 +225,16 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
             )}
 
             {apkUrl ? (
-              <a
-                href={apkUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-emerald-700"
-              >
-                <Download className="h-4 w-4" />
-                Download Android APK
-              </a>
+              <div className="flex items-center justify-between gap-3 pt-1">
+                <span className="text-xs font-bold text-slate-800 dark:text-slate-100">
+                  Android APK
+                </span>
+                <AnimatedDownloadButton
+                  label="Download"
+                  doneLabel="Open"
+                  onClick={() => window.open(apkUrl, "_blank", "noopener,noreferrer")}
+                />
+              </div>
             ) : null}
           </div>
         )}

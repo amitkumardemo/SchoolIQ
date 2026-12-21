@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import {
   Award,
   CheckCircle2,
@@ -154,19 +155,13 @@ export default function ExamBrandingSettingsView() {
           </h1>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleDownloadSamplePdf}
+          <AnimatedDownloadButton
+            label="Sample PDF"
+            doneLabel="Open"
             disabled={downloadingSample}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            {downloadingSample ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <FileDown className="h-4 w-4 text-blue-600" />
-            )}
-            Preview Sample PDF
-          </button>
+            onClick={handleDownloadSamplePdf}
+            title="Preview Sample PDF"
+          />
           <Link
             href="/examination/omr-scanner"
             className="inline-flex items-center gap-2 rounded-lg bg-slate-100 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-200"

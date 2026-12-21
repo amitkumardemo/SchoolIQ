@@ -1,0 +1,319 @@
+/*
+ * From Uiverse.io by nazar-gavrylyk - https://uiverse.io/nazar-gavrylyk/evil-dragon-24
+ * MIT License, Copyright (c) nazar-gavrylyk (Nazar)
+ */
+
+.container {
+  padding: 0;
+  margin: 0;
+  box-sizing: border-box;
+  font-family: inherit;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.label {
+  background-color: transparent;
+  border: 1.5px solid rgb(91, 91, 240);
+  display: flex;
+  align-items: center;
+  border-radius: 50px;
+  width: 116px;
+  height: 34px;
+  cursor: pointer;
+  transition: all 0.4s ease;
+  padding: 3px;
+  position: relative;
+  user-select: none;
+}
+
+.label::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background-color: rgb(91, 91, 240);
+  width: 5px;
+  height: 5px;
+  transition: all 0.4s ease;
+  border-radius: 100%;
+  margin: auto;
+  opacity: 0;
+  visibility: hidden;
+}
+
+:global(.dark) .label::before {
+  background-color: #ffffff;
+}
+
+.input {
+  display: none;
+}
+
+.title {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #1e293b;
+  transition: all 0.4s ease;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  text-align: center;
+  margin: 0;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+:global(.dark) .title {
+  color: #ffffff;
+}
+
+.titleLast {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.circle {
+  height: 26px;
+  width: 26px;
+  border-radius: 50%;
+  background-color: rgb(91, 91, 240);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: all 0.4s ease;
+  position: relative;
+  box-shadow: 0 0 0 0 rgba(91, 91, 240, 0.35);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.icon {
+  color: #ffffff;
+  width: 15px;
+  height: 15px;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  transition: all 0.4s ease;
+}
+
+.square {
+  aspect-ratio: 1;
+  width: 9px;
+  border-radius: 2px;
+  background-color: #ffffff;
+  opacity: 0;
+  visibility: hidden;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  transition: all 0.4s ease;
+}
+
+.circle::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  background-color: #3333a8;
+  width: 100%;
+  height: 0;
+  transition: all 0.4s ease;
+}
+
+.label:has(.input:checked) {
+  width: 34px;
+  animation: installedSm 0.4s ease 3.5s forwards;
+}
+
+.label:has(.input:checked)::before {
+  animation: rotateSm 3s ease-in-out 0.4s forwards;
+}
+
+.input:checked + .circle {
+  animation:
+    pulse 1s forwards,
+    circleDelete 0.2s ease 3.5s forwards;
+  rotate: 180deg;
+}
+
+.input:checked + .circle::before {
+  animation: installing 3s ease-in-out forwards;
+}
+
+.input:checked + .circle .icon {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.input:checked ~ .circle .square {
+  opacity: 1;
+  visibility: visible;
+}
+
+.input:checked ~ .title {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.input:checked ~ .titleLast {
+  animation: showInstalledMessageSm 0.4s ease 3.5s forwards;
+}
+
+/* Medium size variant (closer to original 160px proportions, still sleek) */
+.md .label {
+  width: 138px;
+  height: 42px;
+  padding: 4px;
+  border-width: 2px;
+}
+
+.md .label::before {
+  width: 6px;
+  height: 6px;
+}
+
+.md .title {
+  font-size: 13.5px;
+  right: 16px;
+}
+
+.md .circle {
+  height: 32px;
+  width: 32px;
+}
+
+.md .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.md .square {
+  width: 11px;
+}
+
+.md .label:has(.input:checked) {
+  width: 42px;
+  animation: installedMd 0.4s ease 3.5s forwards;
+}
+
+.md .label:has(.input:checked)::before {
+  animation: rotateMd 3s ease-in-out 0.4s forwards;
+}
+
+.md .input:checked ~ .titleLast {
+  animation: showInstalledMessageMd 0.4s ease 3.5s forwards;
+}
+
+/* Disabled state */
+.disabled {
+  opacity: 0.5;
+  pointer-events: none;
+}
+
+@keyframes pulse {
+  0% {
+    scale: 0.95;
+    box-shadow: 0 0 0 0 rgba(91, 91, 240, 0.65);
+  }
+  70% {
+    scale: 1;
+    box-shadow: 0 0 0 12px rgba(91, 91, 240, 0);
+  }
+  100% {
+    scale: 0.95;
+    box-shadow: 0 0 0 0 rgba(91, 91, 240, 0);
+  }
+}
+
+@keyframes installing {
+  from {
+    height: 0;
+  }
+  to {
+    height: 100%;
+  }
+}
+
+@keyframes rotateSm {
+  0% {
+    transform: rotate(-90deg) translate(16px) rotate(0);
+    opacity: 1;
+    visibility: visible;
+  }
+  99% {
+    transform: rotate(270deg) translate(16px) rotate(270deg);
+    opacity: 1;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes rotateMd {
+  0% {
+    transform: rotate(-90deg) translate(20px) rotate(0);
+    opacity: 1;
+    visibility: visible;
+  }
+  99% {
+    transform: rotate(270deg) translate(20px) rotate(270deg);
+    opacity: 1;
+    visibility: visible;
+  }
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes installedSm {
+  100% {
+    width: 108px;
+    border-color: rgb(35, 174, 35);
+  }
+}
+
+@keyframes installedMd {
+  100% {
+    width: 128px;
+    border-color: rgb(35, 174, 35);
+  }
+}
+
+@keyframes circleDelete {
+  100% {
+    opacity: 0;
+    visibility: hidden;
+  }
+}
+
+@keyframes showInstalledMessageSm {
+  100% {
+    opacity: 1;
+    visibility: visible;
+    right: 50%;
+    transform: translate(50%, -50%);
+    color: rgb(22, 163, 74);
+  }
+}
+
+@keyframes showInstalledMessageMd {
+  100% {
+    opacity: 1;
+    visibility: visible;
+    right: 50%;
+    transform: translate(50%, -50%);
+    color: rgb(22, 163, 74);
+  }
+}

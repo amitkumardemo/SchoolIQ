@@ -20,6 +20,7 @@ import { getActiveAuthSession, logoutAuthSession } from "@/services/masterAdminS
 import { getRolePolicy } from "@/lib/rbac";
 import { resolveMediaSrc } from "@/lib/studentMappers";
 import { useTheme } from "@/components/theme/ThemeProvider";
+import { SpeederAuthLoader } from "@/components/ui/SpeederAuthLoader";
 
 export interface ProfileDropdownProps {
   name?: string;
@@ -39,6 +40,7 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
   const router = useRouter();
   const { theme, setTheme } = useTheme();
   const [isOpen, setIsOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
   const [imgError, setImgError] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isMasterAdmin, setIsMasterAdmin] = useState(false);
@@ -110,12 +112,14 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
 
   const handleSignOut = async () => {
     setIsOpen(false);
+    setSigningOut(true);
     await logoutAuthSession();
     router.replace(logoutUrl);
   };
 
   return (
     <div ref={containerRef} className={cn("relative shrink-0", className)}>
+      {signingOut && <SpeederAuthLoader message="Signing out..." />}
       <button
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}

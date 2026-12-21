@@ -19,6 +19,7 @@ import {
   X,
 } from "lucide-react";
 import { ExaminationNav } from "./ExaminationNav";
+import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import {
   apiApproveEvaluation,
   apiCreateResultRevision,
@@ -458,28 +459,38 @@ export const EvaluationDashboardView: React.FC = () => {
 
                 {latestEval && (
                   <>
-                    <a
-                      href={getCohortReportPdfDownloadUrl(
-                        overview.exam.id,
-                        "class-result-sheet.pdf",
-                        latestEval.id
-                      )}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Class Sheet PDF
-                    </a>
-                    <a
-                      href={getCohortReportPdfDownloadUrl(
-                        overview.exam.id,
-                        "subject-report.pdf",
-                        latestEval.id
-                      )}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Subject PDF
-                    </a>
+                    <AnimatedDownloadButton
+                      label="Class PDF"
+                      doneLabel="Open"
+                      onClick={() =>
+                        window.open(
+                          getCohortReportPdfDownloadUrl(
+                            overview.exam.id,
+                            "class-result-sheet.pdf",
+                            latestEval.id
+                          ),
+                          "_blank",
+                          "noopener,noreferrer"
+                        )
+                      }
+                      title="Class Sheet PDF"
+                    />
+                    <AnimatedDownloadButton
+                      label="Subject PDF"
+                      doneLabel="Open"
+                      onClick={() =>
+                        window.open(
+                          getCohortReportPdfDownloadUrl(
+                            overview.exam.id,
+                            "subject-report.pdf",
+                            latestEval.id
+                          ),
+                          "_blank",
+                          "noopener,noreferrer"
+                        )
+                      }
+                      title="Subject PDF"
+                    />
                     <a
                       href={getCohortReportPdfDownloadUrl(
                         overview.exam.id,
