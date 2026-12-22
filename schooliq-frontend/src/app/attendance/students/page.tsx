@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Calendar,
+  Camera,
   CheckCircle2,
   Download,
   Loader2,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AttendanceNav } from "@/components/attendance/AttendanceNav";
+import { CameraQrScanner } from "@/components/attendance/CameraQrScanner";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
 import { OrbitLoader } from "@/components/ui/OrbitLoader";
@@ -64,6 +66,42 @@ export default function AttendancePage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [showCameraQr, setShowCameraQr] = useState(false);
+
+  const handleCameraQrScan = async (decodedText: string) => {
+    try {
+      const res = await fetch("/api/attendance/kiosk/punch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ code: decodedText, source: "POSIFLOW_T6900_QR" }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        toast({
+          title: json?.message || `No student matched "${decodedText}".`,
+          variant: "danger",
+        });
+        return;
+      }
+      const matchedId = json.student?.id;
+      const matchedAdm = json.student?.admissionNumber || json.student?.admissionNo;
+      if (matchedId || matchedAdm) {
+        setRoster((prev) =>
+          prev.map((row) =>
+            row.studentId === matchedId || row.admissionNo === matchedAdm
+              ? { ...row, status: "PRESENT" }
+              : row
+          )
+        );
+      }
+      toast({
+        title: `${json.student?.fullName || "Student"} marked Present via Camera QR!`,
+        variant: "success",
+      });
+    } catch {
+      toast({ title: "Unable to mark QR attendance.", variant: "danger" });
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -232,6 +270,14 @@ export default function AttendancePage() {
           actions={
             <div className="flex flex-wrap items-center gap-2">
               <Button
+                variant={showCameraQr ? "primary" : "outline"}
+                size="sm"
+                onClick={() => setShowCameraQr((v) => !v)}
+                leftIcon={<Camera className="h-4 w-4" />}
+              >
+                {showCameraQr ? "Hide Camera QR" : "Camera QR Scan"}
+              </Button>
+              <Button
                 variant="outline"
                 size="sm"
                 iconOnly
@@ -259,6 +305,17 @@ export default function AttendancePage() {
         />
 
         <AttendanceNav />
+
+        {showCameraQr && (
+          <Card className="p-3 sm:p-4">
+            <CameraQrScanner
+              label="Scan Student ID Card QR (Camera)"
+              onScan={(decodedText) => {
+                void handleCameraQrScan(decodedText);
+              }}
+            />
+          </Card>
+        )}
 
         {/* Controls Bar */}
         <Card className="p-3 sm:p-4">

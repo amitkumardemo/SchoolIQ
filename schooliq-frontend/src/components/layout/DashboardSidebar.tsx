@@ -401,13 +401,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               !isOpen && "lg:hidden"
             )}
           >
-            <Search className="h-3.5 w-3.5 text-slate-400 shrink-0" />
+            <Search className="h-3.5 w-3.5 text-white/85 shrink-0" />
             <input
               type="text"
               placeholder="Search features..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full bg-transparent text-xs text-white placeholder:text-slate-400 focus:outline-hidden"
+              className="w-full bg-transparent text-xs text-white placeholder:text-white/75 focus:outline-hidden"
             />
             {searchQuery && (
               <button
@@ -658,8 +658,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                           ? "sidebar-active-cutout pr-4 my-1.5"
                           : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white dark:lg:bg-teal-500/20 dark:lg:ring-1 dark:lg:ring-teal-400/50 lg:text-[#083B7E] dark:lg:text-[#2DD4BF]"
                         : isOpen
-                          ? "mr-3.5 pr-3.5 rounded-xl font-bold text-slate-300 hover:bg-white/10 hover:text-white"
-                          : "mr-3.5 pr-3.5 rounded-xl font-bold text-slate-300 hover:bg-white/10 hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
+                          ? "mr-3.5 pr-3.5 rounded-xl font-bold text-white hover:bg-white/10 hover:text-white"
+                          : "mr-3.5 pr-3.5 rounded-xl font-bold text-white hover:bg-white/10 hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
                     )}
                   >
                     <LayoutDashboard
@@ -723,13 +723,13 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                             "flex w-full items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wider uppercase transition-colors cursor-pointer select-none",
                             hasActiveChild
                               ? "text-teal-300 bg-white/[0.06]"
-                              : "text-[#6882A9] hover:text-white hover:bg-white/[0.04]"
+                              : "text-white hover:text-teal-200 hover:bg-white/[0.06]"
                           )}
                         >
                           <span className="truncate">{group.title}</span>
                           <ChevronDown
                             className={cn(
-                              "h-3.5 w-3.5 text-slate-400 transition-transform duration-200 shrink-0 ml-1",
+                              "h-3.5 w-3.5 text-white/85 transition-transform duration-200 shrink-0 ml-1",
                               isGroupOpen ? "rotate-180 text-teal-400" : "rotate-0"
                             )}
                           />
@@ -763,8 +763,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                                       ? "sidebar-active-cutout pr-4 my-1.5"
                                       : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white dark:lg:bg-teal-500/20 dark:lg:ring-1 dark:lg:ring-teal-400/50 lg:text-[#083B7E] dark:lg:text-[#2DD4BF] lg:shadow-md"
                                     : isOpen
-                                      ? "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white"
-                                      : "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
+                                      ? "mr-3.5 pr-3 rounded-xl font-medium text-white hover:bg-white/[0.08] hover:text-white"
+                                      : "mr-3.5 pr-3 rounded-xl font-medium text-white hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
                                 )}
                               >
                                 {renderIcon(item.iconName, isActive, item.iconColorClass)}
@@ -793,8 +793,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         ? "sidebar-active-cutout pr-4 my-1.5"
                         : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white lg:text-[#083B7E] lg:shadow-md"
                       : isOpen
-                        ? "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white"
-                        : "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
+                        ? "mr-3.5 pr-3 rounded-xl font-medium text-white hover:bg-white/[0.08] hover:text-white"
+                        : "mr-3.5 pr-3 rounded-xl font-medium text-white hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
                   )}
                 >
                   {renderIcon("BookOpen", pathname === "/support/guidebook")}
@@ -813,8 +813,8 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         ? "sidebar-active-cutout pr-4 my-1.5"
                         : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white lg:text-[#083B7E]"
                       : isOpen
-                        ? "mr-3.5 pr-3 rounded-xl font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white"
-                        : "mr-3.5 pr-3 rounded-xl font-semibold text-slate-300 hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
+                        ? "mr-3.5 pr-3 rounded-xl font-semibold text-white hover:bg-white/[0.08] hover:text-white"
+                        : "mr-3.5 pr-3 rounded-xl font-semibold text-white hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
                   )}
                 >
                   <Headphones
