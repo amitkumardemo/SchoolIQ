@@ -8,6 +8,54 @@ const DEFAULT_FREQUENCIES = [
   { id: 'freq-quarterly', name: 'QUARTERLY', months: ['Jun', 'Oct', 'Dec', 'Mar'] },
 ];
 
+const DEFAULT_TRANSPORT_ROLE_PERMISSIONS: Record<string, Record<string, boolean>> = {
+  PRINCIPAL: {
+    routeMaster: true,
+    routeAssign: true,
+    routeList: true,
+    vehicles: true,
+    assignVehicle: true,
+    pickupPoints: true,
+    routePickupPoints: true,
+  },
+  SCHOOL_ADMIN: {
+    routeMaster: true,
+    routeAssign: true,
+    routeList: true,
+    vehicles: true,
+    assignVehicle: true,
+    pickupPoints: true,
+    routePickupPoints: true,
+  },
+  TRANSPORT_MANAGER: {
+    routeMaster: true,
+    routeAssign: true,
+    routeList: true,
+    vehicles: true,
+    assignVehicle: true,
+    pickupPoints: true,
+    routePickupPoints: true,
+  },
+  ACCOUNTANT: {
+    routeMaster: false,
+    routeAssign: true,
+    routeList: true,
+    vehicles: false,
+    assignVehicle: false,
+    pickupPoints: false,
+    routePickupPoints: false,
+  },
+  TEACHER: {
+    routeMaster: false,
+    routeAssign: false,
+    routeList: true,
+    vehicles: false,
+    assignVehicle: false,
+    pickupPoints: false,
+    routePickupPoints: false,
+  },
+};
+
 export interface TransportErpState {
   routes: Array<Record<string, any>>;
   vehicles: Array<Record<string, any>>;
@@ -16,6 +64,7 @@ export interface TransportErpState {
   vehicleAssignments: Array<Record<string, any>>;
   studentAssignments: Array<Record<string, any>>;
   frequencies?: Array<Record<string, any>>;
+  rolePermissions?: Record<string, Record<string, boolean>>;
 }
 
 @Injectable()
@@ -45,6 +94,10 @@ export class TransportErpService {
           : Array.isArray(settings?.feesErp?.frequencies) && settings.feesErp.frequencies.length > 0
             ? settings.feesErp.frequencies
             : DEFAULT_FREQUENCIES,
+      rolePermissions:
+        raw.rolePermissions && typeof raw.rolePermissions === 'object'
+          ? raw.rolePermissions
+          : DEFAULT_TRANSPORT_ROLE_PERMISSIONS,
     };
     return { settings, state };
   }
@@ -171,6 +224,8 @@ export class TransportErpService {
       capacity: Number(body?.capacity || 40),
       driverName: String(body?.driverName || '').trim(),
       driverPhone: String(body?.driverPhone || '').trim(),
+      driverUserId: String(body?.driverUserId || '').trim(),
+      driverEmail: String(body?.driverEmail || '').trim(),
       licenseNo: String(body?.licenseNo || '').trim(),
       insuranceExpiry: String(body?.insuranceExpiry || '').trim(),
       status: body?.status || 'Active',
@@ -331,5 +386,18 @@ export class TransportErpService {
     );
     await this.saveState(tenantId, settings, state);
     return { success: true, removedCount: before - state.studentAssignments.length };
+  }
+
+  async saveRolePermissions(
+    tenantId: string,
+    body: { rolePermissions?: Record<string, Record<string, boolean>> }
+  ) {
+    const { settings, state } = await this.getState(tenantId);
+    state.rolePermissions =
+      body?.rolePermissions && typeof body.rolePermissions === 'object'
+        ? body.rolePermissions
+        : DEFAULT_TRANSPORT_ROLE_PERMISSIONS;
+    await this.saveState(tenantId, settings, state);
+    return { success: true, rolePermissions: state.rolePermissions };
   }
 }

@@ -13,10 +13,21 @@ import {
   RefreshCw,
   Copy,
   Link2,
+  SlidersHorizontal,
+  Sparkles,
+  X,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { getActiveAuthSession } from "@/services/masterAdminStore";
-import { getRoleLabel, normalizeRole } from "@/lib/rbac";
+import {
+  AVAILABLE_ASSIGNABLE_MODULES,
+  getRoleLabel,
+  getRolePolicy,
+  normalizeRole,
+} from "@/lib/rbac";
 import { getAppBaseUrl } from "@/lib/utils";
+import { useToast } from "@/components/ui/Toast";
 
 interface SchoolUserRecord {
   membershipId: string;
@@ -25,6 +36,11 @@ interface SchoolUserRecord {
   email: string;
   role: string;
   designation: string | null;
+  assignedScope?: {
+    allowedModules?: string[];
+    modules?: string[];
+    [key: string]: unknown;
+  } | null;
   isActive: boolean;
   createdAt: string;
 }
@@ -33,13 +49,15 @@ const ASSIGNABLE_ROLES = [
   { value: "TEACHER", label: "Teacher / Faculty" },
   { value: "FEE_ACCOUNTANT", label: "Fee Cashier & Accountant" },
   { value: "VICE_PRINCIPAL", label: "Vice Principal" },
-  { value: "TRANSPORT_MANAGER", label: "Transport Manager" },
+  { value: "TRANSPORT_MANAGER", label: "Transport Manager (Fleet Head)" },
+  { value: "DRIVER", label: "Bus Driver" },
   { value: "LIBRARIAN", label: "Librarian" },
   { value: "GATE_OPERATOR", label: "Gate & Biometric Operator" },
   { value: "PRINCIPAL", label: "Principal" },
 ];
 
 export const SchoolUsersManagementView: React.FC = () => {
+  const { toast } = useToast();
   const [users, setUsers] = useState<SchoolUserRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -50,8 +68,17 @@ export const SchoolUsersManagementView: React.FC = () => {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState("TEACHER");
   const [designation, setDesignation] = useState("");
+  const [selectedModules, setSelectedModules] = useState<string[]>(
+    () => getRolePolicy("TEACHER").allowedGroups
+  );
+
+  // Module Editor Modal State
+  const [editingModulesUser, setEditingModulesUser] = useState<SchoolUserRecord | null>(null);
+  const [modalModules, setModalModules] = useState<string[]>([]);
+  const [savingModules, setSavingModules] = useState(false);
 
   const [actorRole, setActorRole] = useState<string>("TEACHER");
   const [schoolCode, setSchoolCode] = useState<string>("");
@@ -108,20 +135,26 @@ export const SchoolUsersManagementView: React.FC = () => {
           password,
           role,
           designation: designation.trim() || undefined,
+          allowedModules: selectedModules,
         }),
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setErrorMsg(data.message || data.error || "Could not create user.");
+        const msg = data.message || data.error || "Could not create user.";
+        setErrorMsg(msg);
+        toast({ title: msg, variant: "danger" });
         return;
       }
 
-      setSuccessMsg(`Created account for ${data.user.name} (${getRoleLabel(data.user.role)}).`);
+      const okMsg = `Created account for ${data.user.name} (${getRoleLabel(data.user.role)}).`;
+      setSuccessMsg(okMsg);
+      toast({ title: okMsg, variant: "success" });
       setName("");
       setEmail("");
       setPassword("");
       setDesignation("");
+      setSelectedModules(getRolePolicy(role).allowedGroups);
       await fetchUsers();
     } catch {
       setErrorMsg("Network error while creating staff account.");
@@ -141,12 +174,14 @@ export const SchoolUsersManagementView: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setErrorMsg(data.message || data.error || "Failed to update user status.");
+        const msg = data.message || data.error || "Failed to update user status.";
+        setErrorMsg(msg);
+        toast({ title: msg, variant: "danger" });
         return;
       }
-      setSuccessMsg(
-        `${record.name} is now ${!record.isActive ? "Active" : "Deactivated"}.`
-      );
+      const okMsg = `${record.name} is now ${!record.isActive ? "Active" : "Deactivated"}.`;
+      setSuccessMsg(okMsg);
+      toast({ title: okMsg, variant: "success" });
       await fetchUsers();
     } catch {
       setErrorMsg("Network error while updating user status.");
@@ -164,13 +199,75 @@ export const SchoolUsersManagementView: React.FC = () => {
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
-        setErrorMsg(data.message || data.error || "Failed to update role.");
+        const msg = data.message || data.error || "Failed to update role.";
+        setErrorMsg(msg);
+        toast({ title: msg, variant: "danger" });
         return;
       }
-      setSuccessMsg(`Updated ${record.name}'s role to ${getRoleLabel(newRole)}.`);
+      const okMsg = `Updated ${record.name}'s role to ${getRoleLabel(newRole)}.`;
+      setSuccessMsg(okMsg);
+      toast({ title: okMsg, variant: "success" });
       await fetchUsers();
     } catch {
       setErrorMsg("Network error while updating user role.");
+    }
+  };
+
+  const handleRoleSelectChange = (newRole: string) => {
+    setRole(newRole);
+    setSelectedModules(getRolePolicy(newRole).allowedGroups);
+  };
+
+  const toggleCreateModule = (moduleId: string) => {
+    setSelectedModules((prev) =>
+      prev.includes(moduleId)
+        ? prev.filter((id) => id !== moduleId)
+        : [...prev, moduleId]
+    );
+  };
+
+  const openModulesModal = (record: SchoolUserRecord) => {
+    const existingAllowed = record.assignedScope?.allowedModules;
+    const initial =
+      Array.isArray(existingAllowed) && existingAllowed.length > 0
+        ? existingAllowed
+        : getRolePolicy(record.role).allowedGroups;
+    setModalModules(initial);
+    setEditingModulesUser(record);
+  };
+
+  const handleSaveUserModules = async () => {
+    if (!editingModulesUser) return;
+    setSavingModules(true);
+    setErrorMsg("");
+    setSuccessMsg("");
+    try {
+      const res = await fetch(
+        `/api/school/users/${encodeURIComponent(editingModulesUser.membershipId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            assignedScope: { allowedModules: modalModules },
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        const msg = data.message || data.error || "Failed to update module access.";
+        setErrorMsg(msg);
+        toast({ title: msg, variant: "danger" });
+        return;
+      }
+      const okMsg = `Updated module permissions for ${editingModulesUser.name} (${modalModules.length} modules).`;
+      setSuccessMsg(okMsg);
+      toast({ title: okMsg, variant: "success" });
+      setEditingModulesUser(null);
+      await fetchUsers();
+    } catch {
+      setErrorMsg("Network error while saving module permissions.");
+    } finally {
+      setSavingModules(false);
     }
   };
 
@@ -222,7 +319,9 @@ export const SchoolUsersManagementView: React.FC = () => {
             onClick={() => {
               const url = `${getAppBaseUrl()}/portal/${encodeURIComponent(schoolCode)}`;
               navigator.clipboard.writeText(url);
-              setSuccessMsg("Copied customized school login link for Teachers & Staff.");
+              const msg = "Copied customized school login link for Teachers & Staff.";
+              setSuccessMsg(msg);
+              toast({ title: msg, variant: "success" });
             }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-blue-200 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer shrink-0 self-start sm:self-center"
           >
@@ -278,22 +377,36 @@ export const SchoolUsersManagementView: React.FC = () => {
             <label className="block text-xs font-bold text-slate-700 mb-1">
               Initial Password (min 8 chars)
             </label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 8 characters"
-              className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00BFA6]"
-            />
+            <div className="relative">
+              <input
+                type={showPassword ? "text" : "password"}
+                required
+                minLength={8}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Minimum 8 characters"
+                className="w-full pl-3 pr-9 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00BFA6]"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="h-4 w-4" />
+                ) : (
+                  <Eye className="h-4 w-4" />
+                )}
+              </button>
+            </div>
           </div>
 
           <div>
             <label className="block text-xs font-bold text-slate-700 mb-1">Assigned Role</label>
             <select
               value={role}
-              onChange={(e) => setRole(e.target.value)}
+              onChange={(e) => handleRoleSelectChange(e.target.value)}
               className="w-full px-3 py-2 text-xs font-semibold rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00BFA6]"
             >
               {availableRoles.map((r) => (
@@ -312,9 +425,74 @@ export const SchoolUsersManagementView: React.FC = () => {
               type="text"
               value={designation}
               onChange={(e) => setDesignation(e.target.value)}
-              placeholder="e.g. PGT Mathematics"
+              placeholder="e.g. PGT Mathematics / Senior Bus Driver"
               className="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 bg-slate-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#00BFA6]"
             />
+          </div>
+
+          {/* Role-Suggested & Admin-Customizable Modules */}
+          <div className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-1.5">
+                <Sparkles className="h-3.5 w-3.5 text-[#00BFA6]" />
+                <span className="text-[11px] font-bold text-slate-800">
+                  Module Access ({selectedModules.length})
+                </span>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setSelectedModules(getRolePolicy(role).allowedGroups)}
+                  className="text-[10.5px] font-semibold text-blue-600 hover:underline cursor-pointer"
+                >
+                  Suggested
+                </button>
+                <span className="text-slate-300">|</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedModules(AVAILABLE_ASSIGNABLE_MODULES.map((m) => m.id))
+                  }
+                  className="text-[10.5px] font-semibold text-slate-600 hover:underline cursor-pointer"
+                >
+                  All
+                </button>
+              </div>
+            </div>
+            <p className="text-[10.5px] text-slate-500 leading-snug">
+              Role ke hisab se modules auto-suggested hain — Admin koi bhi module add ya remove kar sakta hai.
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-48 overflow-y-auto pr-1">
+              {AVAILABLE_ASSIGNABLE_MODULES.map((mod) => {
+                const isSuggested = getRolePolicy(role).allowedGroups.includes(mod.id);
+                const isChecked = selectedModules.includes(mod.id);
+                return (
+                  <label
+                    key={mod.id}
+                    className={`flex items-center justify-between gap-1.5 px-2 py-1.5 rounded-lg border text-[11px] cursor-pointer transition-colors ${
+                      isChecked
+                        ? "bg-white border-[#00BFA6]/60 text-slate-900 font-semibold shadow-2xs"
+                        : "bg-slate-100/50 border-slate-200/70 text-slate-500 hover:bg-white"
+                    }`}
+                  >
+                    <span className="flex items-center gap-1.5 truncate">
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() => toggleCreateModule(mod.id)}
+                        className="rounded border-slate-300 text-[#00BFA6] focus:ring-[#00BFA6]"
+                      />
+                      <span className="truncate">{mod.label}</span>
+                    </span>
+                    {isSuggested && (
+                      <span className="shrink-0 px-1 py-0.2 rounded bg-teal-50 text-teal-700 text-[9px] font-bold">
+                        Rec
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
           </div>
 
           <button
@@ -363,16 +541,37 @@ export const SchoolUsersManagementView: React.FC = () => {
                   <tr className="border-b border-slate-100 text-[11px] uppercase tracking-wider text-slate-400">
                     <th className="py-2.5 pr-3">Name &amp; Email</th>
                     <th className="py-2.5 px-3">Role</th>
+                    <th className="py-2.5 px-3">Modules</th>
                     <th className="py-2.5 px-3">Status</th>
                     <th className="py-2.5 pl-3 text-right">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {users.map((u) => (
+                  {users.map((u) => {
+                    const customMods = u.assignedScope?.allowedModules;
+                    const activeMods =
+                      Array.isArray(customMods) && customMods.length > 0
+                        ? customMods
+                        : getRolePolicy(u.role).allowedGroups;
+                    const isCustom = Array.isArray(customMods) && customMods.length > 0;
+                    return (
                     <tr key={u.membershipId} className="hover:bg-slate-50/70">
                       <td className="py-3 pr-3">
                         <p className="font-bold text-slate-900">{u.name}</p>
-                        <p className="text-[11px] text-slate-500 font-mono">{u.email}</p>
+                        <div className="flex items-center gap-1.5">
+                          <p className="text-[11px] text-slate-500 font-mono">{u.email}</p>
+                          <button
+                            type="button"
+                            title="Copy email"
+                            onClick={() => {
+                              navigator.clipboard.writeText(u.email);
+                              toast({ title: `Copied ${u.email}`, variant: "success" });
+                            }}
+                            className="p-0.5 rounded text-slate-400 hover:text-blue-600 cursor-pointer"
+                          >
+                            <Copy className="h-3 w-3" />
+                          </button>
+                        </div>
                         {u.designation && (
                           <p className="text-[10.5px] text-slate-400">{u.designation}</p>
                         )}
@@ -394,6 +593,21 @@ export const SchoolUsersManagementView: React.FC = () => {
                             </option>
                           ))}
                         </select>
+                      </td>
+                      <td className="py-3 px-3">
+                        <button
+                          type="button"
+                          onClick={() => openModulesModal(u)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                        >
+                          <SlidersHorizontal className="h-3 w-3 text-blue-600" />
+                          <span>{activeMods.length} Modules</span>
+                          {isCustom && (
+                            <span className="px-1 rounded bg-blue-100 text-blue-700 text-[9px] font-bold">
+                              Custom
+                            </span>
+                          )}
+                        </button>
                       </td>
                       <td className="py-3 px-3">
                         <span
@@ -425,13 +639,128 @@ export const SchoolUsersManagementView: React.FC = () => {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                  );})}
                 </tbody>
               </table>
             </div>
           )}
         </div>
       </div>
+
+      {/* Edit User Modules Modal */}
+      {editingModulesUser && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg rounded-2xl bg-white border border-slate-200 shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-100">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900">
+                  Assign Modules — {editingModulesUser.name}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  Role: {getRoleLabel(editingModulesUser.role)} • Admin koi bhi module enable/disable kar sakta hai
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditingModulesUser(null)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-semibold text-slate-700">
+                  Selected: {modalModules.length} / {AVAILABLE_ASSIGNABLE_MODULES.length}
+                </span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setModalModules(getRolePolicy(editingModulesUser.role).allowedGroups)
+                    }
+                    className="text-blue-600 font-semibold hover:underline cursor-pointer"
+                  >
+                    Reset to Suggested
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setModalModules(AVAILABLE_ASSIGNABLE_MODULES.map((m) => m.id))
+                    }
+                    className="text-slate-600 font-semibold hover:underline cursor-pointer"
+                  >
+                    Select All
+                  </button>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-72 overflow-y-auto pr-1">
+                {AVAILABLE_ASSIGNABLE_MODULES.map((mod) => {
+                  const isSuggested = getRolePolicy(
+                    editingModulesUser.role
+                  ).allowedGroups.includes(mod.id);
+                  const isChecked = modalModules.includes(mod.id);
+                  return (
+                    <label
+                      key={mod.id}
+                      className={`flex items-start gap-2 p-2.5 rounded-xl border text-xs cursor-pointer transition-colors ${
+                        isChecked
+                          ? "bg-teal-50/40 border-[#00BFA6] text-slate-900"
+                          : "bg-slate-50/50 border-slate-200 text-slate-500 hover:bg-white"
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={isChecked}
+                        onChange={() =>
+                          setModalModules((prev) =>
+                            prev.includes(mod.id)
+                              ? prev.filter((id) => id !== mod.id)
+                              : [...prev, mod.id]
+                          )
+                        }
+                        className="mt-0.5 rounded border-slate-300 text-[#00BFA6] focus:ring-[#00BFA6]"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="font-bold truncate">{mod.label}</span>
+                          {isSuggested && (
+                            <span className="shrink-0 px-1.5 py-0.5 rounded bg-teal-100 text-teal-800 text-[9px] font-bold">
+                              Suggested
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-[10.5px] text-slate-500 truncate">{mod.description}</p>
+                      </div>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-100 bg-slate-50/60">
+              <button
+                type="button"
+                onClick={() => setEditingModulesUser(null)}
+                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingModules || modalModules.length === 0}
+                onClick={() => void handleSaveUserModules()}
+                className="px-4 py-2 rounded-xl bg-[#081B4B] hover:bg-[#0f2766] text-white text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                {savingModules && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                <span>Save Module Access</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

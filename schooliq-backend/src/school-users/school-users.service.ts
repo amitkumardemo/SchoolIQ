@@ -18,6 +18,18 @@ import { EmailNotificationService } from '../notifications/email-notification.se
 import { EmailProviderService } from '../notifications/email-provider.service.js';
 
 const MODULE_GUIDE_DESCRIPTIONS: Record<string, { label: string; guide: string }> = {
+  overview: {
+    label: 'Overview / Dashboard',
+    guide: 'Sign in to view your daily summary, schedule, and quick updates.',
+  },
+  transport: {
+    label: 'Transport & Fleet',
+    guide: 'Open Transport -> View your assigned route list, pickup points, stop timings, and vehicle details.',
+  },
+  communication: {
+    label: 'Communication & Alerts',
+    guide: 'Open Communication -> View notices, circulars, and send trip/delay updates.',
+  },
   attendance: {
     label: 'Attendance',
     guide: 'Open Attendance -> Select your assigned class & date -> Mark Present/Absent/Late and submit before the cutoff time.',
@@ -25,6 +37,34 @@ const MODULE_GUIDE_DESCRIPTIONS: Record<string, { label: string; guide: string }
   academics: {
     label: 'Class & Students',
     guide: 'Open Academics -> View your assigned class roster, student profiles, parent contact details, and academic history.',
+  },
+  finance: {
+    label: 'Fees & Finance',
+    guide: 'Open Fees & Finance -> Collect fees, print receipts, and track pending dues.',
+  },
+  admissions: {
+    label: 'Admissions CRM',
+    guide: 'Open Admissions -> Manage enquiries, online applications, and student onboarding.',
+  },
+  students: {
+    label: 'Student Directory',
+    guide: 'Open Students -> View student profiles, ID cards, and enrollment records.',
+  },
+  'staff-hr': {
+    label: 'Staff & HR',
+    guide: 'Open Staff & HR -> Manage faculty directory, attendance, and leave requests.',
+  },
+  examination: {
+    label: 'Examination & LMS',
+    guide: 'Open Examination -> Manage exam schedules, marks entry, and report cards.',
+  },
+  operations: {
+    label: 'Operations & Library',
+    guide: 'Open Operations -> Manage library catalog, gate passes, and campus operations.',
+  },
+  reports: {
+    label: 'Reports & Analytics',
+    guide: 'Open Reports -> View and export institutional analytics and summaries.',
   },
   omr_upload: {
     label: 'OMR Upload',
@@ -155,7 +195,26 @@ export class SchoolUsersService {
     const tenant = await this.prisma.tenant
       .findUnique({
         where: { id: params.tenantId },
-        select: { name: true, schoolCode: true },
+        select: {
+          name: true,
+          schoolCode: true,
+          logoUrl: true,
+          crestUrl: true,
+          primaryColor: true,
+          affiliationBoard: true,
+          affiliationNo: true,
+          udiseNumber: true,
+          campusAddress: true,
+          city: true,
+          state: true,
+          postalCode: true,
+          contactEmail: true,
+          contactPhone: true,
+          schoolWebsite: true,
+          principalName: true,
+          principalEmail: true,
+          principalPhone: true,
+        },
       })
       .catch(() => null);
 
@@ -169,7 +228,30 @@ export class SchoolUsersService {
       ? `${portalBase}/portal/${encodeURIComponent(tenant.schoolCode)}`
       : portalBase;
 
-    const moduleGuideRows = (params.modules.length > 0 ? params.modules : ['attendance', 'academics'])
+    const rawLogo = tenant?.logoUrl || tenant?.crestUrl || '';
+    const resolvedLogoUrl = rawLogo
+      ? rawLogo.startsWith('http://') || rawLogo.startsWith('https://') || rawLogo.startsWith('data:')
+        ? rawLogo
+        : `${portalBase}${rawLogo.startsWith('/') ? '' : '/'}${rawLogo}`
+      : '';
+
+    const brandPrimary = tenant?.primaryColor || '#081B4B';
+    const addressParts = [tenant?.campusAddress, tenant?.city, tenant?.state, tenant?.postalCode]
+      .filter((p) => Boolean(p && String(p).trim()))
+      .join(', ');
+    const affiliationLine = [
+      tenant?.affiliationBoard ? `Affiliated to ${tenant.affiliationBoard}` : '',
+      tenant?.affiliationNo ? `Affiliation No: ${tenant.affiliationNo}` : '',
+      tenant?.udiseNumber ? `UDISE: ${tenant.udiseNumber}` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+
+    const adminName = tenant?.principalName || 'School Administrator';
+    const adminEmail = tenant?.principalEmail || tenant?.contactEmail || '';
+    const adminPhone = tenant?.principalPhone || tenant?.contactPhone || '';
+
+    const moduleGuideRows = (params.modules.length > 0 ? params.modules : ['overview'])
       .map((key) => {
         const meta = MODULE_GUIDE_DESCRIPTIONS[key] || {
           label: key,
@@ -177,117 +259,217 @@ export class SchoolUsersService {
         };
         return `
           <tr>
-            <td style="padding:10px 12px;border-bottom:1px solid #E2E8F0;vertical-align:top;width:32%;font-weight:600;color:#081B4B;font-size:13px;">
+            <td style="padding:10px 12px;border-bottom:1px solid #E2E8F0;vertical-align:top;width:34%;font-weight:700;color:#081B4B;font-size:12px;">
               ${escapeHtml(meta.label)}
             </td>
-            <td style="padding:10px 12px;border-bottom:1px solid #E2E8F0;vertical-align:top;color:#475569;font-size:13px;line-height:1.5;">
+            <td style="padding:10px 12px;border-bottom:1px solid #E2E8F0;vertical-align:top;color:#475569;font-size:12px;line-height:1.5;">
               ${escapeHtml(meta.guide)}
             </td>
           </tr>`;
       })
       .join('');
 
+    const isAcademicRole = ['TEACHER', 'VICE_PRINCIPAL', 'PRINCIPAL'].includes(
+      (params.role || '').toUpperCase()
+    );
+    const showAcademicAllocation =
+      isAcademicRole || params.classes.length > 0 || params.subjects.length > 0;
+
     const classesText =
       params.classes.length > 0 ? params.classes.map(escapeHtml).join(', ') : 'To be assigned by Coordinator';
     const subjectsText =
       params.subjects.length > 0 ? params.subjects.map(escapeHtml).join(', ') : 'To be assigned by Coordinator';
 
+    const passwordDisplay =
+      params.isExistingAccount || !params.password
+        ? 'Use your existing SchoolIQ password'
+        : escapeHtml(params.password);
+
     const html = `
 <!DOCTYPE html>
-<html>
-<body style="margin:0;padding:0;background:#F4F7FC;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0F172A;">
-  <div style="max-width:640px;margin:24px auto;background:#FFFFFF;border:1px solid #E2E8F0;border-radius:16px;overflow:hidden;">
-    <div style="background:#081B4B;padding:24px 28px;color:#FFFFFF;">
-      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#19D3AE;">
-        ${escapeHtml(schoolName)} · Staff Onboarding
-      </div>
-      <h1 style="margin:6px 0 0;font-size:20px;font-weight:700;line-height:1.3;">
-        Welcome to SchoolIQ, ${escapeHtml(params.recipientName)}!
-      </h1>
-      <p style="margin:6px 0 0;font-size:13px;color:#CBD5E1;">
-        Your faculty/staff portal account, assigned modules, and quick-start guide manual are ready below.
-      </p>
-    </div>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light" />
+</head>
+<body style="margin:0;padding:0;background-color:#EEF2F7;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;color:#0F172A;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#EEF2F7;padding:16px 8px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:620px;background-color:#FFFFFF;border:1px solid #CBD5E1;border-radius:16px;overflow:hidden;">
 
-    <div style="padding:24px 28px;">
-      <div style="background:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px 18px;margin-bottom:20px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748B;margin-bottom:10px;">
-          1. Portal Login Credentials
-        </div>
-        <table style="width:100%;border-collapse:collapse;font-size:13px;">
+          <!-- ENTERPRISE SCHOOL HEADER -->
           <tr>
-            <td style="padding:5px 0;color:#64748B;width:38%;">Portal URL</td>
-            <td style="padding:5px 0;font-weight:600;"><a href="${escapeHtml(loginUrl)}" style="color:#2563EB;text-decoration:none;">${escapeHtml(loginUrl)}</a></td>
+            <td style="background-color:${escapeHtml(brandPrimary)};padding:20px 22px;color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  ${
+                    resolvedLogoUrl
+                      ? `<td width="64" valign="top" style="padding-right:14px;">
+                           <img src="${escapeHtml(resolvedLogoUrl)}" alt="${escapeHtml(schoolName)} Logo" width="54" height="54" style="display:block;width:54px;height:54px;object-fit:contain;background:#FFFFFF;border-radius:12px;padding:4px;border:2px solid rgba(255,255,255,0.25);" />
+                         </td>`
+                      : ''
+                  }
+                  <td valign="middle">
+                    <div style="font-size:10px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#19D3AE;">
+                      OFFICIAL STAFF ONBOARDING${tenant?.schoolCode ? ` · ${escapeHtml(tenant.schoolCode)}` : ''}
+                    </div>
+                    <div style="font-size:18px;font-weight:800;line-height:1.25;color:#FFFFFF;margin-top:3px;">
+                      ${escapeHtml(schoolName)}
+                    </div>
+                    ${
+                      addressParts
+                        ? `<div style="font-size:11px;color:#CBD5E1;margin-top:4px;line-height:1.4;">${escapeHtml(addressParts)}</div>`
+                        : ''
+                    }
+                    ${
+                      affiliationLine
+                        ? `<div style="font-size:10.5px;color:#94A3B8;margin-top:2px;">${escapeHtml(affiliationLine)}</div>`
+                        : ''
+                    }
+                  </td>
+                </tr>
+              </table>
+            </td>
           </tr>
+
+          <!-- ACCENT BAR -->
           <tr>
-            <td style="padding:5px 0;color:#64748B;">User ID / Username</td>
-            <td style="padding:5px 0;font-weight:700;color:#0F172A;font-family:monospace;">${escapeHtml(params.recipientEmail)}</td>
+            <td style="height:4px;background:linear-gradient(90deg,#00BFA6 0%,#2563EB 100%);font-size:0;line-height:0;">&nbsp;</td>
           </tr>
+
+          <!-- GREETING -->
           <tr>
-            <td style="padding:5px 0;color:#64748B;">Password</td>
-            <td style="padding:5px 0;font-weight:700;color:#0F172A;font-family:monospace;">${
-              params.isExistingAccount || !params.password
-                ? 'Use your existing SchoolIQ password'
-                : escapeHtml(params.password)
-            }</td>
+            <td style="padding:22px 22px 10px 22px;background-color:#FFFFFF;">
+              <h1 style="margin:0;font-size:19px;font-weight:800;color:#0F172A;line-height:1.3;">
+                Welcome, ${escapeHtml(params.recipientName)}!
+              </h1>
+              <p style="margin:6px 0 0;font-size:13px;color:#475569;line-height:1.55;">
+                Your official portal account for <strong>${escapeHtml(schoolName)}</strong> is active. Below are your login credentials, assigned modules, and quick-start instructions.
+              </p>
+            </td>
           </tr>
+
+          <!-- 1. PORTAL LOGIN CREDENTIALS (MOBILE-SAFE STACKED ROWS) -->
+          <tr>
+            <td style="padding:12px 22px;">
+              <div style="background-color:#F8FAFC;border:1px solid #E2E8F0;border-radius:12px;padding:16px;">
+                <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#081B4B;margin-bottom:12px;">
+                  1. Portal Login Credentials
+                </div>
+
+                <div style="margin-bottom:10px;">
+                  <div style="font-size:11px;font-weight:600;color:#64748B;margin-bottom:3px;">Dedicated Portal URL (Tap to open or long-press to copy)</div>
+                  <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:12px;word-break:break-all;overflow-wrap:anywhere;">
+                    <a href="${escapeHtml(loginUrl)}" style="color:#2563EB;font-weight:700;text-decoration:none;word-break:break-all;">${escapeHtml(loginUrl)}</a>
+                  </div>
+                </div>
+
+                <div style="margin-bottom:10px;">
+                  <div style="font-size:11px;font-weight:600;color:#64748B;margin-bottom:3px;">User ID / Work Email</div>
+                  <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:12.5px;font-weight:700;color:#0F172A;word-break:break-all;overflow-wrap:anywhere;">
+                    ${escapeHtml(params.recipientEmail)}
+                  </div>
+                </div>
+
+                <div style="margin-bottom:10px;">
+                  <div style="font-size:11px;font-weight:600;color:#64748B;margin-bottom:3px;">Temporary Password</div>
+                  <div style="background:#FFFFFF;border:1px solid #CBD5E1;border-radius:8px;padding:8px 10px;font-family:monospace;font-size:13px;font-weight:800;color:#0F172A;word-break:break-all;overflow-wrap:anywhere;">
+                    ${passwordDisplay}
+                  </div>
+                </div>
+
+                <div style="font-size:12px;color:#334155;line-height:1.6;margin-top:8px;">
+                  <strong>Role &amp; Designation:</strong> ${escapeHtml(params.role)} — ${escapeHtml(params.designation)}
+                  ${params.employeeId ? `<br/><strong>Employee ID:</strong> <span style="font-family:monospace;">${escapeHtml(params.employeeId)}</span>` : ''}
+                  ${params.department ? `<br/><strong>Department:</strong> ${escapeHtml(params.department)}` : ''}
+                </div>
+
+                <div style="margin-top:14px;">
+                  <a href="${escapeHtml(loginUrl)}" style="display:inline-block;background-color:#081B4B;color:#FFFFFF;font-size:13px;font-weight:700;text-decoration:none;padding:11px 20px;border-radius:10px;">
+                    Open Staff Portal &rarr;
+                  </a>
+                </div>
+              </div>
+            </td>
+          </tr>
+
           ${
-            params.employeeId
-              ? `<tr><td style="padding:5px 0;color:#64748B;">Employee ID</td><td style="padding:5px 0;font-weight:600;font-family:monospace;">${escapeHtml(params.employeeId)}</td></tr>`
+            showAcademicAllocation
+              ? `
+          <!-- 2. ACADEMIC ALLOCATION -->
+          <tr>
+            <td style="padding:4px 22px 12px 22px;">
+              <div style="background-color:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:14px 16px;">
+                <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#1D4ED8;margin-bottom:6px;">
+                  2. Academic Allocation (Classes &amp; Subjects)
+                </div>
+                <div style="font-size:12.5px;color:#1E293B;line-height:1.6;">
+                  <div><strong>Assigned Classes:</strong> ${classesText}</div>
+                  <div style="margin-top:3px;"><strong>Assigned Subjects:</strong> ${subjectsText}</div>
+                </div>
+              </div>
+            </td>
+          </tr>`
               : ''
           }
+
+          <!-- ASSIGNED MODULES -->
           <tr>
-            <td style="padding:5px 0;color:#64748B;">Role &amp; Designation</td>
-            <td style="padding:5px 0;font-weight:600;">${escapeHtml(params.role)} — ${escapeHtml(params.designation)}</td>
+            <td style="padding:4px 22px 14px 22px;">
+              <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#64748B;margin-bottom:8px;">
+                ${showAcademicAllocation ? '3.' : '2.'} Assigned Modules &amp; Quick-Start Guide
+              </div>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;">
+                <thead>
+                  <tr style="background-color:#F8FAFC;">
+                    <th align="left" style="padding:9px 12px;font-size:11px;color:#64748B;border-bottom:1px solid #E2E8F0;">Module</th>
+                    <th align="left" style="padding:9px 12px;font-size:11px;color:#64748B;border-bottom:1px solid #E2E8F0;">How to Use</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  ${moduleGuideRows}
+                </tbody>
+              </table>
+            </td>
           </tr>
-          ${
-            params.department
-              ? `<tr><td style="padding:5px 0;color:#64748B;">Department</td><td style="padding:5px 0;font-weight:600;">${escapeHtml(params.department)}</td></tr>`
-              : ''
-          }
+
+          <!-- SECURITY CHECKLIST -->
+          <tr>
+            <td style="padding:0 22px 18px 22px;">
+              <div style="background-color:#F0FDFA;border:1px solid #99F6E4;border-radius:12px;padding:13px 15px;font-size:12px;color:#115E59;line-height:1.6;">
+                <strong>Security &amp; Getting Started:</strong><br/>
+                1. Sign in using the Portal URL above and keep your credentials confidential.<br/>
+                2. Change your temporary password after your first sign-in.<br/>
+                3. For module access or login help, contact your School Administrator below.
+              </div>
+            </td>
+          </tr>
+
+          <!-- ENTERPRISE FOOTER WITH ADMIN DETAILS -->
+          <tr>
+            <td style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:18px 22px;">
+              <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:0.06em;color:#081B4B;margin-bottom:6px;">
+                School Administrator &amp; Helpdesk
+              </div>
+              <div style="font-size:12px;color:#334155;line-height:1.6;word-break:break-word;">
+                <strong>${escapeHtml(adminName)}</strong> · ${escapeHtml(schoolName)}<br/>
+                ${adminPhone ? `Phone: <a href="tel:${escapeHtml(adminPhone)}" style="color:#2563EB;text-decoration:none;">${escapeHtml(adminPhone)}</a>` : ''}
+                ${adminPhone && adminEmail ? ' &nbsp;|&nbsp; ' : ''}
+                ${adminEmail ? `Email: <a href="mailto:${escapeHtml(adminEmail)}" style="color:#2563EB;text-decoration:none;word-break:break-all;">${escapeHtml(adminEmail)}</a>` : ''}
+                ${tenant?.schoolWebsite ? `<br/>Website: <a href="${escapeHtml(tenant.schoolWebsite)}" style="color:#2563EB;text-decoration:none;word-break:break-all;">${escapeHtml(tenant.schoolWebsite)}</a>` : ''}
+              </div>
+              <div style="margin-top:12px;padding-top:10px;border-top:1px dashed #CBD5E1;font-size:10.5px;color:#64748B;">
+                This is an automated institutional communication from <strong>${escapeHtml(schoolName)}</strong> powered by ANVAYROBO SchoolIQ.
+              </div>
+            </td>
+          </tr>
+
         </table>
-      </div>
-
-      <div style="background:#EFF6FF;border:1px solid #BFDBFE;border-radius:12px;padding:16px 18px;margin-bottom:20px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#1D4ED8;margin-bottom:8px;">
-          2. Academic Allocation (Classes &amp; Subjects)
-        </div>
-        <div style="font-size:13px;color:#1E293B;line-height:1.6;">
-          <div><strong>Assigned Classes:</strong> ${classesText}</div>
-          <div style="margin-top:4px;"><strong>Assigned Subjects:</strong> ${subjectsText}</div>
-        </div>
-      </div>
-
-      <div style="margin-bottom:20px;">
-        <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:#64748B;margin-bottom:8px;">
-          3. Assigned Modules &amp; Quick-Start Guide Manual
-        </div>
-        <table style="width:100%;border-collapse:collapse;border:1px solid #E2E8F0;border-radius:10px;overflow:hidden;">
-          <thead>
-            <tr style="background:#F8FAFC;">
-              <th style="text-align:left;padding:9px 12px;font-size:11px;color:#64748B;border-bottom:1px solid #E2E8F0;">Module</th>
-              <th style="text-align:left;padding:9px 12px;font-size:11px;color:#64748B;border-bottom:1px solid #E2E8F0;">How to Use</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${moduleGuideRows}
-          </tbody>
-        </table>
-      </div>
-
-      <div style="background:#F0FDFA;border:1px solid #99F6E4;border-radius:12px;padding:14px 16px;font-size:12px;color:#115E59;line-height:1.6;">
-        <strong>Getting Started Checklist:</strong><br/>
-        1. Sign in at <a href="${escapeHtml(loginUrl)}" style="color:#0F766E;font-weight:600;">${escapeHtml(loginUrl)}</a> using your User ID and Password above.<br/>
-        2. Change your temporary password immediately from <em>Profile / Account Settings</em>.<br/>
-        3. Verify your assigned classes, subjects, and timetable from the left sidebar.<br/>
-        4. For any module permission or login issue, contact your School Administrator.
-      </div>
-    </div>
-
-    <div style="padding:14px 28px;background:#F8FAFC;border-top:1px solid #E2E8F0;font-size:11px;color:#64748B;text-align:center;">
-      Automated onboarding guide from ${escapeHtml(schoolName)} · Powered by ANVAYROBO SchoolIQ
-    </div>
-  </div>
+      </td>
+    </tr>
+  </table>
 </body>
 </html>`.trim();
 
@@ -329,6 +511,7 @@ export class SchoolUsersService {
       address?: string;
       baseSalary?: number;
       modules?: string[];
+      allowedModules?: string[];
       classes?: string[];
       subjects?: string[];
       sendWelcomeEmail?: boolean;
@@ -339,6 +522,9 @@ export class SchoolUsersService {
     const cleanPassword = (body?.password || '').trim();
     const role = this.validateAssignableRole(body?.role || '', actor.role);
     const modules = Array.isArray(body?.modules) ? body.modules.map((m) => String(m).trim()).filter(Boolean) : [];
+    const allowedModules = Array.isArray(body?.allowedModules)
+      ? body.allowedModules.map((m) => String(m).trim()).filter(Boolean)
+      : [];
     const classes = Array.isArray(body?.classes) ? body.classes.map((c) => String(c).trim()).filter(Boolean) : [];
     const subjects = Array.isArray(body?.subjects) ? body.subjects.map((s) => String(s).trim()).filter(Boolean) : [];
     const employeeId = body?.employeeId?.trim() || undefined;
@@ -361,6 +547,7 @@ export class SchoolUsersService {
         : undefined;
     const assignedScope =
       modules.length > 0 ||
+      allowedModules.length > 0 ||
       classes.length > 0 ||
       subjects.length > 0 ||
       employeeId ||
@@ -395,6 +582,7 @@ export class SchoolUsersService {
             ...(address ? { address } : {}),
             ...(baseSalary !== undefined ? { baseSalary } : {}),
             ...(modules.length > 0 ? { modules } : {}),
+            ...(allowedModules.length > 0 ? { allowedModules } : {}),
             ...(classes.length > 0 ? { classes } : {}),
             ...(subjects.length > 0 ? { subjects } : {}),
           }
@@ -461,7 +649,7 @@ export class SchoolUsersService {
               employeeId,
               department,
               isExistingAccount: true,
-              modules,
+              modules: allowedModules.length > 0 ? allowedModules : modules,
               classes,
               subjects,
             })
@@ -575,7 +763,7 @@ export class SchoolUsersService {
             department,
             password: cleanPassword,
             isExistingAccount: false,
-            modules,
+            modules: allowedModules.length > 0 ? allowedModules : modules,
             classes,
             subjects,
           })

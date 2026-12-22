@@ -436,4 +436,70 @@ export class AcademicsController {
   ) {
     return this.erpService.deleteSession(getTenantId(user, queryTenantId), id);
   }
+
+  @Get('erp/homework')
+  @Roles(...READ_ROLES)
+  async getHomework(@CurrentUser() user: JwtPayload, @Query('tenantId') queryTenantId?: string) {
+    return this.erpService.getHomework(getTenantId(user, queryTenantId));
+  }
+
+  @Post('erp/homework')
+  @Roles(...ADMIN_ROLES, 'TEACHER')
+  async saveHomework(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    return this.erpService.saveHomework(getTenantId(user, body?.tenantId), body);
+  }
+
+  @Delete('erp/homework/:id')
+  @Roles(...ADMIN_ROLES, 'TEACHER')
+  async deleteHomework(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    return this.erpService.deleteHomework(getTenantId(user, queryTenantId), id);
+  }
+
+  @Get('erp/lessons')
+  @Roles(...READ_ROLES)
+  async getLessons(@CurrentUser() user: JwtPayload, @Query('tenantId') queryTenantId?: string) {
+    return this.erpService.getLessons(getTenantId(user, queryTenantId));
+  }
+
+  @Post('erp/lessons')
+  @Roles(...ADMIN_ROLES, 'TEACHER')
+  async saveLesson(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    return this.erpService.saveLesson(getTenantId(user, body?.tenantId), body);
+  }
+
+  @Delete('erp/lessons/:id')
+  @Roles(...ADMIN_ROLES, 'TEACHER')
+  async deleteLesson(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    return this.erpService.deleteLesson(getTenantId(user, queryTenantId), id);
+  }
+
+  @Get('erp/workload')
+  @Roles(...READ_ROLES)
+  async getWorkloads(@CurrentUser() user: JwtPayload, @Query('tenantId') queryTenantId?: string) {
+    return this.erpService.getWorkloads(getTenantId(user, queryTenantId));
+  }
+
+  @Post('erp/workload')
+  @Roles(...ADMIN_ROLES)
+  async saveWorkload(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    return this.erpService.saveWorkload(getTenantId(user, body?.tenantId), body);
+  }
+
+  @Delete('erp/workload/:id')
+  @Roles(...ADMIN_ROLES)
+  async deleteWorkload(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    return this.erpService.deleteWorkload(getTenantId(user, queryTenantId), id);
+  }
 }

@@ -68,9 +68,10 @@ export const DashboardLayout: React.FC<DashboardLayoutProps> = ({ children }) =>
       setTargetSchool(session.tenant || schools[0] || null);
       const role = session.user?.role || null;
       const enabledModules = session.tenant?.enabledModules || null;
+      const customAllowedModules = session.user?.assignedScope?.allowedModules || null;
       setVerifiedRole(role);
       setIsAuthorized(
-        isPathAllowedForRole(role, session.userType, pathname, enabledModules)
+        isPathAllowedForRole(role, session.userType, pathname, enabledModules, customAllowedModules)
       );
     };
     void verify();

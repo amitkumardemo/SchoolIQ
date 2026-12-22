@@ -47,6 +47,39 @@ interface AcademicsErpState {
     deletedAt: string;
   }>;
   hiddenSectionIds: string[];
+  homework?: Array<{
+    id: string;
+    title: string;
+    subject: string;
+    className: string;
+    sectionName: string;
+    dueDate: string;
+    teacherName: string;
+    description: string;
+    status: string;
+    createdAt: string;
+  }>;
+  lessons?: Array<{
+    id: string;
+    title: string;
+    subject: string;
+    className: string;
+    teacherName: string;
+    weekLabel: string;
+    objectives: string;
+    status: string;
+    progress: number;
+    createdAt: string;
+  }>;
+  workloads?: Array<{
+    id: string;
+    teacherId: string;
+    teacherName: string;
+    subject: string;
+    className: string;
+    periodsPerWeek: number;
+    roleNote?: string;
+  }>;
 }
 
 const DEFAULT_STATE: AcademicsErpState = {
@@ -666,6 +699,117 @@ export class AcademicsErpService {
       throw new BadRequestException('Cannot delete the active session.');
     }
     await this.prisma.academicSession.delete({ where: { id: session.id } });
+    return { success: true };
+  }
+
+  async getHomework(tenantId: string) {
+    const { state } = await this.getState(tenantId);
+    return { success: true, items: state.homework || [] };
+  }
+
+  async saveHomework(tenantId: string, body: any) {
+    const title = String(body?.title || '').trim();
+    if (!title) throw new BadRequestException('Homework title is required.');
+    const { settings, state } = await this.getState(tenantId);
+    const list = Array.isArray(state.homework) ? [...state.homework] : [];
+    const id = body?.id || `hw-${Date.now()}`;
+    const item = {
+      id,
+      title,
+      subject: String(body?.subject || 'General').trim(),
+      className: String(body?.className || '').trim(),
+      sectionName: String(body?.sectionName || 'All').trim(),
+      dueDate: String(body?.dueDate || '').trim(),
+      teacherName: String(body?.teacherName || 'Faculty').trim(),
+      description: String(body?.description || '').trim(),
+      status: String(body?.status || 'Published').trim(),
+      createdAt: body?.createdAt || new Date().toISOString(),
+    };
+    const idx = list.findIndex((h) => h.id === id);
+    if (idx >= 0) list[idx] = item;
+    else list.unshift(item);
+    state.homework = list;
+    await this.saveState(tenantId, settings, state);
+    return { success: true, item };
+  }
+
+  async deleteHomework(tenantId: string, id: string) {
+    const { settings, state } = await this.getState(tenantId);
+    state.homework = (state.homework || []).filter((h) => h.id !== id);
+    await this.saveState(tenantId, settings, state);
+    return { success: true };
+  }
+
+  async getLessons(tenantId: string) {
+    const { state } = await this.getState(tenantId);
+    return { success: true, items: state.lessons || [] };
+  }
+
+  async saveLesson(tenantId: string, body: any) {
+    const title = String(body?.title || '').trim();
+    if (!title) throw new BadRequestException('Lesson title is required.');
+    const { settings, state } = await this.getState(tenantId);
+    const list = Array.isArray(state.lessons) ? [...state.lessons] : [];
+    const id = body?.id || `les-${Date.now()}`;
+    const item = {
+      id,
+      title,
+      subject: String(body?.subject || 'General').trim(),
+      className: String(body?.className || '').trim(),
+      teacherName: String(body?.teacherName || 'Faculty').trim(),
+      weekLabel: String(body?.weekLabel || 'Current Week').trim(),
+      objectives: String(body?.objectives || '').trim(),
+      status: String(body?.status || 'Planned').trim(),
+      progress: Number(body?.progress ?? 0),
+      createdAt: body?.createdAt || new Date().toISOString(),
+    };
+    const idx = list.findIndex((l) => l.id === id);
+    if (idx >= 0) list[idx] = item;
+    else list.unshift(item);
+    state.lessons = list;
+    await this.saveState(tenantId, settings, state);
+    return { success: true, item };
+  }
+
+  async deleteLesson(tenantId: string, id: string) {
+    const { settings, state } = await this.getState(tenantId);
+    state.lessons = (state.lessons || []).filter((l) => l.id !== id);
+    await this.saveState(tenantId, settings, state);
+    return { success: true };
+  }
+
+  async getWorkloads(tenantId: string) {
+    const { state } = await this.getState(tenantId);
+    return { success: true, items: state.workloads || [] };
+  }
+
+  async saveWorkload(tenantId: string, body: any) {
+    const teacherName = String(body?.teacherName || '').trim();
+    if (!teacherName) throw new BadRequestException('Teacher name is required.');
+    const { settings, state } = await this.getState(tenantId);
+    const list = Array.isArray(state.workloads) ? [...state.workloads] : [];
+    const id = body?.id || `wl-${Date.now()}`;
+    const item = {
+      id,
+      teacherId: String(body?.teacherId || '').trim(),
+      teacherName,
+      subject: String(body?.subject || '').trim(),
+      className: String(body?.className || '').trim(),
+      periodsPerWeek: Number(body?.periodsPerWeek ?? 6),
+      roleNote: String(body?.roleNote || '').trim(),
+    };
+    const idx = list.findIndex((w) => w.id === id);
+    if (idx >= 0) list[idx] = item;
+    else list.unshift(item);
+    state.workloads = list;
+    await this.saveState(tenantId, settings, state);
+    return { success: true, item };
+  }
+
+  async deleteWorkload(tenantId: string, id: string) {
+    const { settings, state } = await this.getState(tenantId);
+    state.workloads = (state.workloads || []).filter((w) => w.id !== id);
+    await this.saveState(tenantId, settings, state);
     return { success: true };
   }
 }

@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useCallback } from "react";
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { announceAction } from "@/lib/voiceFeedback";
+import { launchFireworks } from "@/lib/celebrationFireworks";
 
 export type ToastVariant = "default" | "success" | "warning" | "danger" | "info";
 
@@ -41,6 +42,9 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       const newToast: ToastItem = { id, title, description, variant, duration, speak };
 
       announceAction(variant, title, speak);
+      if (variant === "success") {
+        launchFireworks(2200);
+      }
       setToasts((prev) => [...prev, newToast]);
 
       if (duration > 0) {

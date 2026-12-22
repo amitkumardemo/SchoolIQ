@@ -25,10 +25,11 @@ export const GlobalSearch: React.FC<GlobalSearchProps> = ({ isOpen, onClose }) =
     const session = getActiveAuthSession();
     const role = session?.user?.role;
     const enabledModules = session?.tenant?.enabledModules || [];
+    const customAllowedModules = session?.user?.assignedScope?.allowedModules || null;
     return NAVIGATION_GROUPS.filter(
       (group) =>
         group.id !== "master-admin" &&
-        isGroupAllowedForTenant(role, enabledModules, group.id)
+        isGroupAllowedForTenant(role, enabledModules, group.id, customAllowedModules)
     ).flatMap((group) =>
       group.items.map((item) => ({
         ...item,

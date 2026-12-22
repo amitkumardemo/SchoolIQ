@@ -26,13 +26,14 @@ export default function SettingsHubPage() {
   const userType = session?.userType;
   const enabledModules =
     userType === "MASTER_ADMIN" ? undefined : session?.tenant?.enabledModules;
+  const customAllowedModules = session?.user?.assignedScope?.allowedModules || null;
 
   const visibleSettings = useMemo(() => {
     if (!session) return SETTINGS_NAVIGATION_ITEMS;
     return SETTINGS_NAVIGATION_ITEMS.filter((item) =>
-      isPathAllowedForRole(role, userType, item.href, enabledModules)
+      isPathAllowedForRole(role, userType, item.href, enabledModules, customAllowedModules)
     );
-  }, [session, role, userType, enabledModules]);
+  }, [session, role, userType, enabledModules, customAllowedModules]);
 
   return (
     <DashboardLayout>

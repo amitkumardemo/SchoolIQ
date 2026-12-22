@@ -292,6 +292,7 @@ export class AuthService {
         email: dbUser.email,
         role: membership.role,
         designation: membership.designation || membership.role,
+        assignedScope: membership.assignedScope || null,
       },
       tenant: {
         id: tenant.id,
@@ -399,6 +400,7 @@ export class AuthService {
         email: membership.user.email,
         role: membership.role,
         designation: membership.designation || membership.role,
+        assignedScope: membership.assignedScope || null,
       },
       tenant: {
         id: tenant.id,

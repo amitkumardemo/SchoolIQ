@@ -35,7 +35,9 @@ import {
   Download,
   Check,
   Hourglass,
+  MessageCircle,
 } from "lucide-react";
+import { openPrintableFeeReceipt } from "@/lib/printFeeReceipt";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -124,8 +126,8 @@ export const FeesReceiptConsoleView: React.FC = () => {
   const [selectedFeeIds, setSelectedFeeIds] = useState<string[]>([]);
 
   // Adjustments & Payment Terminal
-  const [discountAmt, setDiscountAmt] = useState("0");
-  const [lateFine, setLateFine] = useState("0");
+  const [discountAmt, setDiscountAmt] = useState("");
+  const [lateFine, setLateFine] = useState("");
   const [prevDuesOverride, setPrevDuesOverride] = useState<string | null>(null);
   const [amountReceived, setAmountReceived] = useState("");
   const [paymentMode, setPaymentMode] = useState("Cash");
@@ -328,15 +330,36 @@ export const FeesReceiptConsoleView: React.FC = () => {
       });
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json?.message || "Failed");
+      const receipt = json?.receipt;
       toast({
-        title: `Receipt ${json?.receipt?.receiptNo || ""} collected & Parent notified!`,
+        title: `Receipt ${receipt?.receiptNo || ""} collected & Parent notified!`,
         variant: "success",
       });
       setAmountReceived("");
       setRemarks("");
       await loadData();
-      if (autoPrint) {
-        setTimeout(() => window.print(), 250);
+      if (receipt) {
+        void openPrintableFeeReceipt({
+          receiptNo: receipt.receiptNo,
+          date: receipt.date || paymentDate,
+          mode: receipt.mode || paymentMode,
+          studentName: activeStudent.name,
+          admissionNo: activeStudent.admissionNo,
+          className: `${activeStudent.className} - ${activeStudent.sectionName}`,
+          rollNo: activeStudent.rollNo,
+          mobile: activeStudent.guardianMobile,
+          fatherName: activeStudent.fatherName,
+          months: receipt.month,
+          items:
+            selectedDues.length > 0
+              ? selectedDues.map((d) => ({ title: d.title, amount: Number(d.amount || 0) }))
+              : [{ title: "SCHOOL FEES", amount: effectivePaid }],
+          totalApplied: Number(receipt.total || effectivePaid),
+          discount: Number(receipt.discount || 0),
+          paidAmount: Number(receipt.paidAmount || effectivePaid),
+          balance: Number(receipt.balance || 0),
+          orientation: printOrientation,
+        });
       }
     } catch (err) {
       toast({
@@ -928,8 +951,9 @@ export const FeesReceiptConsoleView: React.FC = () => {
                             type="number"
                             min={0}
                             value={discountAmt}
+                            placeholder="0"
                             onChange={(e) => setDiscountAmt(e.target.value)}
-                            className="w-full h-9 px-2.5 bg-transparent font-semibold text-emerald-600 dark:text-emerald-400 outline-none"
+                            className="w-full h-9 px-2.5 bg-transparent font-semibold text-emerald-600 dark:text-emerald-400 outline-none placeholder:text-slate-400"
                           />
                         </div>
                       </div>
@@ -946,8 +970,9 @@ export const FeesReceiptConsoleView: React.FC = () => {
                             type="number"
                             min={0}
                             value={lateFine}
+                            placeholder="0"
                             onChange={(e) => setLateFine(e.target.value)}
-                            className="w-full h-9 px-2.5 bg-transparent font-semibold text-slate-800 dark:text-slate-100 outline-none"
+                            className="w-full h-9 px-2.5 bg-transparent font-semibold text-slate-800 dark:text-slate-100 outline-none placeholder:text-slate-400"
                           />
                         </div>
                       </div>
@@ -963,9 +988,16 @@ export const FeesReceiptConsoleView: React.FC = () => {
                           <input
                             type="number"
                             min={0}
-                            value={prevDues}
+                            value={
+                              prevDuesOverride !== null
+                                ? prevDuesOverride
+                                : calculatedPrevDues > 0
+                                  ? String(calculatedPrevDues)
+                                  : ""
+                            }
+                            placeholder="0"
                             onChange={(e) => setPrevDuesOverride(e.target.value)}
-                            className="w-full h-9 px-2.5 bg-transparent font-semibold text-slate-800 dark:text-slate-100 outline-none"
+                            className="w-full h-9 px-2.5 bg-transparent font-semibold text-slate-800 dark:text-slate-100 outline-none placeholder:text-slate-400"
                           />
                         </div>
                       </div>
@@ -1011,9 +1043,20 @@ export const FeesReceiptConsoleView: React.FC = () => {
                           <Banknote className="h-3.5 w-3.5" />
                           <span>Amount Received (₹) *</span>
                         </label>
-                        <span className="inline-flex items-center rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
-                          Cash In
-                        </span>
+                        <div className="flex items-center gap-1.5">
+                          {netPayable > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setAmountReceived(String(netPayable))}
+                              className="cursor-pointer inline-flex items-center rounded bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
+                            >
+                              Fill ₹{netPayable.toLocaleString("en-IN")}
+                            </button>
+                          )}
+                          <span className="inline-flex items-center rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
+                            Cash In
+                          </span>
+                        </div>
                       </div>
                       <div className="flex items-center rounded-lg border border-emerald-300/80 dark:border-emerald-800 bg-white dark:bg-slate-950 overflow-hidden">
                         <span className="flex items-center justify-center w-9 h-9 border-r border-emerald-200 dark:border-emerald-800 font-extrabold text-emerald-600 dark:text-emerald-400 text-sm">
@@ -1024,8 +1067,10 @@ export const FeesReceiptConsoleView: React.FC = () => {
                           min={0}
                           value={amountReceived}
                           onChange={(e) => setAmountReceived(e.target.value)}
-                          placeholder={String(netPayable || 0)}
-                          className="w-full h-9 px-3 bg-transparent font-extrabold text-sm text-emerald-700 dark:text-emerald-300 outline-none placeholder:text-emerald-600/50"
+                          placeholder={
+                            netPayable > 0 ? `Enter amount (Net: ₹${netPayable})` : "Enter amount..."
+                          }
+                          className="w-full h-9 px-3 bg-transparent font-extrabold text-sm text-emerald-700 dark:text-emerald-300 outline-none placeholder:text-slate-400 placeholder:font-medium"
                         />
                       </div>
                     </div>
@@ -1400,10 +1445,20 @@ export const FeesReceiptConsoleView: React.FC = () => {
                             <td className="py-2.5 px-3 font-mono font-bold text-indigo-600 dark:text-indigo-400">
                               {r.receiptNo}
                             </td>
-                            <td className="py-2.5 px-3">{r.className}</td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-flex rounded-full bg-slate-100 dark:bg-slate-800 px-2.5 py-0.5 text-[10px] font-bold text-slate-700 dark:text-slate-200">
+                                {r.className}
+                              </span>
+                            </td>
                             <td className="py-2.5 px-3 font-mono">{r.rollNo || "-"}</td>
-                            <td className="py-2.5 px-3 font-bold">{r.studentName}</td>
-                            <td className="py-2.5 px-3">{r.month}</td>
+                            <td className="py-2.5 px-3 font-bold text-indigo-600 dark:text-indigo-400">
+                              {r.studentName}
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <span className="inline-flex rounded bg-slate-100 dark:bg-slate-800 px-2 py-0.5 text-[10px] font-semibold">
+                                {r.month}
+                              </span>
+                            </td>
                             <td className="py-2.5 px-3 text-right font-semibold">
                               ₹{Number(r.total || 0).toLocaleString("en-IN")}
                             </td>
@@ -1425,18 +1480,58 @@ export const FeesReceiptConsoleView: React.FC = () => {
                               <div className="inline-flex items-center gap-1.5">
                                 <button
                                   type="button"
-                                  title="Print Receipt"
-                                  onClick={() => window.print()}
-                                  className="cursor-pointer p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/40 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100"
+                                  title="Print 2-Copy Receipt"
+                                  onClick={() => {
+                                    const stu = students.find((s) => s.id === r.studentId);
+                                    void openPrintableFeeReceipt({
+                                      receiptNo: r.receiptNo,
+                                      date: r.date,
+                                      mode: r.mode,
+                                      studentName: r.studentName,
+                                      admissionNo: stu?.admissionNo,
+                                      className: r.className,
+                                      rollNo: r.rollNo,
+                                      mobile: stu?.guardianMobile,
+                                      fatherName: stu?.fatherName,
+                                      months: r.month,
+                                      totalApplied: Number(r.total || r.paidAmount),
+                                      discount: Number(r.discount || 0),
+                                      paidAmount: Number(r.paidAmount || 0),
+                                      balance: Number(r.balance || 0),
+                                      orientation: printOrientation,
+                                    });
+                                  }}
+                                  className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white"
                                 >
                                   <Printer className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Send Receipt on WhatsApp"
+                                  onClick={() => {
+                                    const stu = students.find((s) => s.id === r.studentId);
+                                    const clean = (stu?.guardianMobile || "").replace(/\D/g, "");
+                                    const phone = clean.length === 10 ? `91${clean}` : clean;
+                                    if (!phone) {
+                                      toast({ title: "No mobile number found.", variant: "danger" });
+                                      return;
+                                    }
+                                    const msg = `Fee Receipt *${r.receiptNo}*\nStudent: *${r.studentName}* (${r.className})\nPaid: ₹${Number(r.paidAmount || 0).toFixed(2)}\nBalance: ₹${Number(r.balance || 0).toFixed(2)}\nMode: ${r.mode} | Date: ${r.date}`;
+                                    window.open(
+                                      `https://wa.me/${phone}?text=${encodeURIComponent(msg)}`,
+                                      "_blank"
+                                    );
+                                  }}
+                                  className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white"
+                                >
+                                  <MessageCircle className="h-3.5 w-3.5" />
                                 </button>
                                 <button
                                   type="button"
                                   title="Revert Receipt"
                                   disabled={isRevertingId === r.id}
                                   onClick={() => void handleRevertReceipt(r.id, r.receiptNo)}
-                                  className="cursor-pointer p-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 disabled:opacity-50"
+                                  className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 disabled:opacity-50"
                                 >
                                   <RotateCcw className="h-3.5 w-3.5" />
                                 </button>

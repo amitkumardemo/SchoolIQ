@@ -5,6 +5,7 @@ export type SchoolRole =
   | "TEACHER"
   | "FEE_ACCOUNTANT"
   | "TRANSPORT_MANAGER"
+  | "DRIVER"
   | "LIBRARIAN"
   | "GATE_OPERATOR"
   | "STUDENT"
@@ -145,11 +146,30 @@ export const ROLE_POLICIES: Record<SchoolRole, RolePolicy> = {
     canViewTransport: false,
   },
   TRANSPORT_MANAGER: {
-    label: "Transport & Fleet Manager",
+    label: "Transport Manager (Fleet Head)",
     workspaceSubtitle: "School Fleet & Route Telemetry Workspace",
     allowedGroups: ["overview", "transport", "communication"],
     allowedPathPrefixes: ["/", "/transport", "/communication"],
     visibleKpiIds: ["total-students", "today-attendance"],
+    visibleQuickActions: [],
+    canManageUsers: false,
+    canViewAdmissions: false,
+    canViewFinance: false,
+    canViewTransport: true,
+  },
+  DRIVER: {
+    label: "Bus Driver",
+    workspaceSubtitle: "Assigned Route, Stops & Trip Workspace",
+    allowedGroups: ["overview", "transport", "communication"],
+    allowedPathPrefixes: [
+      "/",
+      "/transport/route-list",
+      "/transport/pickup-points",
+      "/transport/route-pickup-points",
+      "/transport/vehicles",
+      "/communication",
+    ],
+    visibleKpiIds: ["total-students"],
     visibleQuickActions: [],
     canManageUsers: false,
     canViewAdmissions: false,
@@ -222,10 +242,38 @@ export function getRoleLabel(rawRole?: string | null): string {
   return getRolePolicy(rawRole).label;
 }
 
+export interface AssignableModuleDefinition {
+  id: string;
+  label: string;
+  description: string;
+  prefixes: string[];
+}
+
+export const AVAILABLE_ASSIGNABLE_MODULES: AssignableModuleDefinition[] = [
+  { id: "overview", label: "Overview / Dashboard", description: "Main dashboard & daily summary", prefixes: ["/"] },
+  { id: "admissions", label: "Admissions CRM", description: "Enquiries, online admission & leads", prefixes: ["/admissions"] },
+  { id: "students", label: "Student Directory", description: "Student profiles, ID cards & records", prefixes: ["/students"] },
+  { id: "academics", label: "Academics", description: "Classes, sections, subjects & timetable", prefixes: ["/academics"] },
+  { id: "attendance", label: "Attendance", description: "Daily student & class attendance", prefixes: ["/attendance"] },
+  { id: "staff-hr", label: "Staff & HR", description: "Teachers, payroll, leaves & directory", prefixes: ["/staff"] },
+  { id: "examination", label: "Examination & LMS", description: "Exams, marks, OMR & report cards", prefixes: ["/examination", "/examinations"] },
+  { id: "finance", label: "Fees & Finance", description: "Fee collection, receipts & demand bills", prefixes: ["/finance"] },
+  { id: "transport", label: "Transport & Fleet", description: "Routes, buses, drivers & pickup points", prefixes: ["/transport"] },
+  { id: "communication", label: "Communication", description: "Parent alerts, notices & circulars", prefixes: ["/communication"] },
+  { id: "ai-intelligence", label: "AI Intelligence", description: "IQ Teach & AI analytics", prefixes: ["/ai", "/ai-intelligence"] },
+  { id: "operations", label: "Operations & Library", description: "Library, inventory & campus gate", prefixes: ["/operations", "/library"] },
+  { id: "reports", label: "Reports & Analytics", description: "School-wide MIS & audit reports", prefixes: ["/reports"] },
+  { id: "settings", label: "Settings & Admin", description: "School config, users & roles", prefixes: ["/settings"] },
+];
+
 export function isGroupAllowedForRole(
   rawRole: string | null | undefined,
-  groupId: string
+  groupId: string,
+  customAllowedModules?: string[] | null
 ): boolean {
+  if (Array.isArray(customAllowedModules) && customAllowedModules.length > 0) {
+    return customAllowedModules.includes(groupId);
+  }
   const policy = getRolePolicy(rawRole);
   return policy.allowedGroups.includes(groupId);
 }
@@ -274,9 +322,10 @@ const PATH_MODULE_REQUIREMENTS: Array<{ prefix: string; modules: string[] }> = [
 export function isGroupAllowedForTenant(
   rawRole: string | null | undefined,
   enabledModules: string[] | null | undefined,
-  groupId: string
+  groupId: string,
+  customAllowedModules?: string[] | null
 ): boolean {
-  if (!isGroupAllowedForRole(rawRole, groupId)) {
+  if (!isGroupAllowedForRole(rawRole, groupId, customAllowedModules)) {
     return false;
   }
   const required = GROUP_MODULE_REQUIREMENTS[groupId];
@@ -291,7 +340,8 @@ export function isPathAllowedForRole(
   rawRole: string | null | undefined,
   userType: string | null | undefined,
   pathname: string,
-  enabledModules?: string[] | null
+  enabledModules?: string[] | null,
+  customAllowedModules?: string[] | null
 ): boolean {
   if (
     pathname === "/" ||
@@ -307,12 +357,36 @@ export function isPathAllowedForRole(
     return userType === "MASTER_ADMIN" && normalizeRole(rawRole) === "PLATFORM_SUPER_ADMIN";
   }
 
-  const policy = getRolePolicy(rawRole);
-  const roleOk = policy.allowedPathPrefixes.some(
-    (prefix) =>
-      prefix !== "/" &&
-      (pathname === prefix || pathname.startsWith(`${prefix}/`))
-  );
+  const hasCustomModules =
+    Array.isArray(customAllowedModules) && customAllowedModules.length > 0;
+  const normalizedRole = normalizeRole(rawRole);
+
+  let roleOk = false;
+  if (hasCustomModules) {
+    const allowedPrefixes = AVAILABLE_ASSIGNABLE_MODULES.filter((m) =>
+      customAllowedModules!.includes(m.id)
+    ).flatMap((m) => {
+      // Keep Driver's Transport access scoped to driver-relevant routes only
+      if (normalizedRole === "DRIVER" && m.id === "transport") {
+        return ROLE_POLICIES.DRIVER.allowedPathPrefixes.filter((p) =>
+          p.startsWith("/transport")
+        );
+      }
+      return m.prefixes;
+    });
+    roleOk = allowedPrefixes.some(
+      (prefix) =>
+        prefix !== "/" &&
+        (pathname === prefix || pathname.startsWith(`${prefix}/`))
+    );
+  } else {
+    const policy = getRolePolicy(rawRole);
+    roleOk = policy.allowedPathPrefixes.some(
+      (prefix) =>
+        prefix !== "/" &&
+        (pathname === prefix || pathname.startsWith(`${prefix}/`))
+    );
+  }
   if (!roleOk) {
     return false;
   }

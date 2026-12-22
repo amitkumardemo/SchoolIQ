@@ -17,14 +17,25 @@ interface VehicleItem {
   capacity: number;
   driverName: string;
   driverPhone: string;
+  driverUserId?: string;
+  driverEmail?: string;
   licenseNo: string;
   insuranceExpiry: string;
   status: string;
 }
 
+interface DriverAccountOption {
+  userId: string;
+  name: string;
+  email: string;
+  role: string;
+  isActive: boolean;
+}
+
 export const VehiclesView: React.FC = () => {
   const { toast } = useToast();
   const [vehicles, setVehicles] = useState<VehicleItem[]>([]);
+  const [driverAccounts, setDriverAccounts] = useState<DriverAccountOption[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -35,6 +46,8 @@ export const VehiclesView: React.FC = () => {
     capacity: "40",
     driverName: "",
     driverPhone: "",
+    driverUserId: "",
+    driverEmail: "",
     licenseNo: "",
     insuranceExpiry: "",
     status: "Active",
@@ -43,9 +56,22 @@ export const VehiclesView: React.FC = () => {
   const loadData = useCallback(async () => {
     setIsLoading(true);
     try {
-      const res = await fetch("/api/school/transport/bootstrap", { cache: "no-store" });
-      const json = res.ok ? await res.json().catch(() => ({})) : {};
+      const [bootRes, usersRes] = await Promise.all([
+        fetch("/api/school/transport/bootstrap", { cache: "no-store" }),
+        fetch("/api/school/users", { cache: "no-store" }).catch(() => null),
+      ]);
+      const json = bootRes.ok ? await bootRes.json().catch(() => ({})) : {};
       setVehicles(Array.isArray(json?.vehicles) ? json.vehicles : []);
+      if (usersRes && usersRes.ok) {
+        const usersJson = await usersRes.json().catch(() => ({}));
+        const allUsers = Array.isArray(usersJson?.users) ? usersJson.users : [];
+        const drivers = allUsers.filter(
+          (u: DriverAccountOption) =>
+            u.isActive !== false &&
+            (u.role === "DRIVER" || u.role === "TRANSPORT_MANAGER")
+        );
+        setDriverAccounts(drivers);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -63,6 +89,8 @@ export const VehiclesView: React.FC = () => {
       capacity: "40",
       driverName: "",
       driverPhone: "",
+      driverUserId: "",
+      driverEmail: "",
       licenseNo: "",
       insuranceExpiry: "",
       status: "Active",
@@ -142,6 +170,37 @@ export const VehiclesView: React.FC = () => {
               )}
             </div>
 
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                Assign Driver Account (From User Management)
+              </label>
+              <select
+                value={form.driverUserId}
+                onChange={(e) => {
+                  const selectedId = e.target.value;
+                  const found = driverAccounts.find((d) => d.userId === selectedId);
+                  setForm((prev) => ({
+                    ...prev,
+                    driverUserId: selectedId,
+                    driverEmail: found?.email || "",
+                    driverName: found ? found.name : prev.driverName,
+                  }));
+                }}
+                className="cursor-pointer w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
+              >
+                <option value="">
+                  {driverAccounts.length > 0
+                    ? "Select Driver Login Account..."
+                    : "No Driver accounts found (Add in Settings → User Management)"}
+                </option>
+                {driverAccounts.map((d) => (
+                  <option key={d.userId} value={d.userId}>
+                    {d.name} ({d.role === "DRIVER" ? "Bus Driver" : "Transport Manager"} — {d.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
@@ -182,6 +241,37 @@ export const VehiclesView: React.FC = () => {
               />
             </div>
 
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                Assign Driver Account (From User Management)
+              </label>
+              <select
+                value={form.driverUserId}
+                onChange={(e) => {
+                  const selectedId = e.target.value;
+                  const found = driverAccounts.find((d) => d.userId === selectedId);
+                  setForm((prev) => ({
+                    ...prev,
+                    driverUserId: selectedId,
+                    driverEmail: found?.email || "",
+                    driverName: found ? found.name : prev.driverName,
+                  }));
+                }}
+                className="cursor-pointer w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
+              >
+                <option value="">
+                  {driverAccounts.length > 0
+                    ? "Select Driver Login Account..."
+                    : "No Driver accounts found (Add in Settings → User Management)"}
+                </option>
+                {driverAccounts.map((d) => (
+                  <option key={d.userId} value={d.userId}>
+                    {d.name} ({d.role === "DRIVER" ? "Bus Driver" : "Transport Manager"} — {d.email})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
@@ -207,6 +297,37 @@ export const VehiclesView: React.FC = () => {
                   className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
                 />
               </div>
+            </div>
+
+            <div>
+              <label className="block text-[10px] font-bold uppercase text-slate-500 mb-1">
+                Assign Driver Account (From User Management)
+              </label>
+              <select
+                value={form.driverUserId}
+                onChange={(e) => {
+                  const selectedId = e.target.value;
+                  const found = driverAccounts.find((d) => d.userId === selectedId);
+                  setForm((prev) => ({
+                    ...prev,
+                    driverUserId: selectedId,
+                    driverEmail: found?.email || "",
+                    driverName: found ? found.name : prev.driverName,
+                  }));
+                }}
+                className="cursor-pointer w-full h-9 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
+              >
+                <option value="">
+                  {driverAccounts.length > 0
+                    ? "Select Driver Login Account..."
+                    : "No Driver accounts found (Add in Settings → User Management)"}
+                </option>
+                {driverAccounts.map((d) => (
+                  <option key={d.userId} value={d.userId}>
+                    {d.name} ({d.role === "DRIVER" ? "Bus Driver" : "Transport Manager"} — {d.email})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -295,6 +416,9 @@ export const VehiclesView: React.FC = () => {
                       <td className="py-2.5 px-4 font-semibold">{v.capacity} Seats</td>
                       <td className="py-2.5 px-4">
                         <p className="font-bold">{v.driverName || "-"}</p>
+                        {v.driverEmail && (
+                          <p className="text-[10px] text-teal-600 font-mono">{v.driverEmail}</p>
+                        )}
                         <p className="text-[10px] text-slate-500 font-mono">{v.driverPhone}</p>
                       </td>
                       <td className="py-2.5 px-4">
@@ -321,6 +445,8 @@ export const VehiclesView: React.FC = () => {
                                 capacity: String(v.capacity || 40),
                                 driverName: v.driverName,
                                 driverPhone: v.driverPhone,
+                                driverUserId: v.driverUserId || "",
+                                driverEmail: v.driverEmail || "",
                                 licenseNo: v.licenseNo,
                                 insuranceExpiry: v.insuranceExpiry,
                                 status: v.status || "Active",

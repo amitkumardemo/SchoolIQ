@@ -313,7 +313,13 @@ export interface AuthSession {
     name: string;
     email: string;
     role: string;
+    designation?: string;
     avatar?: string;
+    assignedScope?: {
+      allowedModules?: string[];
+      modules?: string[];
+      [key: string]: unknown;
+    } | null;
   };
 }
 

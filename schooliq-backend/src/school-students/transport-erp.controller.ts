@@ -14,6 +14,7 @@ export class TransportErpController {
   constructor(private readonly transportService: TransportErpService) {}
 
   @Get('bootstrap')
+  @Roles(...ADMISSIONS_ROLES, 'TRANSPORT_MANAGER', 'DRIVER')
   async getBootstrap(
     @CurrentUser() user: JwtPayload,
     @Query('tenantId') queryTenantId?: string
@@ -113,5 +114,13 @@ export class TransportErpController {
   @Post('unassign-students')
   async unassignStudents(@CurrentUser() user: JwtPayload, @Body() body: any) {
     return this.transportService.unassignStudents(resolveSchoolTenantId(user, body?.tenantId), body);
+  }
+
+  @Post('role-permissions')
+  async saveRolePermissions(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    return this.transportService.saveRolePermissions(
+      resolveSchoolTenantId(user, body?.tenantId),
+      body
+    );
   }
 }

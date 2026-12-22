@@ -188,10 +188,11 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     [activeSession]
   );
   const activeRole = activeSession?.user?.role;
+  const customAllowedModules = activeSession?.user?.assignedScope?.allowedModules;
 
   const isGroupAllowedForTenant = React.useCallback(
     (groupId: string) => {
-      if (!isGroupAllowedForRole(activeRole, groupId)) {
+      if (!isGroupAllowedForRole(activeRole, groupId, customAllowedModules)) {
         return false;
       }
       if (
@@ -208,7 +209,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       if (!required || required.length === 0) return true;
       return required.some((mod) => schoolEnabledModules.includes(mod as ModuleKey));
     },
-    [activeRole, activeSession?.userType, schoolEnabledModules, hiddenSidebarGroups]
+    [activeRole, activeSession?.userType, schoolEnabledModules, hiddenSidebarGroups, customAllowedModules]
   );
 
   const toggleMasterSubItem = (id: string) => {
@@ -265,7 +266,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
 
     return SIDEBAR_NAVIGATION.map((group) => {
       const matchingItems = group.items.filter((item) => {
-        if (!isPathAllowedForRole(activeRole, activeSession?.userType, item.href, tenantModules)) {
+        if (!isPathAllowedForRole(activeRole, activeSession?.userType, item.href, tenantModules, customAllowedModules)) {
           return false;
         }
         if (query && !item.label.toLowerCase().includes(query)) return false;
@@ -276,7 +277,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         items: matchingItems,
       };
     }).filter((group) => group.items.length > 0);
-  }, [searchQuery, activeRole, activeSession?.userType, schoolEnabledModules]);
+  }, [searchQuery, activeRole, activeSession?.userType, schoolEnabledModules, customAllowedModules]);
 
   // Master Admin filtered navigation items
   const filteredMasterItems = useMemo(() => {
@@ -779,8 +780,28 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   );
                 })}
 
-              {/* School Help & Support Desk Link (Always available to every school member) */}
-              <div className={cn("pt-3 mt-2 border-t border-white/10", !isOpen && "lg:pt-2")}>
+              {/* School SOP Guidebook & Help Desk Links (Always available to every school member) */}
+              <div className={cn("pt-3 mt-2 border-t border-white/10 space-y-1", !isOpen && "lg:pt-2")}>
+                <Link
+                  href="/support/guidebook"
+                  title="School SOP Guidebook"
+                  onClick={handleLinkClick}
+                  className={cn(
+                    "group flex items-center gap-3 pl-3.5 py-2 text-xs transition-all duration-150",
+                    pathname === "/support/guidebook"
+                      ? isOpen
+                        ? "sidebar-active-cutout pr-4 my-1.5"
+                        : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white lg:text-[#083B7E] lg:shadow-md"
+                      : isOpen
+                        ? "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white"
+                        : "mr-3.5 pr-3 rounded-xl font-medium text-[#94A3B8] hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
+                  )}
+                >
+                  {renderIcon("BookOpen", pathname === "/support/guidebook")}
+                  <span className={cn("truncate", !isOpen && "lg:hidden")}>
+                    School SOP Guidebook
+                  </span>
+                </Link>
                 <Link
                   href="/support"
                   title="Help & Support Chat"
