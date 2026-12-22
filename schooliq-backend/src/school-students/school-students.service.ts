@@ -28,6 +28,27 @@ export type { BulkImportStudentRowInput, BulkImportStudentsDto };
 
 @Injectable()
 export class SchoolStudentsService {
+  private async upsertCredentialAccount(userId: string, passwordHash: string) {
+    const existing = await this.prisma.account.findFirst({
+      where: { userId, providerId: 'credential' },
+      select: { id: true },
+    });
+    if (existing) {
+      await this.prisma.account.update({
+        where: { id: existing.id },
+        data: { password: passwordHash },
+      });
+    } else {
+      await this.prisma.account.create({
+        data: {
+          userId,
+          accountId: userId,
+          providerId: 'credential',
+          password: passwordHash,
+        },
+      });
+    }
+  }
   constructor(
     private readonly prisma: PrismaService,
     @Optional() private readonly notifications?: EmailNotificationService,
@@ -475,14 +496,11 @@ export class SchoolStudentsService {
           data: {
             email: guardianEmail,
             name: fatherName || `${enrolled.student.name} Parent`,
-            passwordHash,
           },
         });
+        await this.upsertCredentialAccount(user.id, passwordHash);
       } else if (body?.parentPassword) {
-        user = await this.prisma.user.update({
-          where: { id: user.id },
-          data: { passwordHash },
-        });
+        await this.upsertCredentialAccount(user.id, passwordHash);
       }
 
       const existingMembership = await this.prisma.tenantMembership.findFirst({
@@ -534,13 +552,17 @@ export class SchoolStudentsService {
       if (body?.sendWelcomeEmail !== false && this.emailProvider) {
         const tenantInfo = await this.prisma.tenant.findUnique({
           where: { id: tenantId },
-          select: { name: true },
+          select: { name: true, schoolCode: true },
         });
         const schoolName = tenantInfo?.name || 'SchoolIQ';
-        const loginUrl =
+        const baseUrl = (
           process.env.NEXT_PUBLIC_APP_URL ||
           process.env.FRONTEND_URL ||
-          'http://localhost:3000';
+          'https://schooliqcrm.srpskanhra.com'
+        ).replace(/\/+$/, '');
+        const portalUrl = tenantInfo?.schoolCode
+          ? `${baseUrl}/portal/${encodeURIComponent(tenantInfo.schoolCode)}`
+          : baseUrl;
         const html = `
           <div style="font-family:Arial,sans-serif;max-width:600px;margin:0 auto;border:1px solid #e2e8f0;border-radius:12px;overflow:hidden">
             <div style="background:#0f172a;color:#fff;padding:20px 24px">
@@ -551,7 +573,7 @@ export class SchoolStudentsService {
               <p>Dear ${fatherName || 'Parent / Guardian'},</p>
               <p>Welcome to <strong>${schoolName}</strong>! Your child <strong>${enrolled.student.name}</strong> has been enrolled in <strong>${enrolled.student.className} - Section ${enrolled.student.sectionName}</strong>.</p>
               <div style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:8px;padding:14px;margin:16px 0">
-                <p style="margin:0 0 6px"><strong>Portal URL:</strong> <a href="${loginUrl}/login">${loginUrl}/login</a></p>
+                <p style="margin:0 0 6px"><strong>Portal URL:</strong> <a href="${portalUrl}">${portalUrl}</a></p>
                 <p style="margin:0 0 6px"><strong>Parent User ID:</strong> ${guardianEmail}</p>
                 <p style="margin:0"><strong>Password:</strong> ${rawPassword}</p>
               </div>
@@ -703,13 +725,20 @@ export class SchoolStudentsService {
       students: students.map((s) => {
         const primaryGuardian =
           s.guardians.find((g) => g.isPrimary) || s.guardians[0];
+        const ext = (s.extendedProfile as Record<string, any>) || {};
+        const extAddr =
+          typeof ext?.presentAddress === 'string'
+            ? ext.presentAddress
+            : ext?.presentAddress?.address || '';
+        const resolvedAddress = s.application?.residentialAddress || extAddr || '';
+        const cleanLastName = s.lastName && s.lastName !== '-' ? s.lastName : '';
         return {
           id: s.id,
           admissionNo: s.admissionNo,
           rollNo: s.rollNo,
           firstName: s.firstName,
-          lastName: s.lastName,
-          name: `${s.firstName} ${s.lastName}`.trim(),
+          lastName: cleanLastName,
+          name: [s.firstName, cleanLastName].filter(Boolean).join(' '),
           gender: s.gender,
           dateOfBirth: s.dateOfBirth.toISOString().split('T')[0],
           bloodGroup: s.bloodGroup,
@@ -720,11 +749,13 @@ export class SchoolStudentsService {
           sectionName: s.section?.name || '',
           guardianName: primaryGuardian?.fullName || '',
           guardianPhone: primaryGuardian?.phone || '',
+          guardianMobile: primaryGuardian?.phone || '',
           guardianEmail: primaryGuardian?.email || '',
           guardians: s.guardians,
           applicationNumber: s.application?.applicationNumber || null,
-          residentialAddress: s.application?.residentialAddress || '',
-          city: s.application?.city || '',
+          residentialAddress: resolvedAddress,
+          address: resolvedAddress,
+          city: s.application?.city || ext?.presentAddress?.city || '',
           createdAt: s.createdAt.toISOString(),
         };
       }),
@@ -800,12 +831,10 @@ export class SchoolStudentsService {
           data: {
             email,
             name: g?.fullName || `${s.firstName} ${s.lastName} Parent`.trim(),
-            passwordHash,
           },
         });
-      } else {
-        await this.prisma.user.update({ where: { id: user.id }, data: { passwordHash } });
       }
+      await this.upsertCredentialAccount(user.id, passwordHash);
 
       const existingMembership = await this.prisma.tenantMembership.findFirst({
         where: { userId: user.id, tenantId },
@@ -1083,14 +1112,11 @@ export class SchoolStudentsService {
         data: {
           email,
           name: student.guardians[0]?.fullName || `${student.firstName} ${student.lastName} Parent`,
-          passwordHash,
         },
       });
+      await this.upsertCredentialAccount(user.id, passwordHash);
     } else if (rawPassword) {
-      user = await this.prisma.user.update({
-        where: { id: user.id },
-        data: { passwordHash },
-      });
+      await this.upsertCredentialAccount(user.id, passwordHash);
     }
 
     const existingMembership = await this.prisma.tenantMembership.findFirst({

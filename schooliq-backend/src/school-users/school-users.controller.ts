@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -52,6 +53,15 @@ export class SchoolUsersController {
       membershipId,
       body
     );
+  }
+
+  @Delete(':membershipId')
+  async remove(
+    @CurrentUser() user: JwtPayload,
+    @Param('membershipId') membershipId: string
+  ) {
+    const tenantId = resolveSchoolTenantId(user);
+    return this.schoolUsersService.deleteMembership(tenantId, user, membershipId);
   }
 }
 

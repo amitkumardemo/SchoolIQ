@@ -15,6 +15,7 @@ import {
   TrendingUp,
   FileSpreadsheet,
   IdCard,
+  Trash2,
 } from "lucide-react";
 import {
   ModuleIconNav,
@@ -34,6 +35,7 @@ const navItems: ModuleIconNavItem[] = [
   { label: "Salary Slips", href: "/staff/payslips", icon: FileText },
   { label: "Appraisal & Reviews", href: "/staff/reviews", icon: TrendingUp },
   { label: "HR Reports", href: "/staff/reports", icon: FileSpreadsheet },
+  { label: "Trash (Disabled)", href: "/staff/trash", icon: Trash2 },
 ];
 
 export const StaffNav: React.FC = () => (

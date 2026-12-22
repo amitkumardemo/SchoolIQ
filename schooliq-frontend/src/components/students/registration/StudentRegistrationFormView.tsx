@@ -33,7 +33,11 @@ import {
   EyeOff,
   RefreshCw,
   Mail,
+  Check,
+  FileDown,
 } from "lucide-react";
+import { openPrintableBlankAdmissionForm } from "@/lib/printBlankAdmissionForm";
+import { launchFireworks } from "@/lib/celebrationFireworks";
 import { Button } from "@/components/ui/Button";
 import { Modal } from "@/components/ui/Modal";
 import { QRCodeImage } from "@/components/common/QRCodeImage";
@@ -79,6 +83,101 @@ const DEFAULT_TRANSPORT_MONTHS: Record<string, boolean> = {
   Jan: true,
   Feb: true,
   Mar: true,
+};
+
+interface StyledComboboxProps {
+  value: string;
+  onChange: (val: string) => void;
+  options: string[];
+  placeholder?: string;
+  bold?: boolean;
+  className?: string;
+}
+
+const StyledCombobox: React.FC<StyledComboboxProps> = ({
+  value,
+  onChange,
+  options,
+  placeholder,
+  bold = true,
+  className = "w-full",
+}) => {
+  const [open, setOpen] = useState(false);
+  const boxRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onOutside = (e: MouseEvent) => {
+      if (boxRef.current && !boxRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", onOutside);
+    return () => document.removeEventListener("mousedown", onOutside);
+  }, []);
+
+  const filtered = useMemo(() => {
+    const q = value.trim().toLowerCase();
+    if (!q || options.some((o) => o.toLowerCase() === q)) return options;
+    const matches = options.filter((o) => o.toLowerCase().includes(q));
+    return matches.length > 0 ? matches : options;
+  }, [options, value]);
+
+  return (
+    <div className={`relative ${className}`} ref={boxRef}>
+      <div className="relative flex items-center">
+        <input
+          type="text"
+          value={value}
+          placeholder={placeholder}
+          onFocus={() => setOpen(true)}
+          onChange={(e) => {
+            onChange(e.target.value);
+            setOpen(true);
+          }}
+          className={`w-full h-8 pl-2.5 pr-7 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 ${
+            bold ? "font-bold" : "font-medium"
+          } focus:outline-hidden focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/20 transition-all`}
+        />
+        <button
+          type="button"
+          tabIndex={-1}
+          onClick={() => setOpen((prev) => !prev)}
+          className="cursor-pointer absolute right-1.5 p-0.5 text-slate-400 hover:text-indigo-600 transition-colors"
+        >
+          <ChevronDown
+            className={`h-3.5 w-3.5 transition-transform duration-150 ${open ? "rotate-180" : ""}`}
+          />
+        </button>
+      </div>
+
+      {open && filtered.length > 0 && (
+        <div className="absolute left-0 right-0 z-40 mt-1 max-h-52 overflow-y-auto rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 shadow-xl py-1">
+          {filtered.map((opt) => {
+            const isSelected = value.trim().toLowerCase() === opt.toLowerCase();
+            return (
+              <button
+                key={opt}
+                type="button"
+                onMouseDown={(e) => {
+                  e.preventDefault();
+                  onChange(opt);
+                  setOpen(false);
+                }}
+                className={`cursor-pointer w-full px-3 py-1.5 text-left text-xs flex items-center justify-between transition-colors ${
+                  isSelected
+                    ? "bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold"
+                    : "text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
+                }`}
+              >
+                <span className="truncate">{opt}</span>
+                {isSelected && <Check className="h-3.5 w-3.5 text-indigo-600 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
 };
 
 const INTAKE_MODES: string[] = [
@@ -730,6 +829,7 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
     }
     setCreatedStudentId(res.student.id);
     setCreatedClassSection(`${res.student.className} - ${res.student.sectionName}`);
+    launchFireworks();
     toast.success("Student Admitted", res.message || `${res.student.name} enrolled cleanly.`);
 
     if (actionType === "print") {
@@ -781,6 +881,23 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              leftIcon={<FileDown className="h-3.5 w-3.5 text-indigo-600" />}
+              onClick={() =>
+                void openPrintableBlankAdmissionForm({
+                  name: meta?.school?.name,
+                  board: meta?.school?.board,
+                  address: [meta?.school?.city, meta?.school?.state].filter(Boolean).join(", "),
+                  session: form.session || meta?.academicSessions?.[0]?.name,
+                  classes: meta?.suggestions?.classes,
+                })
+              }
+            >
+              Sample Form
+            </Button>
             <span className="px-3 py-1 rounded-md bg-rose-50 text-rose-700 font-bold border border-rose-200">
               Total Enrolled: {meta?.totalStudents ?? 0}
             </span>
@@ -796,39 +913,31 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
               <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
                 School / Campus
               </label>
-              <input
-                type="text"
-                list="school-branches-list"
+              <StyledCombobox
                 value={form.schoolCollege}
+                onChange={(val) => handleChange("schoolCollege", val)}
+                options={Array.from(
+                  new Set([
+                    ...(meta?.school?.name ? [meta.school.name] : []),
+                    ...(meta?.branches?.map((b) => b.name) || []),
+                  ])
+                )}
                 placeholder={meta?.school?.name || "Enter Campus Name"}
-                onChange={(e) => handleChange("schoolCollege", e.target.value)}
-                className="w-full h-8 px-2 rounded-md border border-slate-300 bg-white text-slate-800 font-medium focus:outline-hidden focus:border-blue-500"
+                bold={false}
               />
-              <datalist id="school-branches-list">
-                {meta?.school?.name && <option value={meta.school.name} />}
-                {meta?.branches?.map((b) => (
-                  <option key={b.id} value={b.name} />
-                ))}
-              </datalist>
             </div>
 
             <div>
               <label className="block text-[11px] font-medium text-slate-600 mb-0.5">
                 Academic Session
               </label>
-              <input
-                type="text"
-                list="school-sessions-list"
+              <StyledCombobox
                 value={form.session}
+                onChange={(val) => handleChange("session", val)}
+                options={meta?.academicSessions?.map((s) => s.name) || []}
                 placeholder="e.g. 2026-2027"
-                onChange={(e) => handleChange("session", e.target.value)}
-                className="w-full h-8 px-2 rounded-md border border-slate-300 bg-white text-slate-800 font-medium focus:outline-hidden focus:border-blue-500"
+                bold={false}
               />
-              <datalist id="school-sessions-list">
-                {meta?.academicSessions?.map((s) => (
-                  <option key={s.id} value={s.name} />
-                ))}
-              </datalist>
             </div>
 
             <div>
@@ -1142,21 +1251,14 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
 
                   <div className="flex items-center">
                     <label className="w-28 shrink-0 text-slate-700 font-medium">Category</label>
-                    <input
-                      type="text"
-                      list="category-options"
+                    <StyledCombobox
                       value={form.category}
-                      onChange={(e) => handleChange("category", e.target.value)}
+                      onChange={(val) => handleChange("category", val)}
+                      options={["General", "OBC", "SC", "ST", "EWS"]}
                       placeholder="General / OBC / SC / ST / EWS"
-                      className="w-full h-7.5 px-2 rounded-sm border border-slate-300 text-slate-800 focus:outline-hidden focus:border-blue-500"
+                      bold={false}
+                      className="flex-1"
                     />
-                    <datalist id="category-options">
-                      <option value="General" />
-                      <option value="OBC" />
-                      <option value="SC" />
-                      <option value="ST" />
-                      <option value="EWS" />
-                    </datalist>
                   </div>
 
                   <div className="flex items-center">
@@ -1221,50 +1323,45 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
 
                   <div className="flex items-center">
                     <label className="w-24 shrink-0 text-slate-700 font-medium">Blood Group</label>
-                    <input
-                      type="text"
-                      list="blood-group-options"
-                      placeholder="e.g. O+"
+                    <StyledCombobox
                       value={form.bloodGroup}
-                      onChange={(e) => handleChange("bloodGroup", e.target.value)}
-                      className="w-full h-7.5 px-2 rounded-sm border border-slate-300 text-slate-800 focus:outline-hidden focus:border-blue-500"
+                      onChange={(val) => handleChange("bloodGroup", val)}
+                      options={["A+", "A-", "B+", "B-", "O+", "O-", "AB+", "AB-"]}
+                      placeholder="e.g. O+"
+                      bold={false}
+                      className="flex-1"
                     />
-                    <datalist id="blood-group-options">
-                      <option value="A+" />
-                      <option value="A-" />
-                      <option value="B+" />
-                      <option value="B-" />
-                      <option value="O+" />
-                      <option value="O-" />
-                      <option value="AB+" />
-                      <option value="AB-" />
-                    </datalist>
                   </div>
 
                   <div className="flex items-center">
                     <label className="w-24 shrink-0 text-slate-700 font-medium">Religion</label>
-                    <input
-                      type="text"
-                      placeholder="Optional"
+                    <StyledCombobox
                       value={form.religion}
-                      onChange={(e) => handleChange("religion", e.target.value)}
-                      className="w-full h-7.5 px-2 rounded-sm border border-slate-300 text-slate-800 focus:outline-hidden focus:border-blue-500"
+                      onChange={(val) => handleChange("religion", val)}
+                      options={["Hindu", "Muslim", "Sikh", "Christian", "Jain", "Buddhist", "Parsi", "Other"]}
+                      placeholder="Select or type religion"
+                      bold={false}
+                      className="flex-1"
                     />
                   </div>
 
                   <div className="flex items-center">
                     <label className="w-24 shrink-0 text-slate-700 font-medium">Caste</label>
-                    <input
-                      type="text"
-                      placeholder="Optional"
+                    <StyledCombobox
                       value={form.caste}
-                      onChange={(e) => handleChange("caste", e.target.value)}
-                      className="w-full h-7.5 px-2 rounded-sm border border-slate-300 text-slate-800 focus:outline-hidden focus:border-blue-500"
+                      onChange={(val) => handleChange("caste", val)}
+                      options={["General", "OBC", "SC", "ST", "EWS", "BC-A", "BC-B", "Other"]}
+                      placeholder="Select or type caste"
+                      bold={false}
+                      className="flex-1"
                     />
                   </div>
 
                   <div className="flex items-center">
-                    <label className="w-24 shrink-0 text-slate-700 font-medium">
+                    <label
+                      className="w-24 shrink-0 text-slate-700 font-medium"
+                      title="Children With Special Needs (Divyang)"
+                    >
                       CWSN
                     </label>
                     <div className="flex items-center gap-2 flex-1">
@@ -1272,8 +1369,13 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                         type="checkbox"
                         checked={form.isCwsn}
                         onChange={(e) => handleChange("isCwsn", e.target.checked)}
-                        className="rounded-xs text-blue-600 focus:ring-0"
+                        className="cursor-pointer rounded-xs text-blue-600 focus:ring-0"
                       />
+                      {!form.isCwsn && (
+                        <span className="text-[10.5px] text-slate-400">
+                          Special Needs / Divyang
+                        </span>
+                      )}
                       {form.isCwsn && (
                         <input
                           type="text"
@@ -1423,59 +1525,37 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                     <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
                       Class / Course <span className="text-rose-500 font-bold">*</span>
                     </label>
-                    <input
-                      type="text"
-                      list="school-classes-list"
-                      placeholder="e.g. Grade 4, Nursery, Class 10"
+                    <StyledCombobox
                       value={form.classCourse}
-                      onChange={(e) => handleChange("classCourse", e.target.value)}
-                      className="w-full h-7.5 px-2 rounded-sm border border-slate-300 text-slate-900 font-bold focus:outline-hidden focus:border-blue-500"
+                      onChange={(val) => handleChange("classCourse", val)}
+                      options={meta?.suggestions?.classes || []}
+                      placeholder="e.g. Grade 4, Nursery, Class 10"
                     />
-                    <datalist id="school-classes-list">
-                      {meta?.suggestions?.classes?.map((c) => (
-                        <option key={c} value={c} />
-                      ))}
-                    </datalist>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
                       Section <span className="text-rose-500 font-bold">*</span>
                     </label>
-                    <input
-                      type="text"
-                      list="school-sections-list"
-                      placeholder="e.g. A, Lotus, Alpha"
+                    <StyledCombobox
                       value={form.section}
-                      onChange={(e) => handleChange("section", e.target.value)}
-                      className="w-full h-7.5 px-2 rounded-sm border border-slate-300 text-slate-900 font-bold focus:outline-hidden focus:border-blue-500"
+                      onChange={(val) => handleChange("section", val)}
+                      options={meta?.suggestions?.sections || []}
+                      placeholder="e.g. A, Lotus, Alpha"
                     />
-                    <datalist id="school-sections-list">
-                      {meta?.suggestions?.sections?.map((s) => (
-                        <option key={s} value={s} />
-                      ))}
-                    </datalist>
                   </div>
 
                   <div>
                     <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
                       Stream (Optional)
                     </label>
-                    <input
-                      type="text"
-                      list="stream-suggestions"
-                      placeholder="e.g. Science, Commerce"
+                    <StyledCombobox
                       value={form.stream}
-                      onChange={(e) => handleChange("stream", e.target.value)}
-                      className="w-full h-7.5 px-2 rounded-sm border border-slate-300 text-slate-900 font-medium focus:outline-hidden focus:border-blue-500"
+                      onChange={(val) => handleChange("stream", val)}
+                      options={["General", "Science - PCM", "Science - PCB", "Commerce", "Humanities"]}
+                      placeholder="e.g. Science, Commerce"
+                      bold={false}
                     />
-                    <datalist id="stream-suggestions">
-                      <option value="General" />
-                      <option value="Science - PCM" />
-                      <option value="Science - PCB" />
-                      <option value="Commerce" />
-                      <option value="Humanities" />
-                    </datalist>
                   </div>
 
                   <div>
@@ -1495,20 +1575,12 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                     <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
                       Affiliation Board
                     </label>
-                    <input
-                      type="text"
-                      list="board-suggestions"
-                      placeholder="e.g. CBSE, ICSE, State Board"
+                    <StyledCombobox
                       value={form.board}
-                      onChange={(e) => handleChange("board", e.target.value)}
-                      className="w-full h-7.5 px-2 rounded-sm border border-slate-300 text-slate-900 font-semibold focus:outline-hidden focus:border-blue-500"
+                      onChange={(val) => handleChange("board", val)}
+                      options={["CBSE", "ICSE", "State Board", "IB / Cambridge"]}
+                      placeholder="e.g. CBSE, ICSE, State Board"
                     />
-                    <datalist id="board-suggestions">
-                      <option value="CBSE" />
-                      <option value="ICSE" />
-                      <option value="State Board" />
-                      <option value="IB / Cambridge" />
-                    </datalist>
                   </div>
                 </div>
 
@@ -1519,33 +1591,20 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                       <Award className="h-3 w-3 text-amber-600" /> House Name &amp; Role
                     </label>
                     <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        list="school-houses-list"
-                        placeholder="Type house name"
+                      <StyledCombobox
                         value={form.house}
-                        onChange={(e) => handleChange("house", e.target.value)}
-                        className="flex-1 h-7.5 px-2 rounded-sm border border-slate-300 bg-white text-slate-900 font-semibold focus:outline-hidden focus:border-blue-500"
+                        onChange={(val) => handleChange("house", val)}
+                        options={meta?.suggestions?.houses || []}
+                        placeholder="Type house name"
+                        className="flex-1"
                       />
-                      <datalist id="school-houses-list">
-                        {meta?.suggestions?.houses?.map((h) => (
-                          <option key={h} value={h} />
-                        ))}
-                      </datalist>
-                      <input
-                        type="text"
-                        list="house-role-list"
-                        placeholder="Role"
+                      <StyledCombobox
                         value={form.houseRole}
-                        onChange={(e) => handleChange("houseRole", e.target.value)}
-                        className="w-24 h-7.5 px-2 rounded-sm border border-slate-300 bg-white text-[11px] font-semibold text-slate-700"
+                        onChange={(val) => handleChange("houseRole", val)}
+                        options={["Member", "Captain", "Vice Captain", "Prefect"]}
+                        placeholder="Role"
+                        className="w-28"
                       />
-                      <datalist id="house-role-list">
-                        <option value="Member" />
-                        <option value="Captain" />
-                        <option value="Vice Captain" />
-                        <option value="Prefect" />
-                      </datalist>
                     </div>
                   </div>
 
@@ -1553,12 +1612,22 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                     <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
                       Optional / 6th Subject
                     </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. Computer Science, Music"
+                    <StyledCombobox
                       value={form.optionalSubject}
-                      onChange={(e) => handleChange("optionalSubject", e.target.value)}
-                      className="w-full h-7.5 px-2 rounded-sm border border-slate-300 bg-white text-slate-800"
+                      onChange={(val) => handleChange("optionalSubject", val)}
+                      options={[
+                        "Computer Science",
+                        "Information Technology",
+                        "Physical Education",
+                        "Music",
+                        "Fine Arts",
+                        "Home Science",
+                        "Sanskrit",
+                        "Economics",
+                        "Psychology",
+                      ]}
+                      placeholder="e.g. Computer Science, Music"
+                      bold={false}
                     />
                   </div>
 
@@ -1567,19 +1636,19 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                       2nd / 3rd Language
                     </label>
                     <div className="grid grid-cols-2 gap-1.5">
-                      <input
-                        type="text"
-                        placeholder="2nd Lang"
+                      <StyledCombobox
                         value={form.secondLanguage}
-                        onChange={(e) => handleChange("secondLanguage", e.target.value)}
-                        className="w-full h-7.5 px-2 rounded-sm border border-slate-300 bg-white text-slate-800"
+                        onChange={(val) => handleChange("secondLanguage", val)}
+                        options={["Hindi", "English", "Sanskrit", "Punjabi", "Urdu", "French"]}
+                        placeholder="2nd Lang"
+                        bold={false}
                       />
-                      <input
-                        type="text"
-                        placeholder="3rd Lang"
+                      <StyledCombobox
                         value={form.thirdLanguage}
-                        onChange={(e) => handleChange("thirdLanguage", e.target.value)}
-                        className="w-full h-7.5 px-2 rounded-sm border border-slate-300 bg-white text-slate-800"
+                        onChange={(val) => handleChange("thirdLanguage", val)}
+                        options={["Sanskrit", "Hindi", "Punjabi", "Urdu", "French", "German"]}
+                        placeholder="3rd Lang"
+                        bold={false}
                       />
                     </div>
                   </div>
@@ -1644,38 +1713,26 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                           <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
                             Area / Zone
                           </label>
-                          <input
-                            type="text"
-                            list="transport-areas-list"
-                            placeholder="Type area / sector"
+                          <StyledCombobox
                             value={form.transportArea}
-                            onChange={(e) => handleChange("transportArea", e.target.value)}
-                            className="w-full h-7.5 px-2 rounded-sm border border-slate-300 bg-white text-slate-800"
+                            onChange={(val) => handleChange("transportArea", val)}
+                            options={meta?.suggestions?.transportAreas || []}
+                            placeholder="Type area / sector"
+                            bold={false}
                           />
-                          <datalist id="transport-areas-list">
-                            {meta?.suggestions?.transportAreas?.map((a) => (
-                              <option key={a} value={a} />
-                            ))}
-                          </datalist>
                         </div>
 
                         <div>
                           <label className="block text-[11px] font-medium text-slate-700 mb-0.5">
                             Route Name / No.
                           </label>
-                          <input
-                            type="text"
-                            list="transport-routes-list"
-                            placeholder="Type route"
+                          <StyledCombobox
                             value={form.transportRoute}
-                            onChange={(e) => handleChange("transportRoute", e.target.value)}
-                            className="w-full h-7.5 px-2 rounded-sm border border-slate-300 bg-white text-slate-800"
+                            onChange={(val) => handleChange("transportRoute", val)}
+                            options={meta?.suggestions?.transportRoutes || []}
+                            placeholder="Type route"
+                            bold={false}
                           />
-                          <datalist id="transport-routes-list">
-                            {meta?.suggestions?.transportRoutes?.map((r) => (
-                              <option key={r} value={r} />
-                            ))}
-                          </datalist>
                         </div>
 
                         <div>
@@ -2056,20 +2113,13 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                   onChange={(e) => handleChange("emergencyContactPhone", e.target.value)}
                   className="w-full h-7.5 px-2 rounded-sm border border-slate-300"
                 />
-                <input
-                  type="text"
-                  list="guardian-rel-options"
-                  placeholder="Relationship (Father, Mother, Uncle...)"
+                <StyledCombobox
                   value={form.guardianRelation}
-                  onChange={(e) => handleChange("guardianRelation", e.target.value)}
-                  className="w-full h-7.5 px-2 rounded-sm border border-slate-300"
+                  onChange={(val) => handleChange("guardianRelation", val)}
+                  options={["Father", "Mother", "Local Guardian", "Grandparent"]}
+                  placeholder="Relationship (Father, Mother, Uncle...)"
+                  bold={false}
                 />
-                <datalist id="guardian-rel-options">
-                  <option value="Father" />
-                  <option value="Mother" />
-                  <option value="Local Guardian" />
-                  <option value="Grandparent" />
-                </datalist>
               </div>
             </div>
           </div>

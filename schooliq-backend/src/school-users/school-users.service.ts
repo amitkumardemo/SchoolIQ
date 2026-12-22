@@ -155,13 +155,19 @@ export class SchoolUsersService {
     const tenant = await this.prisma.tenant
       .findUnique({
         where: { id: params.tenantId },
-        select: { name: true },
+        select: { name: true, schoolCode: true },
       })
       .catch(() => null);
 
     const schoolName = tenant?.name || 'ANVAYROBO SchoolIQ';
-    const portalBase = (process.env.FRONTEND_URL || 'http://localhost:3000').replace(/\/+$/, '');
-    const loginUrl = `${portalBase}/login`;
+    const portalBase = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'https://schooliqcrm.srpskanhra.com'
+    ).replace(/\/+$/, '');
+    const loginUrl = tenant?.schoolCode
+      ? `${portalBase}/portal/${encodeURIComponent(tenant.schoolCode)}`
+      : portalBase;
 
     const moduleGuideRows = (params.modules.length > 0 ? params.modules : ['attendance', 'academics'])
       .map((key) => {
@@ -739,6 +745,24 @@ export class SchoolUsersService {
         isActive: updated.isActive,
       },
     };
+  }
+
+  async deleteMembership(
+    tenantId: string,
+    actor: JwtPayload,
+    membershipId: string
+  ) {
+    const existing = await this.prisma.tenantMembership.findFirst({
+      where: { id: membershipId, tenantId },
+    });
+    if (!existing) {
+      throw new NotFoundException('Staff member not found.');
+    }
+    if (existing.userId === actor.sub) {
+      throw new BadRequestException('You cannot delete your own active account.');
+    }
+    await this.prisma.tenantMembership.delete({ where: { id: existing.id } });
+    return { success: true };
   }
 }
 

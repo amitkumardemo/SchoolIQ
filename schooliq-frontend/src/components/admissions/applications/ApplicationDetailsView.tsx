@@ -21,6 +21,7 @@ import { Modal } from "@/components/ui/Modal";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { useToast } from "@/components/ui/Toast";
+import { launchFireworks } from "@/lib/celebrationFireworks";
 import { Application, ApplicationStatus } from "@/types/admissions";
 import {
   apiEnrollStudentFromApplication,
@@ -43,6 +44,7 @@ export const ApplicationDetailsView: React.FC = () => {
   const [rejectionReason, setRejectionReason] = useState("");
   const [showEnrollModal, setShowEnrollModal] = useState(false);
   const [sectionName, setSectionName] = useState("A");
+  const [availableSections, setAvailableSections] = useState<string[]>([]);
   const [rollNo, setRollNo] = useState("");
   const [actionBusy, setActionBusy] = useState(false);
 
@@ -66,6 +68,30 @@ export const ApplicationDetailsView: React.FC = () => {
     });
     return () => cancelAnimationFrame(raf);
   }, [loadApp]);
+
+  useEffect(() => {
+    if (!application?.appliedClass) return;
+    fetch("/api/academics/erp/bootstrap", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const classes: Array<{ name: string; sections?: Array<{ name: string }> }> = Array.isArray(
+          json?.classes
+        )
+          ? json.classes
+          : [];
+        const matched = classes.find(
+          (c) => c.name.trim().toLowerCase() === application.appliedClass.trim().toLowerCase()
+        );
+        const classSecs = matched?.sections?.map((s) => s.name).filter(Boolean) || [];
+        const allSecs = Array.from(
+          new Set(classes.flatMap((c) => (c.sections || []).map((s) => s.name)).filter(Boolean))
+        );
+        const list = classSecs.length > 0 ? classSecs : allSecs.length > 0 ? allSecs : ["A", "B", "C"];
+        setAvailableSections(list);
+        setSectionName(list[0]);
+      })
+      .catch(() => {});
+  }, [application?.appliedClass]);
 
   const handleApprove = async () => {
     if (!application) return;
@@ -116,6 +142,7 @@ export const ApplicationDetailsView: React.FC = () => {
     }
     window.dispatchEvent(new CustomEvent("schooliq_students_updated"));
     window.dispatchEvent(new CustomEvent("schooliq_applications_updated"));
+    launchFireworks();
     toast.success(
       "Enrolled into Student Master (SIS)",
       `${res.data.student.admissionNo} created with exact admission photo & guardians!`
@@ -425,9 +452,11 @@ export const ApplicationDetailsView: React.FC = () => {
             value={sectionName}
             onChange={(e) => setSectionName(e.target.value)}
           >
-            <option value="A">Section A</option>
-            <option value="B">Section B</option>
-            <option value="C">Section C</option>
+            {(availableSections.length > 0 ? availableSections : ["A", "B", "C"]).map((sec) => (
+              <option key={sec} value={sec}>
+                {sec}
+              </option>
+            ))}
           </Select>
           <Input
             label="Roll Number (Optional)"

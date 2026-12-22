@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 import { EnquiriesController } from './enquiries.controller.js';
+import { PublicEnquiriesController } from './public-enquiries.controller.js';
+import { PublicApplicationsController } from './public-applications.controller.js';
 import { EnquiriesService } from './enquiries.service.js';
 import { PipelineController } from './pipeline.controller.js';
 import { FollowUpsController } from './follow-ups.controller.js';
@@ -13,6 +15,8 @@ import { AdmissionsAnalyticsService } from './admissions-analytics.service.js';
   controllers: [
     AdmissionsAnalyticsController,
     EnquiriesController,
+    PublicEnquiriesController,
+    PublicApplicationsController,
     PipelineController,
     FollowUpsController,
     ApplicationsController,

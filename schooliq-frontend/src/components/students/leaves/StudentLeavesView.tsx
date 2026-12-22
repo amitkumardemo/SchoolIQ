@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { CalendarDays, Plus, CheckCircle2, XCircle, Loader2 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { StudentsNav } from "@/components/students/StudentsNav";
@@ -147,9 +148,8 @@ export const StudentLeavesView: React.FC = () => {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={6} className="py-10 text-center text-slate-500">
-                    <Loader2 className="h-5 w-5 animate-spin inline mr-2" />
-                    Loading student leaves...
+                  <td colSpan={6} className="py-6 text-center text-slate-500">
+                    <OrbitLoader size="sm" label="loading" />
                   </td>
                 </tr>
               ) : leaves.length === 0 ? (

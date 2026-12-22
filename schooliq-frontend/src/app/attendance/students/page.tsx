@@ -16,6 +16,7 @@ import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { AttendanceNav } from "@/components/attendance/AttendanceNav";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { Button } from "@/components/ui/Button";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { useToast } from "@/components/ui/Toast";
@@ -262,15 +263,12 @@ export default function AttendancePage() {
         {/* Controls Bar */}
         <Card className="p-3 sm:p-4">
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2">
-              <Calendar className="h-4 w-4 text-slate-500 shrink-0" />
-              <input
-                type="date"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                className="w-full bg-transparent text-xs font-semibold text-slate-800 focus:outline-none"
-              />
-            </div>
+            <input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-full h-9 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900/70 px-3 text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none [color-scheme:light] dark:[color-scheme:dark]"
+            />
 
             <CustomSelect
               value={selectedSectionId}
@@ -358,8 +356,8 @@ export default function AttendancePage() {
 
         {/* Student Roster */}
         {loading ? (
-          <Card className="p-8 text-center text-xs text-slate-500">
-            Loading class roster...
+          <Card className="p-6 text-center">
+            <OrbitLoader size="sm" label="loading" />
           </Card>
         ) : filteredRoster.length === 0 ? (
           <Card className="p-8 text-center space-y-2">

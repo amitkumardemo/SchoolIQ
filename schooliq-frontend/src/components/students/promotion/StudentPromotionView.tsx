@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowUpRight, CheckCircle2, Loader2, Users } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardContent } from "@/components/ui/Card";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { Button } from "@/components/ui/Button";
 import { StudentsNav } from "../StudentsNav";
 import { useToast } from "@/components/ui/Toast";
@@ -259,9 +260,8 @@ export const StudentPromotionView: React.FC = () => {
             <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={5} className="py-10 text-center text-slate-500">
-                    <Loader2 className="h-5 w-5 animate-spin inline mr-2" />
-                    Loading students from backend...
+                  <td colSpan={5} className="py-6 text-center text-slate-500">
+                    <OrbitLoader size="sm" label="loading" />
                   </td>
                 </tr>
               ) : filtered.length === 0 ? (

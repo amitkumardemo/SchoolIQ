@@ -3,7 +3,8 @@
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Search, Command, ShieldCheck, School, Sun, Moon, Smartphone } from "lucide-react";
+import { Menu, Search, Command, ShieldCheck, School, Sun, Moon, Smartphone, Volume2, VolumeX } from "lucide-react";
+import { isSoundEnabled, setSoundEnabled, playActionTone } from "@/lib/voiceFeedback";
 import { GlobalSearch } from "./GlobalSearch";
 import { NotificationDropdown } from "./NotificationDropdown";
 import { ProfileDropdown } from "./ProfileDropdown";
@@ -27,7 +28,15 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   const { resolvedTheme, toggleTheme } = useTheme();
   const [showSearchModal, setShowSearchModal] = useState(false);
   const [showDownloadAppModal, setShowDownloadAppModal] = useState(false);
+  const [soundOn, setSoundOn] = useState(true);
   const [activeSession, setActiveSession] = useState<AuthSession | null>(null);
+
+  useEffect(() => {
+    setSoundOn(isSoundEnabled());
+    const onToggle = () => setSoundOn(isSoundEnabled());
+    window.addEventListener("schooliq_sound_toggled", onToggle);
+    return () => window.removeEventListener("schooliq_sound_toggled", onToggle);
+  }, []);
 
   const isMasterAdminRoute = pathname.startsWith("/master-admin");
 
@@ -154,6 +163,26 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               <span className="hidden xl:inline">Download App</span>
             </button>
           ) : null}
+
+          {/* Voice & Sound Feedback Toggle */}
+          <button
+            type="button"
+            onClick={() => {
+              const next = !soundOn;
+              setSoundEnabled(next);
+              setSoundOn(next);
+              if (next) playActionTone("success");
+            }}
+            aria-label={soundOn ? "Mute Voice & Sound Alerts" : "Enable Voice & Sound Alerts"}
+            title={soundOn ? "Voice & Sound: On" : "Voice & Sound: Muted"}
+            className="flex h-8.5 w-8.5 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+          >
+            {soundOn ? (
+              <Volume2 className="h-4.5 w-4.5 text-indigo-600 dark:text-indigo-400" />
+            ) : (
+              <VolumeX className="h-4.5 w-4.5 text-slate-400" />
+            )}
+          </button>
 
           {/* Quick Theme Switcher (Light / Dark) */}
           <button

@@ -10,10 +10,16 @@ import {
   Loader2,
   Save,
   Search,
+  Plus,
+  Pencil,
+  X,
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
+import { Modal } from "@/components/ui/Modal";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
+import { ExportToolbar } from "@/components/academics/AcademicsErpShared";
 import { FeesErpNav } from "./FeesErpNav";
 import { useToast } from "@/components/ui/Toast";
 import { cn } from "@/lib/utils";
@@ -88,17 +94,44 @@ export const FeesConfigureView: React.FC = () => {
   const [dbClasses, setDbClasses] = useState<string[]>([]);
 
   // Head Form
+  const [editingHeadId, setEditingHeadId] = useState<string | null>(null);
   const [headName, setHeadName] = useState("");
   const [groupName, setGroupName] = useState("TUITION FEE");
   const [headFreq, setHeadFreq] = useState("MONTHLY");
   const [accountName, setAccountName] = useState("TUITION FEE");
   const [headMonths, setHeadMonths] = useState<string[]>(MONTHS);
 
+  // Dynamic Dropdown Lists + Quick Add Modal
+  const [groupOptions, setGroupOptions] = useState<string[]>([
+    "TUITION FEE",
+    "ADMISSION FEE",
+    "Miscellaneous",
+    "Transport Fee",
+    "Examination Fee",
+    "Academic Fee",
+  ]);
+  const [accountOptions, setAccountOptions] = useState<string[]>([
+    "TUITION FEE",
+    "ADMISSION FEE",
+    "EXAMINATION FEE",
+    "DIARY & ID CARD",
+  ]);
+  const [categoryOptions, setCategoryOptions] = useState<string[]>([
+    "NA",
+    "GENERAL",
+    "BPL",
+    "SIBLING",
+    "SPORTS",
+  ]);
+  const [quickAddType, setQuickAddType] = useState<"group" | "account" | "category" | null>(null);
+  const [quickAddVal, setQuickAddVal] = useState("");
+
   // Frequency Form
   const [freqName, setFreqName] = useState("");
   const [freqMonths, setFreqMonths] = useState<string[]>([]);
 
   // Plan Form
+  const [editingPlanId, setEditingPlanId] = useState<string | null>(null);
   const [planHead, setPlanHead] = useState("");
   const [planClasses, setPlanClasses] = useState<string[]>([]);
   const [planDueDate, setPlanDueDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -144,6 +177,7 @@ export const FeesConfigureView: React.FC = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: editingHeadId || undefined,
           name: headName,
           groupName,
           frequency: headFreq,
@@ -152,7 +186,13 @@ export const FeesConfigureView: React.FC = () => {
         }),
       });
       if (!res.ok) throw new Error("Failed");
-      toast({ title: `Fee Head "${headName.toUpperCase()}" saved!`, variant: "success" });
+      toast({
+        title: editingHeadId
+          ? `Fee Head "${headName.toUpperCase()}" updated!`
+          : `Fee Head "${headName.toUpperCase()}" saved!`,
+        variant: "success",
+      });
+      setEditingHeadId(null);
       setHeadName("");
       await loadBootstrap();
     } catch {
@@ -217,6 +257,7 @@ export const FeesConfigureView: React.FC = () => {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          id: editingPlanId || undefined,
           headName: planHead,
           classes: planClasses,
           dueDate: planDueDate,
@@ -225,7 +266,8 @@ export const FeesConfigureView: React.FC = () => {
         }),
       });
       if (!res.ok) throw new Error("Failed");
-      toast({ title: "Fee Plan saved!", variant: "success" });
+      toast({ title: editingPlanId ? "Fee Plan updated!" : "Fee Plan saved!", variant: "success" });
+      setEditingPlanId(null);
       setPlanValue("");
       setPlanClasses([]);
       await loadBootstrap();
@@ -289,9 +331,8 @@ export const FeesConfigureView: React.FC = () => {
       </div>
 
       {isLoading ? (
-        <Card className="p-12 text-center text-slate-500">
-          <Loader2 className="h-5 w-5 animate-spin inline mr-2" />
-          Loading Fees Configuration...
+        <Card className="p-8 text-center">
+          <OrbitLoader size="sm" label="loading" />
         </Card>
       ) : (
         <>
@@ -314,17 +355,30 @@ export const FeesConfigureView: React.FC = () => {
                     </div>
                     <div>
                       <label className="block font-semibold mb-1">Group Name *</label>
-                      <select
-                        value={groupName}
-                        onChange={(e) => setGroupName(e.target.value)}
-                        className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                      >
-                        <option value="TUITION FEE">TUITION FEE</option>
-                        <option value="ADMISSION FEE">ADMISSION FEE</option>
-                        <option value="EXAMINATION FEE">EXAMINATION FEE</option>
-                        <option value="TRANSPORT FEE">TRANSPORT FEE</option>
-                        <option value="MISCELLANEOUS">MISCELLANEOUS</option>
-                      </select>
+                      <div className="flex gap-1.5">
+                        <select
+                          value={groupName}
+                          onChange={(e) => setGroupName(e.target.value)}
+                          className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        >
+                          {groupOptions.map((g) => (
+                            <option key={g} value={g}>
+                              {g}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickAddVal("");
+                            setQuickAddType("group");
+                          }}
+                          title="Add Group"
+                          className="px-2.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <div>
                       <label className="block font-semibold mb-1">Frequency *</label>
@@ -342,12 +396,30 @@ export const FeesConfigureView: React.FC = () => {
                     </div>
                     <div>
                       <label className="block font-semibold mb-1">Account Name *</label>
-                      <input
-                        type="text"
-                        value={accountName}
-                        onChange={(e) => setAccountName(e.target.value)}
-                        className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                      />
+                      <div className="flex gap-1.5">
+                        <select
+                          value={accountName}
+                          onChange={(e) => setAccountName(e.target.value)}
+                          className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                        >
+                          {accountOptions.map((a) => (
+                            <option key={a} value={a}>
+                              {a}
+                            </option>
+                          ))}
+                        </select>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setQuickAddVal("");
+                            setQuickAddType("account");
+                          }}
+                          title="Add Account"
+                          className="px-2.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   </div>
 
@@ -445,15 +517,31 @@ export const FeesConfigureView: React.FC = () => {
                                 {h.months.includes(m) ? (
                                   <Check className="h-3.5 w-3.5 text-emerald-600 inline" />
                                 ) : (
-                                  <span className="text-slate-300">-</span>
+                                  <X className="h-3.5 w-3.5 text-rose-500 inline" />
                                 )}
                               </td>
                             ))}
-                            <td className="py-2.5 px-3 text-right">
+                            <td className="py-2.5 px-3 text-right space-x-1">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingHeadId(h.id);
+                                  setHeadName(h.name);
+                                  setGroupName(h.groupName);
+                                  setHeadFreq(h.frequency);
+                                  setAccountName(h.accountName);
+                                  setHeadMonths(h.months);
+                                }}
+                                title="Edit Fees Head"
+                                className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100"
+                              >
+                                <Pencil className="h-3.5 w-3.5" />
+                              </button>
                               <button
                                 type="button"
                                 onClick={() => void handleDeleteHead(h.id)}
-                                className="p-1 text-slate-400 hover:text-rose-600"
+                                title="Delete Fees Head"
+                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
                               </button>
@@ -550,38 +638,57 @@ export const FeesConfigureView: React.FC = () => {
 
           {/* TAB 3: FEES PLAN */}
           {activeTab === "plan" && (
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-              <Card>
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+              <Card className="lg:col-span-4">
                 <CardContent className="p-4 space-y-3">
-                  <p className="font-bold text-sm">Add Fees Plan</p>
-                  <div>
-                    <label className="block font-semibold mb-1">Fees Heading *</label>
-                    <select
-                      value={planHead}
-                      onChange={(e) => setPlanHead(e.target.value)}
-                      className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                    >
-                      <option value="">Select Heading</option>
-                      {heads.map((h) => (
-                        <option key={h.id} value={h.name}>
-                          {h.name}
-                        </option>
-                      ))}
-                    </select>
+                  <div className="flex items-center justify-between">
+                    <p className="font-bold text-sm">Add Fees Plan</p>
+                    <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[10px] font-bold">
+                      Session: 2026-2027
+                    </span>
                   </div>
                   <div>
-                    <label className="block font-semibold mb-1">Classes *</label>
-                    <div className="flex flex-wrap gap-1">
+                    <label className="block font-semibold uppercase text-[11px] mb-1">
+                      Fees Heading *
+                    </label>
+                    <div className="flex gap-1.5">
+                      <select
+                        value={planHead}
+                        onChange={(e) => setPlanHead(e.target.value)}
+                        className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                      >
+                        <option value="">Select Heading</option>
+                        {heads.map((h) => (
+                          <option key={h.id} value={h.name}>
+                            {h.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab("head")}
+                        title="Create New Fees Heading"
+                        className="px-2.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold uppercase text-[11px] mb-1">
+                      Class *
+                    </label>
+                    <div className="flex flex-wrap gap-1.5 p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40">
                       {allClasses.map((c) => (
                         <button
                           key={c}
                           type="button"
                           onClick={() => toggleMonth(planClasses, setPlanClasses, c)}
                           className={cn(
-                            "px-2 py-0.5 rounded border text-[10px] font-semibold",
+                            "px-2.5 py-1 rounded-md border text-[10px] font-semibold",
                             planClasses.includes(c)
                               ? "bg-blue-600 text-white border-blue-600"
-                              : "border-slate-200 dark:border-slate-700"
+                              : "bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700"
                           )}
                         >
                           {c}
@@ -589,26 +696,57 @@ export const FeesConfigureView: React.FC = () => {
                       ))}
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-2">
-                    <div>
-                      <label className="block font-semibold mb-1">Due Date</label>
-                      <input
-                        type="date"
-                        value={planDueDate}
-                        onChange={(e) => setPlanDueDate(e.target.value)}
+                  <div>
+                    <label className="block font-semibold uppercase text-[11px] mb-1">
+                      Due Date
+                    </label>
+                    <input
+                      type="date"
+                      value={planDueDate}
+                      onChange={(e) => setPlanDueDate(e.target.value)}
+                      className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
+                  </div>
+                  <div>
+                    <label className="block font-semibold uppercase text-[11px] mb-1">
+                      Category
+                    </label>
+                    <div className="flex gap-1.5">
+                      <select
+                        value={planCategory}
+                        onChange={(e) => setPlanCategory(e.target.value)}
                         className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                      />
+                      >
+                        {categoryOptions.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat === "NA" ? "Select Category (NA)" : cat}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickAddVal("");
+                          setQuickAddType("category");
+                        }}
+                        title="Add Category"
+                        className="px-2.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                      </button>
                     </div>
-                    <div>
-                      <label className="block font-semibold mb-1">Fees Value (₹) *</label>
-                      <input
-                        type="number"
-                        value={planValue}
-                        onChange={(e) => setPlanValue(e.target.value)}
-                        placeholder="e.g. 2500"
-                        className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
-                      />
-                    </div>
+                  </div>
+                  <div>
+                    <label className="block font-semibold uppercase text-[11px] mb-1">
+                      Fees Value (₹) *
+                    </label>
+                    <input
+                      type="number"
+                      value={planValue}
+                      onChange={(e) => setPlanValue(e.target.value)}
+                      placeholder="e.g., 500.00"
+                      className="w-full p-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                    />
                   </div>
                   <Button
                     className="w-full"
@@ -621,54 +759,176 @@ export const FeesConfigureView: React.FC = () => {
                 </CardContent>
               </Card>
 
-              <Card className="lg:col-span-2 overflow-hidden">
-                <table className="w-full text-left border-collapse">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-900/60 border-b text-[10px] font-bold uppercase text-slate-500">
-                      <th className="py-3 px-4">Fees Head</th>
-                      <th className="py-3 px-4">Classes</th>
-                      <th className="py-3 px-4">Value</th>
-                      <th className="py-3 px-4">Due Date</th>
-                      <th className="py-3 px-4 text-right">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
-                    {plans.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="py-10 text-center text-slate-400">
-                          No fee plans configured yet.
-                        </td>
+              <Card className="lg:col-span-8 overflow-hidden">
+                <div className="p-4 border-b border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-sm">Fees Plans List</span>
+                    <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-bold">
+                      2026-2027 ({plans.length} Plans)
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="relative">
+                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                      <input
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder="Search plans..."
+                        className="h-8 pl-8 pr-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-xs"
+                      />
+                    </div>
+                    <ExportToolbar
+                      filename="fees-plans"
+                      headers={["Fees Head", "Classes", "Categories", "Value", "Due Date"]}
+                      rows={plans.map((p) => [
+                        p.headName,
+                        p.classes.join(", ") || "All",
+                        p.category || "NA",
+                        String(p.value || 0),
+                        p.dueDate,
+                      ])}
+                    />
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-slate-50 dark:bg-slate-900/60 border-b text-[10px] font-bold uppercase text-slate-500">
+                        <th className="py-3 px-4">Fees Head</th>
+                        <th className="py-3 px-4">Classes</th>
+                        <th className="py-3 px-4">Categories</th>
+                        <th className="py-3 px-4">Value</th>
+                        <th className="py-3 px-4">Due Date</th>
+                        <th className="py-3 px-4 text-right">Action</th>
                       </tr>
-                    ) : (
-                      plans.map((p) => (
-                        <tr key={p.id}>
-                          <td className="py-3 px-4 font-bold">{p.headName}</td>
-                          <td className="py-3 px-4">
-                            {p.classes.length > 0 ? p.classes.join(", ") : "All"}
-                          </td>
-                          <td className="py-3 px-4 font-bold text-emerald-600">
-                            ₹{Number(p.value || 0).toLocaleString("en-IN")}
-                          </td>
-                          <td className="py-3 px-4 font-mono">{p.dueDate}</td>
-                          <td className="py-3 px-4 text-right">
-                            <button
-                              type="button"
-                              onClick={() => void handleDeletePlan(p.id)}
-                              className="p-1 text-slate-400 hover:text-rose-600"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
+                      {plans.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="py-10 text-center text-slate-400">
+                            No fee plans configured yet.
                           </td>
                         </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
+                      ) : (
+                        plans
+                          .filter(
+                            (p) =>
+                              !search.trim() ||
+                              p.headName.toLowerCase().includes(search.toLowerCase()) ||
+                              p.classes.join(" ").toLowerCase().includes(search.toLowerCase())
+                          )
+                          .map((p) => (
+                            <tr key={p.id}>
+                              <td className="py-3 px-4 font-bold">{p.headName}</td>
+                              <td className="py-3 px-4">
+                                <div className="flex flex-wrap gap-1">
+                                  {(p.classes.length > 0 ? p.classes : ["All"]).map((c) => (
+                                    <span
+                                      key={c}
+                                      className="px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900 text-[10px] font-semibold"
+                                    >
+                                      {c}
+                                    </span>
+                                  ))}
+                                </div>
+                              </td>
+                              <td className="py-3 px-4 text-slate-500 font-medium">
+                                {p.category || "NA"}
+                              </td>
+                              <td className="py-3 px-4 font-bold text-emerald-600">
+                                {Number(p.value || 0).toFixed(2)}
+                              </td>
+                              <td className="py-3 px-4">
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-slate-200 dark:border-slate-700 text-[10px] font-mono">
+                                  {p.dueDate}
+                                </span>
+                              </td>
+                              <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingPlanId(p.id);
+                                    setPlanHead(p.headName);
+                                    setPlanClasses(p.classes);
+                                    setPlanCategory(p.category || "NA");
+                                    setPlanDueDate(p.dueDate);
+                                    setPlanValue(String(p.value || ""));
+                                  }}
+                                  title="Edit Plan"
+                                  className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeletePlan(p.id)}
+                                  title="Delete Plan"
+                                  className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </td>
+                            </tr>
+                          ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
               </Card>
             </div>
           )}
         </>
       )}
+
+      <Modal
+        isOpen={Boolean(quickAddType)}
+        onClose={() => setQuickAddType(null)}
+        title={
+          quickAddType === "group"
+            ? "Add Fee Group"
+            : quickAddType === "account"
+            ? "Add Bank / Ledger Account"
+            : "Add Fee Category"
+        }
+        size="sm"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            const val = quickAddVal.trim();
+            if (!val) return;
+            if (quickAddType === "group") {
+              setGroupOptions((prev) => (prev.includes(val) ? prev : [...prev, val]));
+              setGroupName(val);
+            } else if (quickAddType === "account") {
+              setAccountOptions((prev) => (prev.includes(val) ? prev : [...prev, val]));
+              setAccountName(val);
+            } else if (quickAddType === "category") {
+              setCategoryOptions((prev) => (prev.includes(val) ? prev : [...prev, val]));
+              setPlanCategory(val);
+            }
+            setQuickAddType(null);
+          }}
+          className="space-y-3 text-xs"
+        >
+          <input
+            autoFocus
+            required
+            value={quickAddVal}
+            onChange={(e) => setQuickAddVal(e.target.value)}
+            placeholder="Enter name..."
+            className="w-full p-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900"
+          />
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setQuickAddType(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm">
+              Add
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 };

@@ -338,7 +338,7 @@ body {
   :is(.text-slate-600, .text-slate-500, .text-gray-600, .text-gray-500):where(html.dark main :not(.no-dark-surface):not(.no-dark-surface *)) {
     color: #94A3B8;
   }
-  :where(html.dark main :not(.no-dark-surface):not(.no-dark-surface *)) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  :where(html.dark main :not(.no-dark-surface):not(.no-dark-surface *)) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not(.bg-transparent),
   :where(html.dark main :not(.no-dark-surface):not(.no-dark-surface *)) select,
   :where(html.dark main :not(.no-dark-surface):not(.no-dark-surface *)) textarea {
     color-scheme: dark;

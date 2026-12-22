@@ -41,7 +41,8 @@ function splitFullName(fullName: string): { firstName: string; lastName: string 
 
 function sanitizeMediaUrl(url?: string | null): string | null {
   const clean = (url || '').trim();
-  if (!clean || clean.startsWith('data:')) return null;
+  if (!clean) return null;
+  if (clean.startsWith('data:') && !clean.startsWith('data:image/')) return null;
   return clean;
 }
 

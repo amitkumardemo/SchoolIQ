@@ -56,7 +56,7 @@ export const StaffIdCardPair: React.FC<StaffIdCardPairProps> = ({
   const accent = template === "navy-gold" ? "#F9B515" : "#E5A45C";
 
   return (
-    <div className="flex flex-col sm:flex-row items-center justify-center gap-6 print:flex-row print:gap-4 print:break-inside-avoid">
+    <div className="no-dark-surface flex flex-col sm:flex-row items-center justify-center gap-6 print:flex-row print:gap-4 print:break-inside-avoid">
       {/* FRONT CARD */}
       <div className="relative w-[250px] h-[425px] bg-white rounded-xl border border-slate-200 shadow-lg overflow-hidden select-none shrink-0 print:shadow-none">
         <svg

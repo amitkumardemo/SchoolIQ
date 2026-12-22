@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useMemo, useState } from "react";
 import {
   BarChart,
   Bar,
@@ -10,20 +10,51 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from "recharts";
-import { ReceiptText, ChevronDown, Coins } from "lucide-react";
+import { ReceiptText, Coins } from "lucide-react";
 import { FeeCollectionDataPoint } from "@/types/dashboard";
 
 interface FeeCollectionChartProps {
   data: FeeCollectionDataPoint[];
 }
 
+const PERIOD_OPTIONS = [
+  "This Month",
+  "Last 3 Months",
+  "Last 6 Months",
+  "Full Session",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+  "Jan",
+  "Feb",
+  "Mar",
+];
+
 export const FeeCollectionChart: React.FC<FeeCollectionChartProps> = ({
   data,
 }) => {
+  const [period, setPeriod] = useState("This Month");
+
+  const filteredData = useMemo(() => {
+    if (!data || data.length === 0) return [];
+    if (period === "This Month") return data.slice(-1);
+    if (period === "Last 3 Months") return data.slice(-3);
+    if (period === "Last 6 Months") return data.slice(-6);
+    if (period === "Full Session") return data;
+    return data.filter((d) =>
+      String(d.period || "").toLowerCase().startsWith(period.toLowerCase())
+    );
+  }, [data, period]);
+
   const hasData =
-    data &&
-    data.length > 0 &&
-    data.some((d) => (d.collected || 0) > 0 || (d.pending || 0) > 0);
+    filteredData.length > 0 &&
+    filteredData.some((d) => (d.collected || 0) > 0 || (d.pending || 0) > 0);
 
   return (
     <div className="relative flex flex-col justify-between rounded-2xl bg-white p-5 border border-slate-100 shadow-[0_4px_16px_rgba(15,23,42,0.03)] h-full">
@@ -38,11 +69,19 @@ export const FeeCollectionChart: React.FC<FeeCollectionChartProps> = ({
           </h3>
         </div>
 
-        {/* Dropdown Pill */}
-        <button className="flex items-center gap-1.5 rounded-lg border border-slate-200/80 px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:bg-slate-50">
-          <span>This Month</span>
-          <ChevronDown className="h-3 w-3 text-slate-400" />
-        </button>
+        {/* Month / Period Dropdown */}
+        <select
+          value={period}
+          onChange={(e) => setPeriod(e.target.value)}
+          aria-label="Select fee collection period"
+          className="h-7 rounded-lg border border-slate-200/80 dark:border-slate-700 bg-white dark:bg-[#0B1222] px-2.5 text-[11px] font-semibold text-slate-600 dark:text-slate-200 focus:outline-none"
+        >
+          {PERIOD_OPTIONS.map((opt) => (
+            <option key={opt} value={opt}>
+              {opt}
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Legend */}

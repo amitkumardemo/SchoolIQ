@@ -236,7 +236,7 @@ export const PrincipalDashboardView: React.FC = () => {
             | "up"
             | "down"
             | "neutral",
-          iconName: "Coins",
+          iconName: "IndianRupee",
           accentColor: "#D97706",
           waveColors: ["#FDE68A", "#FCD34D", "#F59E0B"] as [
             string,

@@ -1,15 +1,15 @@
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { FeeStructureListView } from "@/components/finance/structure/FeeStructureListView";
+import { PaymentPlanMasterView } from "@/components/finance/PaymentPlanMasterView";
 
 export const metadata = {
-  title: "Fee Management — SchoolIQ",
-  description: "Fee structures, fee heads, installment schedules, and policy rules.",
+  title: "Payment Plan Master — SchoolIQ",
+  description: "Monitor and manage all active student payment installment plans.",
 };
 
 export default function FeeManagementPage() {
   return (
     <DashboardLayout>
-      <FeeStructureListView />
+      <PaymentPlanMasterView />
     </DashboardLayout>
   );
 }

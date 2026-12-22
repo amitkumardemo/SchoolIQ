@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { StaffNav } from "@/components/staff/StaffNav";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -330,9 +331,8 @@ export const StaffDocumentsView: React.FC = () => {
               <tbody className="divide-y divide-slate-200 dark:divide-slate-800">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={6} className="py-10 text-center text-slate-500">
-                      <Loader2 className="h-5 w-5 animate-spin inline mr-2" />
-                      Loading staff documents from backend...
+                    <td colSpan={6} className="py-6 text-center text-slate-500">
+                      <OrbitLoader size="sm" label="loading" />
                     </td>
                   </tr>
                 ) : filteredDocs.length === 0 ? (
@@ -376,8 +376,8 @@ export const StaffDocumentsView: React.FC = () => {
                             doc.status === "Verified"
                               ? "success"
                               : doc.status === "Pending Verification"
-                              ? "warning"
-                              : "error"
+                                ? "warning"
+                                : "error"
                           }
                           label={doc.status}
                         />

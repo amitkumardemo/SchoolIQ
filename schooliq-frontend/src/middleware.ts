@@ -16,6 +16,15 @@ function isPublicPortalPath(pathname: string): boolean {
   return pathname === "/portal" || pathname.startsWith("/portal/");
 }
 
+function isPublicEnquiryPath(pathname: string): boolean {
+  return (
+    pathname === "/enquiry" ||
+    pathname.startsWith("/enquiry/") ||
+    pathname === "/admission" ||
+    pathname.startsWith("/admission/")
+  );
+}
+
 function isStaticAsset(pathname: string): boolean {
   return (
     pathname.startsWith("/_next") ||
@@ -57,6 +66,10 @@ export async function middleware(req: NextRequest) {
   const isMasterAdminRoute = pathname.startsWith("/master-admin");
   const isMasterLogin = pathname === "/master-admin/login";
   const isPortalEntry = isPublicPortalPath(pathname);
+
+  if (isPublicEnquiryPath(pathname)) {
+    return NextResponse.next();
+  }
 
   if (PUBLIC_PATHS.has(pathname) || isPortalEntry) {
     if (session) {

@@ -213,39 +213,70 @@ export class AcademicsService {
   // -----------------------------------------------------------------------
 
   async listClasses(tenantId: string, academicSessionId?: string) {
-    const classes = await this.prisma.class.findMany({
-      where: {
-        tenantId,
-        ...(academicSessionId ? { academicSessionId } : {}),
-      },
-      orderBy: [{ numericGrade: 'asc' }, { name: 'asc' }],
-      include: {
-        branch: { select: { id: true, name: true, code: true } },
-        academicSession: { select: { id: true, name: true, isCurrent: true } },
-        sections: {
-          orderBy: { name: 'asc' },
-          include: {
-            classTeacher: {
-              select: {
-                id: true,
-                role: true,
-                designation: true,
-                user: { select: { id: true, name: true, email: true } },
+    const [tenant, classes] = await Promise.all([
+      this.prisma.tenant.findUnique({
+        where: { id: tenantId },
+        select: { systemSettings: true },
+      }),
+      this.prisma.class.findMany({
+        where: {
+          tenantId,
+          ...(academicSessionId ? { academicSessionId } : {}),
+        },
+        orderBy: [{ numericGrade: 'asc' }, { name: 'asc' }],
+        include: {
+          branch: { select: { id: true, name: true, code: true } },
+          academicSession: { select: { id: true, name: true, isCurrent: true } },
+          sections: {
+            orderBy: { name: 'asc' },
+            include: {
+              classTeacher: {
+                select: {
+                  id: true,
+                  role: true,
+                  designation: true,
+                  user: { select: { id: true, name: true, email: true } },
+                },
               },
-            },
-            _count: {
-              select: {
-                students: { where: { status: 'ACTIVE', recordType: 'REGULAR' } },
+              _count: {
+                select: {
+                  students: { where: { status: 'ACTIVE', recordType: 'REGULAR' } },
+                },
               },
             },
           },
         },
-      },
-    });
+      }),
+    ]);
+
+    const settings =
+      tenant?.systemSettings && typeof tenant.systemSettings === 'object'
+        ? (tenant.systemSettings as Record<string, any>)
+        : {};
+    const erp =
+      settings.academicsErp && typeof settings.academicsErp === 'object'
+        ? (settings.academicsErp as Record<string, any>)
+        : {};
+    const deletedClassIds = new Set<string>(
+      Array.isArray(erp.deletedClasses)
+        ? erp.deletedClasses.map((d: any) => String(d?.id || ''))
+        : []
+    );
+    const hiddenSectionIds = new Set<string>(
+      Array.isArray(erp.hiddenSectionIds) ? erp.hiddenSectionIds.map(String) : []
+    );
+
+    const visibleClasses = classes
+      .filter((c) => !deletedClassIds.has(c.id))
+      .map((c) => ({
+        ...c,
+        sections: c.sections.filter((s) => !hiddenSectionIds.has(s.id)),
+      }))
+      .filter((c) => c.sections.length > 0);
 
     return {
       success: true,
-      classes: classes.map((c) => ({
+      classes: visibleClasses.map((c) => ({
         id: c.id,
         name: c.name,
         numericGrade: c.numericGrade,

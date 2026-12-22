@@ -14,6 +14,7 @@ import {
   Loader2,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { Card, CardContent } from "@/components/ui/Card";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
@@ -258,7 +259,7 @@ export const StaffAttendanceView: React.FC = () => {
           <Button
             href="/staff/attendance/qr"
             size="sm"
-            className="bg-white hover:bg-slate-100 text-[#1E1B4B] font-bold border-0"
+            className="no-dark-surface !bg-white hover:!bg-slate-100 !text-[#1E1B4B] font-bold border-0"
             leftIcon={<QrCode className="h-3.5 w-3.5" />}
           >
             QR Scan
@@ -463,11 +464,8 @@ export const StaffAttendanceView: React.FC = () => {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {isLoading ? (
                 <tr>
-                  <td colSpan={8} className="py-12 text-center text-slate-400">
-                    <div className="inline-flex items-center gap-2">
-                      <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" />
-                      Loading staff attendance...
-                    </div>
+                  <td colSpan={8} className="py-8 text-center text-slate-400">
+                    <OrbitLoader size="sm" label="loading" />
                   </td>
                 </tr>
               ) : filteredStaff.length === 0 ? (

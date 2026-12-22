@@ -11,6 +11,7 @@ export interface FeesErpState {
   discounts: Array<Record<string, any>>;
   carryForwards: Array<Record<string, any>>;
   approvals: Array<Record<string, any>>;
+  subscriptions?: Array<Record<string, any>>;
 }
 
 const DEFAULT_FREQUENCIES = [
@@ -52,6 +53,7 @@ export class FeesErpService {
       discounts: Array.isArray(raw.discounts) ? raw.discounts : [],
       carryForwards: Array.isArray(raw.carryForwards) ? raw.carryForwards : [],
       approvals: Array.isArray(raw.approvals) ? raw.approvals : [],
+      subscriptions: Array.isArray(raw.subscriptions) ? raw.subscriptions : [],
     };
     return { settings, state };
   }
@@ -205,11 +207,26 @@ export class FeesErpService {
   async assignFees(
     tenantId: string,
     actorName: string,
-    body: { planId?: string; studentIds?: string[]; month?: string }
+    body: {
+      planId?: string;
+      planIds?: string[];
+      extraHead?: string;
+      extraAmount?: number;
+      studentIds?: string[];
+      month?: string;
+    }
   ) {
     const { settings, state } = await this.getState(tenantId);
-    const plan = state.plans.find((p) => p.id === body?.planId);
-    if (!plan) throw new NotFoundException('Fee Plan not found.');
+    const planIds = Array.isArray(body?.planIds)
+      ? body.planIds
+      : body?.planId
+        ? [body.planId]
+        : [];
+    const selectedPlans = state.plans.filter((p) => planIds.includes(p.id));
+    const isExtra = Boolean(body?.extraHead && Number(body?.extraAmount || 0) > 0);
+    if (selectedPlans.length === 0 && !isExtra) {
+      throw new NotFoundException('Fee Plan or Extra Fee not provided.');
+    }
 
     const targetIds = Array.isArray(body?.studentIds) ? body.studentIds : [];
     const students = await this.prisma.student.findMany({
@@ -230,28 +247,47 @@ export class FeesErpService {
 
     for (const s of students) {
       const clsName = s.section?.class?.name || '';
-      if (
-        targetIds.length === 0 &&
-        Array.isArray(plan.classes) &&
-        plan.classes.length > 0 &&
-        !plan.classes.includes(clsName)
-      ) {
-        continue;
+      if (isExtra) {
+        ledger.unshift({
+          id: `fee-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          studentId: s.id,
+          admissionNo: s.admissionNo,
+          studentName: `${s.firstName} ${s.lastName}`.trim(),
+          className: `${clsName} - ${s.section?.name || ''}`,
+          month,
+          title: String(body.extraHead).trim(),
+          amount: Number(body.extraAmount || 0),
+          dueDate: new Date().toISOString().slice(0, 10),
+          status: 'Pending',
+          createdBy: actorName,
+        });
+        assignedCount += 1;
+      } else {
+        for (const plan of selectedPlans) {
+          if (
+            targetIds.length === 0 &&
+            Array.isArray(plan.classes) &&
+            plan.classes.length > 0 &&
+            !plan.classes.includes(clsName)
+          ) {
+            continue;
+          }
+          ledger.unshift({
+            id: `fee-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+            studentId: s.id,
+            admissionNo: s.admissionNo,
+            studentName: `${s.firstName} ${s.lastName}`.trim(),
+            className: `${clsName} - ${s.section?.name || ''}`,
+            month,
+            title: plan.headName,
+            amount: Number(plan.value || 0),
+            dueDate: plan.dueDate || new Date().toISOString().slice(0, 10),
+            status: 'Pending',
+            createdBy: actorName,
+          });
+          assignedCount += 1;
+        }
       }
-      ledger.unshift({
-        id: `fee-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        studentId: s.id,
-        admissionNo: s.admissionNo,
-        studentName: `${s.firstName} ${s.lastName}`.trim(),
-        className: `${clsName} - ${s.section?.name || ''}`,
-        month,
-        title: plan.headName,
-        amount: Number(plan.value || 0),
-        dueDate: plan.dueDate || new Date().toISOString().slice(0, 10),
-        status: 'Pending',
-        createdBy: actorName,
-      });
-      assignedCount += 1;
     }
 
     await this.prisma.tenant.update({
@@ -265,6 +301,42 @@ export class FeesErpService {
     });
 
     return { success: true, assignedCount };
+  }
+
+  async unassignFees(
+    tenantId: string,
+    body: { studentIds?: string[]; headNames?: string[] }
+  ) {
+    const targetIds = Array.isArray(body?.studentIds) ? body.studentIds : [];
+    const headNames = Array.isArray(body?.headNames) ? body.headNames : [];
+    const { settings } = await this.getState(tenantId);
+    const ledger: Array<Record<string, any>> = Array.isArray(settings.studentFeeLedger)
+      ? settings.studentFeeLedger
+      : [];
+
+    let removedCount = 0;
+    const nextLedger = ledger.filter((f) => {
+      if (f.status === 'Paid') return true;
+      const matchStudent = targetIds.length === 0 || targetIds.includes(f.studentId);
+      const matchHead = headNames.length === 0 || headNames.includes(f.title);
+      if (matchStudent && matchHead) {
+        removedCount += 1;
+        return false;
+      }
+      return true;
+    });
+
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: {
+        systemSettings: {
+          ...settings,
+          studentFeeLedger: nextLedger,
+        } as any,
+      },
+    });
+
+    return { success: true, removedCount };
   }
 
   async collectReceipt(
@@ -496,5 +568,43 @@ export class FeesErpService {
     }
 
     return { success: true, notifiedCount: students.length, emailsSent };
+  }
+
+  async saveSubscription(tenantId: string, actorName: string, body: any) {
+    if (!body?.studentId) {
+      throw new BadRequestException('Student is required.');
+    }
+    const { settings, state } = await this.getState(tenantId);
+    const list = Array.isArray(state.subscriptions) ? state.subscriptions : [];
+    const id = body.id || `sub-${Date.now()}`;
+    const item = {
+      id,
+      studentId: body.studentId,
+      studentName: body.studentName || 'Student',
+      admissionNo: body.admissionNo || '',
+      className: body.className || '',
+      sectionName: body.sectionName || '',
+      totalDue: Number(body.totalDue || 0),
+      monthlyAmount: Number(body.monthlyAmount || 0),
+      startDate: body.startDate || new Date().toISOString().slice(0, 10),
+      nextPayment: body.nextPayment || new Date().toISOString().slice(0, 10),
+      status: body.status || 'Active',
+      provider: body.provider || 'Razorpay Auto',
+      updatedBy: actorName,
+    };
+    const exists = list.some((s) => s.id === id);
+    state.subscriptions = exists
+      ? list.map((s) => (s.id === id ? item : s))
+      : [item, ...list];
+    await this.saveState(tenantId, settings, state);
+    return { success: true, subscription: item };
+  }
+
+  async deleteSubscription(tenantId: string, id: string) {
+    const { settings, state } = await this.getState(tenantId);
+    const list = Array.isArray(state.subscriptions) ? state.subscriptions : [];
+    state.subscriptions = list.filter((s) => s.id !== id);
+    await this.saveState(tenantId, settings, state);
+    return { success: true };
   }
 }

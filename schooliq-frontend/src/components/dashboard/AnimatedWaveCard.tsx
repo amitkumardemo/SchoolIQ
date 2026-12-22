@@ -99,8 +99,8 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
     <div
       title={`${title}: ${value}${trend ? ` (${trend})` : ""}`}
       className={cn(
-        "group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-[#111B30]",
-        "border border-slate-100/90 dark:border-[#253456] shadow-[0_4px_16px_rgba(15,23,42,0.03)]",
+        "group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-linear-to-b dark:from-[#131F38] dark:to-[#0E172B]",
+        "border border-slate-100/90 dark:border-slate-700/60 dark:hover:border-slate-600/80 shadow-[0_4px_16px_rgba(15,23,42,0.03)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.32)]",
         "transition-all duration-300 hover:shadow-[0_8px_24px_rgba(15,23,42,0.06)] hover:-translate-y-0.5",
         "min-h-[92px] sm:min-h-[160px] p-2.5 sm:p-4 select-none",
         className
@@ -131,7 +131,12 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
           <span className="sm:hidden text-xl font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-none">
             {compactMobileValue}
           </span>
-          <span className="hidden sm:inline text-[26px] font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-none">
+          <span
+            className={cn(
+              "hidden sm:inline font-extrabold tracking-tight text-slate-900 dark:text-slate-100 leading-none truncate max-w-full",
+              String(value).length > 7 ? "text-lg" : "text-[26px]"
+            )}
+          >
             {value}
           </span>
         </div>
@@ -151,7 +156,7 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
 
       {/* Signature Animated Flowing Wave at bottom right/bottom */}
       <div
-        className="pointer-events-none absolute bottom-0 left-0 right-0 h-16 overflow-hidden z-0"
+        className="pointer-events-none absolute bottom-0 left-0 right-0 h-16 overflow-hidden z-0 dark:opacity-25"
         aria-hidden="true"
       >
         <div className="relative w-full h-full animate-wave-bob">

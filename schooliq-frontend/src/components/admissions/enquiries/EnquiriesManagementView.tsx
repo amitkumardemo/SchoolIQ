@@ -9,7 +9,13 @@ import {
   Download,
   FileSpreadsheet,
   Eye,
+  QrCode,
+  Copy,
+  ExternalLink,
+  Printer,
 } from "lucide-react";
+import QRCode from "qrcode";
+import { QRCodeImage } from "@/components/common/QRCodeImage";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
@@ -73,7 +79,82 @@ export const EnquiriesManagementView: React.FC = () => {
   // Selection & bulk actions
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showNewModal, setShowNewModal] = useState(false);
+  const [showQrModal, setShowQrModal] = useState(false);
+  const [qrSource, setQrSource] = useState<"CAMPAIGN" | "GOOGLE_ADS" | "WEBSITE" | "WALK_IN">("CAMPAIGN");
+  const [tenantInfo, setTenantInfo] = useState<{
+    tenantId: string;
+    schoolCode: string;
+    schoolName: string;
+  }>({
+    tenantId: "",
+    schoolCode: "",
+    schoolName: "SchoolIQ",
+  });
   const [showBulkAssignModal, setShowBulkAssignModal] = useState(false);
+
+  React.useEffect(() => {
+    fetch("/api/auth/me", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => {
+        const t = json?.tenant;
+        const u = json?.user || json?.session || json;
+        const tid = t?.id || u?.tenantId || "";
+        const scode = t?.schoolCode || u?.schoolCode || "";
+        const sname = t?.name || u?.tenantName || u?.schoolName || "School Admissions";
+        if (tid || scode) {
+          setTenantInfo({
+            tenantId: tid,
+            schoolCode: scode,
+            schoolName: sname,
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const schoolKey = tenantInfo.schoolCode || tenantInfo.tenantId;
+
+  const publicEnquiryUrl = useMemo(() => {
+    if (!schoolKey) return "";
+    const configuredDomain =
+      process.env.NEXT_PUBLIC_APP_URL || "https://schooliqcrm.srpskanhra.com";
+    const origin =
+      typeof window !== "undefined" &&
+      window.location.hostname !== "localhost" &&
+      window.location.hostname !== "127.0.0.1"
+        ? window.location.origin
+        : configuredDomain.replace(/\/$/, "");
+    return `${origin}/enquiry/${encodeURIComponent(schoolKey)}?source=${qrSource}`;
+  }, [schoolKey, qrSource]);
+
+  const localPreviewUrl = useMemo(() => {
+    if (!schoolKey) return "";
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    return `${origin}/enquiry/${encodeURIComponent(schoolKey)}?source=${qrSource}`;
+  }, [schoolKey, qrSource]);
+
+  const handleCopyQrLink = async () => {
+    if (!publicEnquiryUrl) return;
+    await navigator.clipboard?.writeText(publicEnquiryUrl).catch(() => {});
+    toast.success("Public Enquiry link copied!");
+  };
+
+  const handleDownloadQrPng = async () => {
+    if (!publicEnquiryUrl) return;
+    try {
+      const url = await QRCode.toDataURL(publicEnquiryUrl, {
+        width: 800,
+        margin: 2,
+        errorCorrectionLevel: "H",
+      });
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `admission-enquiry-qr-${qrSource.toLowerCase()}.png`;
+      a.click();
+    } catch {
+      toast.error("Could not generate QR PNG.");
+    }
+  };
   const [selectedCounsellorForBulk, setSelectedCounsellorForBulk] = useState("");
 
   // Pagination state
@@ -446,6 +527,14 @@ export const EnquiriesManagementView: React.FC = () => {
         ]}
         actions={
           <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              iconOnly
+              tooltip="Admission Enquiry QR & Ad Link"
+              icon={<QrCode className="h-4 w-4 text-indigo-600" />}
+              onClick={() => setShowQrModal(true)}
+            />
             <Button
               variant="outline"
               size="sm"
@@ -911,6 +1000,95 @@ export const EnquiriesManagementView: React.FC = () => {
             <Button variant="teal" onClick={handleBulkAssignCounsellor}>
               Confirm Reassignment
             </Button>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Public Admission Enquiry QR & Campaign Link Modal */}
+      <Modal
+        isOpen={showQrModal}
+        onClose={() => setShowQrModal(false)}
+        title="Admission Enquiry QR & Ad Link"
+        size="md"
+      >
+        <div className="space-y-4 text-xs">
+          <p className="text-slate-500">
+            Print this QR code on pamphlets, newspaper ads, banners, or share the link on WhatsApp /
+            Instagram. Every submitted enquiry lands directly in your Enquiries list.
+          </p>
+
+          <div>
+            <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+              Campaign / Ad Source Tag
+            </label>
+            <select
+              value={qrSource}
+              onChange={(e) =>
+                setQrSource(
+                  e.target.value as "CAMPAIGN" | "GOOGLE_ADS" | "WEBSITE" | "WALK_IN"
+                )
+              }
+              className="cursor-pointer w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-semibold outline-none"
+            >
+              <option value="CAMPAIGN">Print Poster / Pamphlet / Banner (CAMPAIGN)</option>
+              <option value="GOOGLE_ADS">Online / Social Media Ads (GOOGLE_ADS)</option>
+              <option value="WEBSITE">School Website (WEBSITE)</option>
+              <option value="WALK_IN">Reception Desk QR (WALK_IN)</option>
+            </select>
+          </div>
+
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-white p-5 flex flex-col items-center text-center space-y-2.5">
+            <p className="text-sm font-extrabold text-slate-800">{tenantInfo.schoolName}</p>
+            <p className="text-[11px] font-bold uppercase tracking-wider text-indigo-600">
+              Scan to Submit Admission Enquiry
+            </p>
+            {publicEnquiryUrl ? (
+              <QRCodeImage value={publicEnquiryUrl} size={184} />
+            ) : (
+              <div className="h-44 w-44 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400">
+                Loading school QR...
+              </div>
+            )}
+            <p className="text-[10px] text-slate-400 break-all max-w-full font-mono">
+              {publicEnquiryUrl}
+            </p>
+          </div>
+
+          <div className="flex items-center justify-center gap-3">
+            <Button
+              variant="outline"
+              size="sm"
+              iconOnly
+              tooltip="Copy Link"
+              icon={<Copy className="h-4 w-4" />}
+              onClick={() => void handleCopyQrLink()}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              iconOnly
+              tooltip="Download QR PNG"
+              icon={<Download className="h-4 w-4" />}
+              onClick={() => void handleDownloadQrPng()}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              iconOnly
+              tooltip="Print QR"
+              icon={<Printer className="h-4 w-4" />}
+              onClick={() => window.print()}
+            />
+            <Button
+              variant="teal"
+              size="sm"
+              iconOnly
+              tooltip="Open Public Form"
+              icon={<ExternalLink className="h-4 w-4" />}
+              onClick={() => {
+                if (localPreviewUrl) window.open(localPreviewUrl, "_blank");
+              }}
+            />
           </div>
         </div>
       </Modal>

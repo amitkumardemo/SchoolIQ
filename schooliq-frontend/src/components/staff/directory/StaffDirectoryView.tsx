@@ -17,9 +17,19 @@ import {
   GraduationCap,
   Loader2,
   IdCard,
+  Pencil,
+  Trash2,
+  UserX,
+  RotateCcw,
+  AlertTriangle,
+  Upload,
 } from "lucide-react";
+import { Modal } from "@/components/ui/Modal";
+import { useToast } from "@/components/ui/Toast";
+import { resolveMediaSrc } from "@/lib/studentMappers";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -27,6 +37,10 @@ import { MOCK_DEPARTMENTS, MOCK_DESIGNATIONS } from "@/data/staff/mockData";
 
 interface DirectoryEmployee {
   id: string;
+  membershipId: string;
+  role: string;
+  isActive: boolean;
+  rawScope: Record<string, any>;
   code: string;
   fullName: string;
   email: string;
@@ -60,6 +74,8 @@ interface BackendSchoolUser {
     employmentType?: string;
     joiningDate?: string;
     avatarUrl?: string;
+    monthlySalary?: number;
+    address?: string;
     modules?: string[];
     classes?: string[];
     subjects?: string[];
@@ -74,6 +90,10 @@ function mapBackendUserToEmployee(u: BackendSchoolUser, idx: number): DirectoryE
   const isTeacher = u.role === "TEACHER";
   return {
     id: empId,
+    membershipId: u.membershipId,
+    role: u.role,
+    isActive: u.isActive,
+    rawScope: (u.assignedScope || {}) as Record<string, any>,
     code: empId.replace(/\D/g, "") || String(idx + 1),
     fullName: u.name || "Staff Member",
     email: u.email,
@@ -91,8 +111,26 @@ function mapBackendUserToEmployee(u: BackendSchoolUser, idx: number): DirectoryE
 }
 
 export const StaffDirectoryView: React.FC = () => {
+  const { toast } = useToast();
   const [backendEmployees, setBackendEmployees] = useState<DirectoryEmployee[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [editingEmp, setEditingEmp] = useState<DirectoryEmployee | null>(null);
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
+  const [empToDisable, setEmpToDisable] = useState<DirectoryEmployee | null>(null);
+  const [isDisabling, setIsDisabling] = useState(false);
+  const [empToDelete, setEmpToDelete] = useState<DirectoryEmployee | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [editForm, setEditForm] = useState({
+    name: "",
+    designation: "",
+    department: "",
+    employmentType: "Full-time",
+    phone: "",
+    joiningDate: "",
+    monthlySalary: "",
+    address: "",
+    avatarUrl: "",
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedDepartment, setSelectedDepartment] = useState("all");
   const [selectedDesignation, setSelectedDesignation] = useState("all");
@@ -155,6 +193,166 @@ export const StaffDirectoryView: React.FC = () => {
   }, [filteredEmployees, currentPage]);
 
   const totalPages = Math.ceil(filteredEmployees.length / pageSize);
+
+  const openEditModal = (emp: DirectoryEmployee) => {
+    setEditForm({
+      name: emp.fullName,
+      designation: emp.designation,
+      department: emp.department,
+      employmentType: emp.employmentType || "Full-time",
+      phone: emp.phone === "—" ? "" : emp.phone,
+      joiningDate: emp.joiningDate === "—" ? "" : emp.joiningDate,
+      monthlySalary: emp.rawScope?.monthlySalary ? String(emp.rawScope.monthlySalary) : "",
+      address: emp.rawScope?.address ? String(emp.rawScope.address) : "",
+      avatarUrl: emp.avatarUrl || "",
+    });
+    setEditingEmp(emp);
+  };
+
+  const handlePhotoUpload = async (file: File) => {
+    const fd = new FormData();
+    fd.append("file", file);
+    fd.append("folder", "staff");
+    try {
+      const res = await fetch("/api/upload", { method: "POST", body: fd });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.url) {
+        setEditForm((prev) => ({
+          ...prev,
+          avatarUrl: resolveMediaSrc(data.url) || data.url,
+        }));
+        toast({ title: "Photo uploaded", variant: "success" });
+      }
+    } catch {
+      toast({ title: "Photo upload failed", variant: "danger" });
+    }
+  };
+
+  const handleSaveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingEmp) return;
+    setIsSavingEdit(true);
+    try {
+      const nextScope = {
+        ...editingEmp.rawScope,
+        department: editForm.department.trim(),
+        employmentType: editForm.employmentType,
+        phone: editForm.phone.trim(),
+        joiningDate: editForm.joiningDate,
+        address: editForm.address.trim(),
+        avatarUrl: editForm.avatarUrl,
+        ...(editForm.monthlySalary
+          ? { monthlySalary: Number(editForm.monthlySalary) }
+          : {}),
+      };
+      const res = await fetch(
+        `/api/school/users/${encodeURIComponent(editingEmp.membershipId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: editForm.name.trim(),
+            designation: editForm.designation.trim(),
+            assignedScope: nextScope,
+          }),
+        }
+      );
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d?.message || "Failed to update profile");
+      }
+      setBackendEmployees((prev) =>
+        prev.map((item) =>
+          item.membershipId === editingEmp.membershipId
+            ? {
+                ...item,
+                fullName: editForm.name.trim(),
+                designation: editForm.designation.trim(),
+                department: editForm.department.trim(),
+                employmentType: editForm.employmentType,
+                phone: editForm.phone.trim() || "—",
+                joiningDate: editForm.joiningDate || "—",
+                avatarUrl: editForm.avatarUrl,
+                rawScope: nextScope,
+              }
+            : item
+        )
+      );
+      toast({ title: "Teacher / Staff profile updated!", variant: "success" });
+      setEditingEmp(null);
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Could not update profile",
+        variant: "danger",
+      });
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleToggleActive = async (emp: DirectoryEmployee, nextActive: boolean) => {
+    if (!nextActive) setIsDisabling(true);
+    try {
+      const res = await fetch(
+        `/api/school/users/${encodeURIComponent(emp.membershipId)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ isActive: nextActive }),
+        }
+      );
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d?.message || "Failed to update status");
+      }
+      setBackendEmployees((prev) =>
+        prev.map((item) =>
+          item.membershipId === emp.membershipId
+            ? { ...item, isActive: nextActive, status: nextActive ? "Active" : "Inactive" }
+            : item
+        )
+      );
+      toast({
+        title: nextActive ? `${emp.fullName} enabled!` : `${emp.fullName} disabled`,
+        variant: nextActive ? "success" : "info",
+      });
+      setEmpToDisable(null);
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Could not update status",
+        variant: "danger",
+      });
+    } finally {
+      setIsDisabling(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!empToDelete) return;
+    setIsDeleting(true);
+    try {
+      const res = await fetch(
+        `/api/school/users/${encodeURIComponent(empToDelete.membershipId)}`,
+        { method: "DELETE" }
+      );
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d?.message || "Failed to delete staff");
+      }
+      setBackendEmployees((prev) =>
+        prev.filter((item) => item.membershipId !== empToDelete.membershipId)
+      );
+      toast({ title: `${empToDelete.fullName} deleted`, variant: "info" });
+      setEmpToDelete(null);
+    } catch (err) {
+      toast({
+        title: err instanceof Error ? err.message : "Could not delete staff",
+        variant: "danger",
+      });
+    } finally {
+      setIsDeleting(false);
+    }
+  };
 
   // Bulk Selection
   const toggleSelectAll = () => {
@@ -364,11 +562,8 @@ export const StaffDirectoryView: React.FC = () => {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-300">
               {isLoading ? (
                 <tr>
-                  <td colSpan={9} className="py-14 px-4 text-center">
-                    <div className="flex flex-col items-center justify-center gap-2 text-slate-500 dark:text-slate-400">
-                      <Loader2 className="h-6 w-6 animate-spin text-[#2563EB]" />
-                      <span className="text-xs font-medium">Loading staff directory...</span>
-                    </div>
+                  <td colSpan={9} className="py-8 px-4 text-center">
+                    <OrbitLoader size="sm" label="loading" />
                   </td>
                 </tr>
               ) : paginatedEmployees.length === 0 ? (
@@ -462,8 +657,8 @@ export const StaffDirectoryView: React.FC = () => {
                                 </span>
                               )}
                             </Link>
-                            <div className="flex items-center gap-2 mt-0.5">
-                              <span className="text-[10px] font-bold text-slate-500 font-mono">
+                            <div className="flex items-center gap-2 mt-0.5 whitespace-nowrap">
+                              <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 font-mono">
                                 {emp.id}
                               </span>
                               <span className="text-[10px] text-slate-400 font-mono">
@@ -481,8 +676,8 @@ export const StaffDirectoryView: React.FC = () => {
                       </td>
 
                       {/* Employment Type */}
-                      <td className="py-3 px-4">
-                        <span className="px-2 py-0.5 rounded-md text-[10px] font-semibold bg-slate-100 text-slate-700 border border-slate-200">
+                      <td className="py-3 px-4 whitespace-nowrap">
+                        <span className="inline-flex items-center whitespace-nowrap px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-blue-50 dark:bg-blue-500/15 text-blue-700 dark:text-sky-300 border border-blue-200/70 dark:border-sky-500/30">
                           {emp.employmentType}
                         </span>
                       </td>
@@ -553,36 +748,65 @@ export const StaffDirectoryView: React.FC = () => {
                         />
                       </td>
 
-                      {/* Actions */}
-                      <td className="py-3 px-4 text-right">
+                      {/* Actions (Colorful Icons-based) */}
+                      <td className="py-3 px-4 text-right whitespace-nowrap">
                         <div className="flex items-center justify-end gap-1.5">
-                          <Button
+                          <Link
                             href={`/staff/${emp.id}`}
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2.5 text-[11px]"
-                            leftIcon={<Eye className="h-3 w-3" />}
+                            title="View Full Profile"
+                            className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"
                           >
-                            View
-                          </Button>
-                          <Button
+                            <Eye className="h-3.5 w-3.5" />
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(emp)}
+                            title="Edit Profile"
+                            className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </button>
+                          <Link
                             href={`/staff/${emp.id}/id-card`}
-                            variant="outline"
-                            size="sm"
-                            className="h-7 px-2 text-[11px]"
                             title="Staff ID Card"
+                            className="p-1.5 rounded-lg bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 hover:bg-teal-100 dark:hover:bg-teal-500/25 transition-colors"
                           >
-                            <IdCard className="h-3 w-3" />
-                          </Button>
-                          <Button
+                            <IdCard className="h-3.5 w-3.5" />
+                          </Link>
+                          <Link
                             href={`/staff/timetable?teacher=${emp.id}`}
-                            variant="secondary"
-                            size="sm"
-                            className="h-7 px-2 text-[11px]"
                             title="View Timetable"
+                            className="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-500/25 transition-colors"
                           >
-                            <Calendar className="h-3 w-3" />
-                          </Button>
+                            <Calendar className="h-3.5 w-3.5" />
+                          </Link>
+                          {emp.isActive ? (
+                            <button
+                              type="button"
+                              onClick={() => setEmpToDisable(emp)}
+                              title="Disable Account"
+                              className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-500/25 transition-colors"
+                            >
+                              <UserX className="h-3.5 w-3.5" />
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => void handleToggleActive(emp, true)}
+                              title="Enable Account"
+                              className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition-colors"
+                            >
+                              <RotateCcw className="h-3.5 w-3.5" />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setEmpToDelete(emp)}
+                            title="Delete Permanently"
+                            className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25 transition-colors"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
                         </div>
                       </td>
                     </tr>
@@ -621,6 +845,230 @@ export const StaffDirectoryView: React.FC = () => {
           </div>
         </div>
       </div>
+
+      {/* Edit Teacher / Staff Profile Modal */}
+      <Modal
+        isOpen={Boolean(editingEmp)}
+        onClose={() => !isSavingEdit && setEditingEmp(null)}
+        title={`Edit Profile — ${editingEmp?.fullName || ""}`}
+        size="lg"
+      >
+        <form onSubmit={(e) => void handleSaveEdit(e)} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Full Name *
+              </label>
+              <Input
+                required
+                value={editForm.name}
+                onChange={(e) => setEditForm((p) => ({ ...p, name: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Designation *
+              </label>
+              <Input
+                required
+                value={editForm.designation}
+                onChange={(e) => setEditForm((p) => ({ ...p, designation: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Department
+              </label>
+              <Input
+                value={editForm.department}
+                onChange={(e) => setEditForm((p) => ({ ...p, department: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Employment Type
+              </label>
+              <select
+                value={editForm.employmentType}
+                onChange={(e) => setEditForm((p) => ({ ...p, employmentType: e.target.value }))}
+                className="w-full h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs"
+              >
+                <option value="Full-time">Full-time</option>
+                <option value="Part-time">Part-time</option>
+                <option value="Contract">Contract</option>
+                <option value="Visiting">Visiting</option>
+              </select>
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Phone Number
+              </label>
+              <Input
+                value={editForm.phone}
+                onChange={(e) => setEditForm((p) => ({ ...p, phone: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Joining Date
+              </label>
+              <Input
+                type="date"
+                value={editForm.joiningDate}
+                onChange={(e) => setEditForm((p) => ({ ...p, joiningDate: e.target.value }))}
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Monthly Salary (₹)
+              </label>
+              <Input
+                type="number"
+                value={editForm.monthlySalary}
+                onChange={(e) => setEditForm((p) => ({ ...p, monthlySalary: e.target.value }))}
+                placeholder="e.g. 35000"
+              />
+            </div>
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                Profile Photo
+              </label>
+              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
+                <Upload className="h-3.5 w-3.5" />
+                <span>Upload New Photo</span>
+                <input
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0];
+                    if (f) void handlePhotoUpload(f);
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+          <div>
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              Address
+            </label>
+            <Input
+              value={editForm.address}
+              onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))}
+            />
+          </div>
+          <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isSavingEdit}
+              onClick={() => setEditingEmp(null)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" isLoading={isSavingEdit}>
+              Save Profile
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Disable Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(empToDisable)}
+        onClose={() => !isDisabling && setEmpToDisable(null)}
+        title="Disable Staff Account"
+        size="sm"
+      >
+        {empToDisable && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-amber-200 dark:border-amber-900/50 bg-amber-50/70 dark:bg-amber-950/30 p-3.5">
+              <div className="h-9 w-9 rounded-lg bg-amber-100 text-amber-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="h-5 w-5" />
+              </div>
+              <div className="text-xs space-y-1">
+                <p className="font-bold text-slate-900 dark:text-white">{empToDisable.fullName}</p>
+                <p className="text-slate-600 dark:text-slate-300">
+                  {empToDisable.designation} • {empToDisable.email}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              Disabling will pause portal login for this staff member. You can re-enable them anytime from the directory.
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isDisabling}
+                onClick={() => setEmpToDisable(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                isLoading={isDisabling}
+                onClick={() => void handleToggleActive(empToDisable, false)}
+                leftIcon={<UserX className="h-3.5 w-3.5" />}
+              >
+                Disable Account
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
+      {/* Delete Confirmation Modal */}
+      <Modal
+        isOpen={Boolean(empToDelete)}
+        onClose={() => !isDeleting && setEmpToDelete(null)}
+        title="Delete Staff Permanently"
+        size="sm"
+      >
+        {empToDelete && (
+          <div className="space-y-4">
+            <div className="flex items-start gap-3 rounded-xl border border-rose-200 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/30 p-3.5">
+              <div className="h-9 w-9 rounded-lg bg-rose-100 text-rose-600 flex items-center justify-center shrink-0">
+                <Trash2 className="h-5 w-5" />
+              </div>
+              <div className="text-xs space-y-1">
+                <p className="font-bold text-slate-900 dark:text-white">{empToDelete.fullName}</p>
+                <p className="text-slate-600 dark:text-slate-300">
+                  {empToDelete.designation} • {empToDelete.email}
+                </p>
+              </div>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300">
+              This will permanently remove this teacher/staff membership from your school. Use <strong>Disable</strong> if you only want to pause access.
+            </p>
+            <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isDeleting}
+                onClick={() => setEmpToDelete(null)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="danger"
+                size="sm"
+                isLoading={isDeleting}
+                onClick={() => void handleConfirmDelete()}
+                leftIcon={<Trash2 className="h-3.5 w-3.5" />}
+              >
+                Delete Permanently
+              </Button>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 };

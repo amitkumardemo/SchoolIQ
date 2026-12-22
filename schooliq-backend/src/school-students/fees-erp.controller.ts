@@ -72,6 +72,11 @@ export class FeesErpController {
     );
   }
 
+  @Post('unassign')
+  async unassignFees(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    return this.feesService.unassignFees(resolveSchoolTenantId(user, body?.tenantId), body);
+  }
+
   @Post('receipts')
   async collectReceipt(@CurrentUser() user: JwtPayload, @Body() body: any) {
     return this.feesService.collectReceipt(
@@ -107,5 +112,23 @@ export class FeesErpController {
   @Post('demand-bill/notify')
   async notifyDemandBill(@CurrentUser() user: JwtPayload, @Body() body: any) {
     return this.feesService.notifyDemandBill(resolveSchoolTenantId(user, body?.tenantId), body);
+  }
+
+  @Post('subscriptions')
+  async saveSubscription(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    return this.feesService.saveSubscription(
+      resolveSchoolTenantId(user, body?.tenantId),
+      user.email || user.role || 'Admin',
+      body
+    );
+  }
+
+  @Delete('subscriptions/:id')
+  async deleteSubscription(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Query('tenantId') queryTenantId?: string
+  ) {
+    return this.feesService.deleteSubscription(resolveSchoolTenantId(user, queryTenantId), id);
   }
 }

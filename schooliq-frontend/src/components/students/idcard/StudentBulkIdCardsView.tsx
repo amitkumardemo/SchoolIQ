@@ -29,8 +29,10 @@ interface BackendStudent {
   dateOfBirth?: string;
   photoUrl?: string | null;
   guardianMobile?: string;
+  guardianPhone?: string;
   fatherName?: string;
   address?: string;
+  residentialAddress?: string;
   status: string;
 }
 
@@ -402,10 +404,10 @@ export const StudentBulkIdCardsView: React.FC = () => {
                             {stu.dateOfBirth ? String(stu.dateOfBirth).slice(0, 10) : "—"}
                           </p>
                           <p>
-                            <strong>Phone:</strong> {stu.guardianMobile || "—"}
+                            <strong>Phone:</strong> {stu.guardianMobile || stu.guardianPhone || "—"}
                           </p>
                           <p className="truncate">
-                            <strong>Addr:</strong> {stu.address || "On File"}
+                            <strong>Addr:</strong> {stu.address || stu.residentialAddress || "On File"}
                           </p>
                         </div>
                       </div>

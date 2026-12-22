@@ -3,6 +3,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import {
   Users,
   GraduationCap,
@@ -458,8 +459,8 @@ export const HrDashboardView: React.FC = () => {
           </CardHeader>
           <CardContent className="pt-1">
             {isLoading ? (
-              <div className="py-10 flex items-center justify-center text-xs text-slate-400 gap-2">
-                <Loader2 className="h-4 w-4 animate-spin text-[#2563EB]" /> Loading staff...
+              <div className="py-6 flex items-center justify-center">
+                <OrbitLoader size="sm" label="loading" />
               </div>
             ) : stats.recentJoinings.length === 0 ? (
               <div className="py-10 text-center space-y-3">

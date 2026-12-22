@@ -2567,10 +2567,14 @@ export class ExamsService {
       });
     }
 
-    const baseUrl = (process.env.FRONTEND_URL || 'https://schooliqcrm.anvayrobo.com').replace(/\/+$/, '');
+    const baseUrl = (
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.FRONTEND_URL ||
+      'https://schooliqcrm.srpskanhra.com'
+    ).replace(/\/+$/, '');
     const loginUrl = tenant?.schoolCode
       ? `${baseUrl}/portal/${encodeURIComponent(tenant.schoolCode)}`
-      : `${baseUrl}/login`;
+      : baseUrl;
     const classListText = body.classes.map((c) => c.className).join(', ');
     const examDateText = exam.examDate
       ? new Date(exam.examDate).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })

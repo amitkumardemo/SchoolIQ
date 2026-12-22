@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useCallback } from "react";
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { announceAction } from "@/lib/voiceFeedback";
 
 export type ToastVariant = "default" | "success" | "warning" | "danger" | "info";
 
@@ -12,6 +13,7 @@ export interface ToastItem {
   description?: string;
   variant?: ToastVariant;
   duration?: number;
+  speak?: boolean;
 }
 
 interface ToastContextValue {
@@ -34,10 +36,11 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, []);
 
   const addToast = useCallback(
-    ({ title, description, variant = "default", duration = 4000 }: Omit<ToastItem, "id">) => {
+    ({ title, description, variant = "default", duration = 4000, speak }: Omit<ToastItem, "id">) => {
       const id = Math.random().toString(36).substring(2, 9);
-      const newToast: ToastItem = { id, title, description, variant, duration };
+      const newToast: ToastItem = { id, title, description, variant, duration, speak };
 
+      announceAction(variant, title, speak);
       setToasts((prev) => [...prev, newToast]);
 
       if (duration > 0) {

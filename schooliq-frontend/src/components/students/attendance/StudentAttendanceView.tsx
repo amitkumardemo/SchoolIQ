@@ -300,7 +300,7 @@ export const StudentAttendanceView: React.FC = () => {
               setShowQrPanel(true);
               setTimeout(() => qrInputRef.current?.focus(), 60);
             }}
-            className="bg-white hover:bg-slate-100 text-[#1E1B4B] font-bold border-0"
+            className="no-dark-surface !bg-white hover:!bg-slate-100 !text-[#1E1B4B] font-bold border-0"
             leftIcon={<QrCode className="h-3.5 w-3.5" />}
           >
             QR Scan

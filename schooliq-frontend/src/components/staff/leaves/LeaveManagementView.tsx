@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Button } from "@/components/ui/Button";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { Modal } from "@/components/ui/Modal";
@@ -374,9 +375,8 @@ export const LeaveManagementView: React.FC = () => {
       </div>
 
       {isLoading ? (
-        <Card className="p-10 text-center text-slate-500 text-xs">
-          <Loader2 className="h-5 w-5 animate-spin inline mr-2" />
-          Loading leave requests & balances...
+        <Card className="p-8 text-center">
+          <OrbitLoader size="sm" label="loading" />
         </Card>
       ) : (
         <>

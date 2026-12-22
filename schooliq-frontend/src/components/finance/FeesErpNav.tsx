@@ -9,6 +9,7 @@ import {
   FileText,
   ArrowUpRight,
   CheckSquare,
+  CreditCard,
 } from "lucide-react";
 import { ModuleIconNav, ModuleIconNavItem } from "@/components/ui/ModuleIconNav";
 
@@ -19,6 +20,7 @@ const navItems: ModuleIconNavItem[] = [
   { label: "Discount Fees", href: "/finance/discount-fees", icon: Percent },
   { label: "Demand Bill", href: "/finance/demand-bill", icon: FileText },
   { label: "Carry Forward", href: "/finance/carry-forward", icon: ArrowUpRight },
+  { label: "Payment Plans", href: "/finance/fee-management", icon: CreditCard },
   { label: "Assign Fees", href: "/finance/assign-fees", icon: CheckSquare },
 ];
 
