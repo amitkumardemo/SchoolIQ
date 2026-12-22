@@ -100,6 +100,31 @@ export class SchoolWorkspaceController {
     return this.workspaceService.deleteInventoryItem(resolveSchoolTenantId(user), id);
   }
 
+  // ---- GATEPASS (ENTRY & EXIT) ----
+  @Get('operations/gate-passes')
+  @Roles(...ALL_STAFF_ROLES)
+  async getGatePasses(@CurrentUser() user: JwtPayload) {
+    return this.workspaceService.getGatePasses(resolveSchoolTenantId(user));
+  }
+
+  @Post('operations/gate-passes')
+  @Roles(...ADMIN_OR_LIBRARIAN, 'TEACHER')
+  async createGatePass(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    return this.workspaceService.createGatePass(resolveSchoolTenantId(user, body?.tenantId), user.name, body);
+  }
+
+  @Patch('operations/gate-passes/:id/exit')
+  @Roles(...ADMIN_OR_LIBRARIAN, 'TEACHER')
+  async markGatePassExit(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.workspaceService.markGatePassExit(resolveSchoolTenantId(user), id);
+  }
+
+  @Delete('operations/gate-passes/:id')
+  @Roles(...ADMIN_OR_LIBRARIAN)
+  async deleteGatePass(@CurrentUser() user: JwtPayload, @Param('id') id: string) {
+    return this.workspaceService.deleteGatePass(resolveSchoolTenantId(user), id);
+  }
+
   // ---- AI INTELLIGENCE ----
   @Get('ai/insights')
   @Roles(...ALL_STAFF_ROLES)

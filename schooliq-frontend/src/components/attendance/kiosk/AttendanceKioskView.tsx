@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
 import { CustomSelect } from "@/components/ui/CustomSelect";
 import { AttendanceNav } from "@/components/attendance/AttendanceNav";
+import { CameraQrScanner } from "@/components/attendance/CameraQrScanner";
 import { resolveMediaSrc } from "@/lib/studentMappers";
 import { speakStaffAttendanceGreeting } from "@/lib/attendanceVoice";
 
@@ -443,6 +444,20 @@ export const AttendanceKioskView: React.FC = () => {
       {/* Main Split: Scanner Controls + Live Feedback & Audit Table */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
         <div className="lg:col-span-5 space-y-4">
+          {/* Station 1B: Live Camera QR Scanner (Students & Staff) */}
+          <Card className="shadow-2xs border-slate-200">
+            <CardContent className="p-4 space-y-2">
+              <CameraQrScanner
+                label="Live Camera QR Attendance (Students & Staff)"
+                onScan={(decodedText) => {
+                  void submitPunch(decodedText, "POSIFLOW_T6900_QR", {
+                    gateName: "Main Gate - Camera QR Scanner",
+                  });
+                }}
+              />
+            </CardContent>
+          </Card>
+
           {/* Station 1: Posiflow QR / Admission No Scanner */}
           <Card className="shadow-2xs border-slate-200">
             <CardContent className="p-4 space-y-3">

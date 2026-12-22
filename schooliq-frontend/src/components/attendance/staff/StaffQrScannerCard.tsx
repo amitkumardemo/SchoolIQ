@@ -19,6 +19,7 @@ import {
   speakStaffAttendanceGreeting,
 } from "@/lib/attendanceVoice";
 import { cn } from "@/lib/utils";
+import { CameraQrScanner } from "@/components/attendance/CameraQrScanner";
 
 interface ScanResult {
   success: boolean;
@@ -203,6 +204,13 @@ export const StaffQrScannerCard: React.FC<StaffQrScannerCardProps> = ({
             {isSubmitting ? "Marking..." : "Punch Attendance"}
           </Button>
         </form>
+
+        <CameraQrScanner
+          label="Live Camera Staff QR Scanner"
+          onScan={(decodedText) => {
+            void handlePunch(decodedText);
+          }}
+        />
 
         {lastResult && (
           <div

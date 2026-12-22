@@ -49,6 +49,21 @@ interface WorkspaceState {
     location: string;
     condition: string;
   }>;
+  gatePasses: Array<{
+    id: string;
+    passNo: string;
+    passType: string;
+    personName: string;
+    phone: string;
+    idProof: string;
+    purpose: string;
+    whomToMeet: string;
+    vehicleNo: string;
+    entryTime: string;
+    exitTime: string;
+    status: 'IN' | 'OUT';
+    issuedBy: string;
+  }>;
 }
 
 const DEFAULT_WORKSPACE: WorkspaceState = {
@@ -57,6 +72,7 @@ const DEFAULT_WORKSPACE: WorkspaceState = {
   books: [],
   bookIssues: [],
   inventory: [],
+  gatePasses: [],
 };
 
 @Injectable()
@@ -82,6 +98,7 @@ export class SchoolWorkspaceService {
       books: Array.isArray(saved.books) ? saved.books : DEFAULT_WORKSPACE.books,
       bookIssues: Array.isArray(saved.bookIssues) ? saved.bookIssues : DEFAULT_WORKSPACE.bookIssues,
       inventory: Array.isArray(saved.inventory) ? saved.inventory : DEFAULT_WORKSPACE.inventory,
+      gatePasses: Array.isArray(saved.gatePasses) ? saved.gatePasses : DEFAULT_WORKSPACE.gatePasses,
     };
     return { settings, ws };
   }
@@ -266,6 +283,61 @@ export class SchoolWorkspaceService {
   async deleteInventoryItem(tenantId: string, id: string) {
     const { settings, ws } = await this.getState(tenantId);
     ws.inventory = ws.inventory.filter((i) => i.id !== id);
+    await this.saveState(tenantId, settings, ws);
+    return { success: true };
+  }
+
+  // ---- GATEPASS (ENTRY & EXIT) ----
+  async getGatePasses(tenantId: string) {
+    const { ws } = await this.getState(tenantId);
+    return { success: true, passes: ws.gatePasses };
+  }
+
+  async createGatePass(tenantId: string, actorName: string, body: any) {
+    const personName = String(body?.personName || '').trim();
+    const purpose = String(body?.purpose || '').trim();
+    if (!personName || !purpose) {
+      throw new BadRequestException('Person name and purpose are required.');
+    }
+    const { settings, ws } = await this.getState(tenantId);
+    const seq = ws.gatePasses.length + 1;
+    const passNo = `GP-${new Date().getFullYear()}-${String(seq).padStart(4, '0')}`;
+    const passType = String(body?.passType || 'Visitor Entry').trim();
+    const isExitPass = passType === 'Student Early Exit' || passType === 'Staff Exit';
+    const nowIso = new Date().toISOString();
+    const item = {
+      id: `gp-${Date.now()}`,
+      passNo,
+      passType,
+      personName,
+      phone: String(body?.phone || '').trim(),
+      idProof: String(body?.idProof || '').trim(),
+      purpose,
+      whomToMeet: String(body?.whomToMeet || '').trim(),
+      vehicleNo: String(body?.vehicleNo || '').trim().toUpperCase(),
+      entryTime: nowIso,
+      exitTime: isExitPass ? nowIso : '',
+      status: (isExitPass ? 'OUT' : 'IN') as 'IN' | 'OUT',
+      issuedBy: actorName || 'Gate Operator',
+    };
+    ws.gatePasses = [item, ...ws.gatePasses];
+    await this.saveState(tenantId, settings, ws);
+    return { success: true, pass: item };
+  }
+
+  async markGatePassExit(tenantId: string, id: string) {
+    const { settings, ws } = await this.getState(tenantId);
+    const target = ws.gatePasses.find((g) => g.id === id);
+    if (!target) throw new BadRequestException('GatePass record not found.');
+    target.status = 'OUT';
+    target.exitTime = new Date().toISOString();
+    await this.saveState(tenantId, settings, ws);
+    return { success: true, pass: target };
+  }
+
+  async deleteGatePass(tenantId: string, id: string) {
+    const { settings, ws } = await this.getState(tenantId);
+    ws.gatePasses = ws.gatePasses.filter((g) => g.id !== id);
     await this.saveState(tenantId, settings, ws);
     return { success: true };
   }
