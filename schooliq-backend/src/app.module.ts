@@ -15,6 +15,7 @@ import { NotificationsModule } from './notifications/notifications.module.js';
 import { AttendanceModule } from './attendance/attendance.module.js';
 import { AcademicsModule } from './academics/academics.module.js';
 import { SchoolWorkspaceModule } from './school-workspace/school-workspace.module.js';
+import { GatePassModule } from './gatepass/gatepass.module.js';
 
 @Module({
   imports: [
@@ -32,6 +33,7 @@ import { SchoolWorkspaceModule } from './school-workspace/school-workspace.modul
     AttendanceModule,
     AcademicsModule,
     SchoolWorkspaceModule,
+    GatePassModule,
   ],
   controllers: [AppController],
   providers: [AppService],

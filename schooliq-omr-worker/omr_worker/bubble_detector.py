@@ -200,13 +200,16 @@ def detect_bubbles_on_aligned_page(
             elif ratio >= config.ambiguous_min_threshold:
                 ambiguous_labels.append(label)
 
-        sorted_ratios = sorted(fill_ratios.values(), reverse=True)
-        top_ratio = sorted_ratios[0] if sorted_ratios else 0.0
-        second_ratio = sorted_ratios[1] if len(sorted_ratios) > 1 else 0.0
+        sorted_items = sorted(fill_ratios.items(), key=lambda kv: kv[1], reverse=True)
+        top_label, top_ratio = sorted_items[0] if sorted_items else ("", 0.0)
+        second_ratio = sorted_items[1][1] if len(sorted_items) > 1 else 0.0
         margin = max(0.0, top_ratio - second_ratio)
 
-        # Relative row-baseline promotion for dim mobile photos / light pen marks
-        if len(filled_labels) == 0 and len(ambiguous_labels) == 1 and top_ratio >= 0.26 and margin >= 0.18:
+        # Dominant-bubble lock: if one bubble is clearly much darker than all others in the row, treat it as cleanly DETECTED
+        if top_ratio >= 0.30 and margin >= 0.16:
+            filled_labels = [top_label]
+            ambiguous_labels = []
+        elif len(filled_labels) == 0 and len(ambiguous_labels) == 1 and top_ratio >= 0.26 and margin >= 0.14:
             filled_labels = [ambiguous_labels[0]]
             ambiguous_labels = []
 

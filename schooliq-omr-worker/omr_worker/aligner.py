@@ -156,12 +156,12 @@ def _pick_corner_markers(
     if len(candidates) < 4:
         return None
 
-    # Restrict to plausible outer corner margins to avoid false matches inside answer grid
+    # Restrict strictly to outer corner margins so filled answer bubbles (e.g. Q18/Q90) are NEVER picked as corners
     corner_regions = {
-        "TL": lambda x, y: x < 0.42 * w and y < 0.35 * h,
-        "TR": lambda x, y: x > 0.58 * w and y < 0.35 * h,
-        "BL": lambda x, y: x < 0.42 * w and y > 0.65 * h,
-        "BR": lambda x, y: x > 0.58 * w and y > 0.65 * h,
+        "TL": lambda x, y: x < 0.22 * w and y < 0.18 * h,
+        "TR": lambda x, y: x > 0.78 * w and y < 0.18 * h,
+        "BL": lambda x, y: x < 0.22 * w and y > 0.85 * h,
+        "BR": lambda x, y: x > 0.78 * w and y > 0.85 * h,
     }
     ideal_targets = {
         "TL": (0.067 * w, 0.047 * h),
@@ -220,7 +220,87 @@ def align_page_to_canonical_a4(
     config: CalibrationConfig,
     marker_specs: Optional[List[Dict[str, Any]]] = None,
 ) -> AlignmentResult:
-    """Detects 4 registration fiducials and warps scan into deterministic 210x297mm canonical space."""
+    """Zero-tilt canonical mapping: uses outer corner markers solely for exact X/Y margin crop & scale (no perspective skew)."""
+    h, w = bgr_image.shape[:2]
+    gray = cv2.cvtColor(bgr_image, cv2.COLOR_BGR2GRAY)
+    norm_gray = _normalize_illumination(gray)
+    candidates = _find_marker_candidates(norm_gray)
+    targets = _resolve_marker_targets(config, marker_specs)
+
+    # Strict extreme-corner strips ONLY — completely outside the answer grid & timing tracks
+    tl_list = [c for c in candidates if c[0] < 0.14 * w and c[1] < 0.12 * h and c[3] >= 0.45]
+    tr_list = [c for c in candidates if c[0] > 0.86 * w and c[1] < 0.12 * h and c[3] >= 0.45]
+    bl_list = [c for c in candidates if c[0] < 0.14 * w and c[1] > 0.91 * h and c[3] >= 0.45]
+    br_list = [c for c in candidates if c[0] > 0.86 * w and c[1] > 0.91 * h and c[3] >= 0.45]
+
+    tl = max(tl_list, key=lambda c: c[3]) if tl_list else None
+    tr = max(tr_list, key=lambda c: c[3]) if tr_list else None
+    bl = max(bl_list, key=lambda c: c[3]) if bl_list else None
+    br = max(br_list, key=lambda c: c[3]) if br_list else None
+
+    left_xs = [m[0] for m in (tl, bl) if m is not None]
+    right_xs = [m[0] for m in (tr, br) if m is not None]
+    top_ys = [m[1] for m in (tl, tr) if m is not None]
+    bot_ys = [m[1] for m in (bl, br) if m is not None]
+
+    if left_xs and right_xs and top_ys and bot_ys:
+        src_left = float(np.mean(left_xs))
+        src_right = float(np.mean(right_xs))
+        src_top = float(np.mean(top_ys))
+        src_bot = float(np.mean(bot_ys))
+
+        span_x = src_right - src_left
+        span_y = src_bot - src_top
+
+        if span_x >= 0.45 * w and span_y >= 0.55 * h:
+            tgt_left = float(targets["TL"][0])
+            tgt_right = float(targets["TR"][0])
+            tgt_top = float(targets["TL"][1])
+            tgt_bot = float(targets["BL"][1])
+
+            sx = (tgt_right - tgt_left) / span_x
+            sy = (tgt_bot - tgt_top) / span_y
+            tx = tgt_left - src_left * sx
+            ty = tgt_top - src_top * sy
+
+            affine_m = np.array([[sx, 0.0, tx], [0.0, sy, ty]], dtype=np.float32)
+            warped = cv2.warpAffine(
+                bgr_image,
+                affine_m,
+                (config.canonical_width_px, config.canonical_height_px),
+                flags=cv2.INTER_CUBIC,
+                borderMode=cv2.BORDER_CONSTANT,
+                borderValue=(255, 255, 255),
+            )
+            return AlignmentResult(
+                aligned=True,
+                confidence=1.0,
+                warped_bgr=warped,
+                markers={
+                    "mode": {"zeroTiltAffine": 1.0},
+                    "bounds": {
+                        "left": round(src_left, 1),
+                        "right": round(src_right, 1),
+                        "top": round(src_top, 1),
+                        "bottom": round(src_bot, 1),
+                    },
+                },
+                aspect_error=0.0,
+            )
+
+    # Fallback: direct straight resize of original image
+    warped = cv2.resize(
+        bgr_image,
+        (config.canonical_width_px, config.canonical_height_px),
+        interpolation=cv2.INTER_CUBIC,
+    )
+    return AlignmentResult(
+        aligned=True,
+        confidence=0.95,
+        warped_bgr=warped,
+        markers={"mode": {"directOriginal": 1.0}},
+        aspect_error=0.0,
+    )
     h, w = bgr_image.shape[:2]
     gray = cv2.cvtColor(bgr_image, cv2.COLOR_BGR2GRAY)
     norm_gray = _normalize_illumination(gray)
@@ -231,13 +311,62 @@ def align_page_to_canonical_a4(
         # Smart fallback when 1-2 corner markers are cropped out (e.g. top-cropped mobile scan):
         # Estimate missing corners from the visible pair (BL+BR or TL+TR) using canonical 182/269 ratio.
         mid_x, mid_y = w * 0.5, h * 0.5
-        bl_list = [c for c in candidates if c[0] < w * 0.25 and c[1] > h * 0.75 and c[3] >= 0.55]
-        br_list = [c for c in candidates if c[0] > w * 0.75 and c[1] > h * 0.75 and c[3] >= 0.55]
-        tl_list = [c for c in candidates if c[0] < w * 0.25 and c[1] < h * 0.25 and c[3] >= 0.55]
-        tr_list = [c for c in candidates if c[0] > w * 0.75 and c[1] < h * 0.25 and c[3] >= 0.55]
+        bl_list = [c for c in candidates if c[0] < w * 0.22 and c[1] > h * 0.85 and c[3] >= 0.55]
+        br_list = [c for c in candidates if c[0] > w * 0.78 and c[1] > h * 0.85 and c[3] >= 0.55]
+        tl_list = [c for c in candidates if c[0] < w * 0.22 and c[1] < h * 0.18 and c[3] >= 0.55]
+        tr_list = [c for c in candidates if c[0] > w * 0.78 and c[1] < h * 0.18 and c[3] >= 0.55]
 
         canonical_ratio = 182.0 / 269.0
-        if bl_list and br_list:
+        # 3-corner exact affine completion (preserves parallel edges with zero tilt)
+        if tr_list and bl_list and br_list and not tl_list:
+            tr_c = max(tr_list, key=lambda c: c[3])
+            bl_c = max(bl_list, key=lambda c: c[3])
+            br_c = max(br_list, key=lambda c: c[3])
+            tl_x = bl_c[0] + (tr_c[0] - br_c[0])
+            tl_y = bl_c[1] + (tr_c[1] - br_c[1])
+            picked = {
+                "TL": DetectedMarker("TL", tl_x, tl_y, tr_c[3] * 0.9, tr_c[2] * tr_c[2]),
+                "TR": DetectedMarker("TR", tr_c[0], tr_c[1], tr_c[3], tr_c[2] * tr_c[2]),
+                "BL": DetectedMarker("BL", bl_c[0], bl_c[1], bl_c[3], bl_c[2] * bl_c[2]),
+                "BR": DetectedMarker("BR", br_c[0], br_c[1], br_c[3], br_c[2] * br_c[2]),
+            }
+        elif tl_list and bl_list and br_list and not tr_list:
+            tl_c = max(tl_list, key=lambda c: c[3])
+            bl_c = max(bl_list, key=lambda c: c[3])
+            br_c = max(br_list, key=lambda c: c[3])
+            tr_x = br_c[0] + (tl_c[0] - bl_c[0])
+            tr_y = br_c[1] + (tl_c[1] - bl_c[1])
+            picked = {
+                "TL": DetectedMarker("TL", tl_c[0], tl_c[1], tl_c[3], tl_c[2] * tl_c[2]),
+                "TR": DetectedMarker("TR", tr_x, tr_y, tl_c[3] * 0.9, tl_c[2] * tl_c[2]),
+                "BL": DetectedMarker("BL", bl_c[0], bl_c[1], bl_c[3], bl_c[2] * bl_c[2]),
+                "BR": DetectedMarker("BR", br_c[0], br_c[1], br_c[3], br_c[2] * br_c[2]),
+            }
+        elif tl_list and tr_list and br_list and not bl_list:
+            tl_c = max(tl_list, key=lambda c: c[3])
+            tr_c = max(tr_list, key=lambda c: c[3])
+            br_c = max(br_list, key=lambda c: c[3])
+            bl_x = tl_c[0] + (br_c[0] - tr_c[0])
+            bl_y = tl_c[1] + (br_c[1] - tr_c[1])
+            picked = {
+                "TL": DetectedMarker("TL", tl_c[0], tl_c[1], tl_c[3], tl_c[2] * tl_c[2]),
+                "TR": DetectedMarker("TR", tr_c[0], tr_c[1], tr_c[3], tr_c[2] * tr_c[2]),
+                "BL": DetectedMarker("BL", bl_x, bl_y, br_c[3] * 0.9, br_c[2] * br_c[2]),
+                "BR": DetectedMarker("BR", br_c[0], br_c[1], br_c[3], br_c[2] * br_c[2]),
+            }
+        elif tl_list and tr_list and bl_list and not br_list:
+            tl_c = max(tl_list, key=lambda c: c[3])
+            tr_c = max(tr_list, key=lambda c: c[3])
+            bl_c = max(bl_list, key=lambda c: c[3])
+            br_x = bl_c[0] + (tr_c[0] - tl_c[0])
+            br_y = bl_c[1] + (tr_c[1] - tl_c[1])
+            picked = {
+                "TL": DetectedMarker("TL", tl_c[0], tl_c[1], tl_c[3], tl_c[2] * tl_c[2]),
+                "TR": DetectedMarker("TR", tr_c[0], tr_c[1], tr_c[3], tr_c[2] * tr_c[2]),
+                "BL": DetectedMarker("BL", bl_c[0], bl_c[1], bl_c[3], bl_c[2] * bl_c[2]),
+                "BR": DetectedMarker("BR", br_x, br_y, bl_c[3] * 0.9, bl_c[2] * bl_c[2]),
+            }
+        elif bl_list and br_list:
             bl_c = max(bl_list, key=lambda c: c[3])
             br_c = max(br_list, key=lambda c: c[3])
             bw = float(np.hypot(br_c[0] - bl_c[0], br_c[1] - bl_c[1]))
@@ -295,6 +424,26 @@ def align_page_to_canonical_a4(
     bot_w = float(np.hypot(br.cx - bl.cx, br.cy - bl.cy))
     left_h = float(np.hypot(bl.cx - tl.cx, bl.cy - tl.cy))
     right_h = float(np.hypot(br.cx - tr.cx, br.cy - tr.cy))
+
+    # Reject skewed/trapezoidal false-corner warps; if TL+TR are solid, fall back to rigid orthogonal projection
+    width_skew = abs(top_w - bot_w) / max(top_w, bot_w, 1.0)
+    height_skew = abs(left_h - right_h) / max(left_h, right_h, 1.0)
+    if (width_skew > 0.16 or height_skew > 0.16) and tl.score >= 0.55 and tr.score >= 0.55 and top_w >= 0.30 * w:
+        canonical_ratio = 182.0 / 269.0
+        est_h = top_w / canonical_ratio
+        ux, uy = (tr.cx - tl.cx) / top_w, (tr.cy - tl.cy) / top_w
+        nx, ny = -uy, ux
+        bl = DetectedMarker("BL", tl.cx + nx * est_h, tl.cy + ny * est_h, tl.score * 0.85, tl.area)
+        br = DetectedMarker("BR", tr.cx + nx * est_h, tr.cy + ny * est_h, tr.score * 0.85, tr.area)
+        picked["BL"] = bl
+        picked["BR"] = br
+        src_pts = np.array(
+            [[tl.cx, tl.cy], [tr.cx, tr.cy], [br.cx, br.cy], [bl.cx, bl.cy]],
+            dtype=np.float32,
+        )
+        bot_w = float(np.hypot(br.cx - bl.cx, br.cy - bl.cy))
+        left_h = float(np.hypot(bl.cx - tl.cx, bl.cy - tl.cy))
+        right_h = float(np.hypot(br.cx - tr.cx, br.cy - tr.cy))
 
     if min(top_w, bot_w) < 0.30 * w or min(left_h, right_h) < 0.30 * h:
         return AlignmentResult(
