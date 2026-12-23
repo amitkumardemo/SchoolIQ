@@ -74,7 +74,8 @@ export class GatePassService {
     settings: Record<string, any>;
     gp: GatePassErpState;
   }> {
-    const tenant = await this.prisma.tenant.findUnique({
+    const db = await this.prisma.forTenant(tenantId);
+    const tenant = await db.tenant.findUnique({
       where: { id: tenantId },
       select: {
         id: true,
@@ -116,7 +117,8 @@ export class GatePassService {
     const now = Date.now();
     gp.otpChallenges = gp.otpChallenges.filter((c) => c.expiresAt > now - 3600_000);
 
-    await this.prisma.tenant.update({
+    const db = await this.prisma.forTenant(tenantId);
+    await db.tenant.update({
       where: { id: tenantId },
       data: {
         systemSettings: {

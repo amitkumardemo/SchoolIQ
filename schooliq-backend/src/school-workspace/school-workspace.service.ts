@@ -83,7 +83,8 @@ export class SchoolWorkspaceService {
     settings: Record<string, any>;
     ws: WorkspaceState;
   }> {
-    const tenant = await this.prisma.tenant.findUnique({
+    const db = await this.prisma.forTenant(tenantId);
+    const tenant = await db.tenant.findUnique({
       where: { id: tenantId },
       select: { systemSettings: true },
     });
@@ -108,7 +109,8 @@ export class SchoolWorkspaceService {
     settings: Record<string, any>,
     ws: WorkspaceState
   ) {
-    await this.prisma.tenant.update({
+    const db = await this.prisma.forTenant(tenantId);
+    await db.tenant.update({
       where: { id: tenantId },
       data: {
         systemSettings: {

@@ -105,6 +105,17 @@ export const SETTINGS_NAVIGATION_ITEMS: NavigationItem[] = [
     status: "active",
     description: "RBAC policies across Principal, Teachers, Staff & Parents",
   },
+  {
+    id: "dedicated-database",
+    label: "Database & Storage",
+    href: "/settings/database",
+    iconName: "Database",
+    iconColorClass: "text-teal-400 bg-teal-500/20",
+    groupId: "settings",
+    requiredPermission: "settings.school.manage",
+    status: "active",
+    description: "Connect dedicated Neon PostgreSQL database & transfer school data",
+  },
 ];
 
 export interface MasterAdminNavItem {
@@ -1328,6 +1339,16 @@ export const SIDEBAR_NAVIGATION: NavigationGroup[] = [
     defaultOpen: false,
     roles: ["Principal", "School Admin"],
     items: [
+      {
+        id: "gatepass-dashboard",
+        label: "Dashboard",
+        href: "/gatepass/dashboard",
+        iconName: "LayoutDashboard",
+        groupId: "gatepass",
+        requiredPermission: "gatepass.view",
+        status: "active",
+        description: "Gate pass overview, live outside count & departure analytics",
+      },
       {
         id: "gatepass-list",
         label: "Gate passes",

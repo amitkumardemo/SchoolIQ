@@ -42,6 +42,7 @@ import { Select } from "@/components/ui/Select";
 import { useToast } from "@/components/ui/Toast";
 import { resolveMediaSrc } from "@/lib/studentMappers";
 import { syncAuthSessionFromServer } from "@/services/masterAdminStore";
+import { DedicatedNeonDbCard } from "./DedicatedNeonDbCard";
 
 type SettingsSectionId =
   | "general"
@@ -2053,6 +2054,8 @@ export default function SchoolProfileSettingsView() {
           )}
         </Card>
       </div>
+
+      <DedicatedNeonDbCard />
     </div>
   );
 }
