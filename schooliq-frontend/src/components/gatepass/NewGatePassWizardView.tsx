@@ -31,6 +31,8 @@ interface StudentOption {
   sectionName: string;
   fatherName: string;
   motherName: string;
+  fatherPhone?: string;
+  motherPhone?: string;
   phone: string;
   photoUrl?: string;
 }
@@ -118,17 +120,43 @@ export const NewGatePassWizardView: React.FC = () => {
       const stuJson = stuRes.ok ? await stuRes.json().catch(() => ({})) : {};
       const list = Array.isArray(stuJson?.students) ? stuJson.students : [];
       setStudents(
-        list.map((s: any) => ({
-          id: s.id,
-          admissionNumber: s.admissionNumber || s.admissionNo || "",
-          name: s.name || s.fullName || "",
-          className: s.className || "",
-          sectionName: s.sectionName || "",
-          fatherName: s.fatherName || "",
-          motherName: s.motherName || "",
-          phone: s.fatherPhone || s.motherPhone || s.phone || s.mobile || "",
-          photoUrl: s.photoUrl || s.avatarUrl || "",
-        }))
+        list.map((s: any) => {
+          const guardians = Array.isArray(s.guardians) ? s.guardians : [];
+          const primaryGuardian =
+            guardians.find((g: any) => g?.isPrimary) || guardians[0];
+          const father = guardians.find((g: any) =>
+            String(g?.relation || "").toUpperCase().includes("FATHER")
+          );
+          const mother = guardians.find((g: any) =>
+            String(g?.relation || "").toUpperCase().includes("MOTHER")
+          );
+          const fatherName = s.fatherName || father?.fullName || s.guardianName || "";
+          const motherName = s.motherName || mother?.fullName || "";
+          const fatherPhone = s.fatherPhone || father?.phone || "";
+          const motherPhone = s.motherPhone || mother?.phone || "";
+          const defaultPhone =
+            fatherPhone ||
+            motherPhone ||
+            s.guardianPhone ||
+            s.guardianMobile ||
+            primaryGuardian?.phone ||
+            s.phone ||
+            s.mobile ||
+            "";
+          return {
+            id: s.id,
+            admissionNumber: s.admissionNumber || s.admissionNo || "",
+            name: s.name || s.fullName || "",
+            className: s.className || "",
+            sectionName: s.sectionName || "",
+            fatherName,
+            motherName,
+            fatherPhone,
+            motherPhone,
+            phone: defaultPhone,
+            photoUrl: s.photoUrl || s.avatarUrl || "",
+          };
+        })
       );
 
       if (trRes && trRes.ok) {
@@ -158,16 +186,33 @@ export const NewGatePassWizardView: React.FC = () => {
 
   const handleSelectStudent = (stu: StudentOption) => {
     setSelectedStudent(stu);
-    setAuthorizedPersonName(stu.fatherName || stu.motherName || "");
-    setAuthorizedMobile(stu.phone || "");
+    if (accompanyingPerson === "Mother") {
+      setAuthorizedPersonName(stu.motherName || stu.fatherName || "");
+      setAuthorizedMobile(stu.motherPhone || stu.phone || "");
+    } else if (accompanyingPerson === "Self") {
+      setAuthorizedPersonName(stu.name || "");
+      setAuthorizedMobile(stu.phone || "");
+    } else {
+      setAuthorizedPersonName(stu.fatherName || stu.motherName || "");
+      setAuthorizedMobile(stu.fatherPhone || stu.phone || "");
+    }
   };
 
   const handleAccompanyingChange = (val: string) => {
     setAccompanyingPerson(val);
     if (!selectedStudent) return;
-    if (val === "Father") setAuthorizedPersonName(selectedStudent.fatherName || "");
-    else if (val === "Mother") setAuthorizedPersonName(selectedStudent.motherName || "");
-    else if (val === "Self") setAuthorizedPersonName(selectedStudent.name || "");
+    if (val === "Father") {
+      setAuthorizedPersonName(selectedStudent.fatherName || "");
+      setAuthorizedMobile(selectedStudent.fatherPhone || selectedStudent.phone || "");
+    } else if (val === "Mother") {
+      setAuthorizedPersonName(selectedStudent.motherName || "");
+      setAuthorizedMobile(selectedStudent.motherPhone || selectedStudent.phone || "");
+    } else if (val === "Self") {
+      setAuthorizedPersonName(selectedStudent.name || "");
+      setAuthorizedMobile(selectedStudent.phone || "");
+    } else {
+      setAuthorizedMobile(selectedStudent.phone || "");
+    }
   };
 
   const submitGatePass = async (bypassOtp: boolean, otpIsVerified: boolean) => {

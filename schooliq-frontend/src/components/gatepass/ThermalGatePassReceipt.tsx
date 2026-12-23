@@ -3,7 +3,7 @@
 
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { Printer } from "lucide-react";
+import { Download, Printer } from "lucide-react";
 import { resolveMediaSrc } from "@/lib/studentMappers";
 
 export interface ThermalPassData {
@@ -39,11 +39,12 @@ export const ThermalGatePassReceipt: React.FC<ThermalGatePassReceiptProps> = ({
   showPrintButton = true,
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState("");
+  const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
     let active = true;
     QRCode.toDataURL(pass.passNo || "GATEPASS", {
-      width: 220,
+      width: 320,
       margin: 1,
       color: { dark: "#000000", light: "#FFFFFF" },
       errorCorrectionLevel: "M",
@@ -58,6 +59,227 @@ export const ThermalGatePassReceipt: React.FC<ThermalGatePassReceiptProps> = ({
   }, [pass.passNo]);
 
   const logoSrc = resolveMediaSrc(school.logoUrl);
+
+  const loadImage = (src: string): Promise<HTMLImageElement | null> =>
+    new Promise((resolve) => {
+      if (!src) return resolve(null);
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => resolve(img);
+      img.onerror = () => resolve(null);
+      img.src = src;
+    });
+
+  const wrapLines = (
+    ctx: CanvasRenderingContext2D,
+    text: string,
+    maxWidth: number,
+  ): string[] => {
+    const words = text.trim().split(/\s+/);
+    const lines: string[] = [];
+    let current = "";
+    for (const word of words) {
+      const candidate = current ? `${current} ${word}` : word;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        current = candidate;
+      } else {
+        if (current) lines.push(current);
+        current = word;
+      }
+    }
+    if (current) lines.push(current);
+    return lines;
+  };
+
+  const handleDownloadThermalPng = async () => {
+    setDownloading(true);
+    try {
+      // 72mm printable width at 203 DPI thermal standard = 576px
+      const W = 576;
+      const PAD_X = 28;
+      const CONTENT_W = W - PAD_X * 2;
+      const CENTER_X = W / 2;
+
+      const [logoImg, qrImg] = await Promise.all([
+        logoSrc ? loadImage(logoSrc) : Promise.resolve(null),
+        qrDataUrl ? loadImage(qrDataUrl) : Promise.resolve(null),
+      ]);
+
+      const measureCanvas = document.createElement("canvas");
+      const mCtx = measureCanvas.getContext("2d");
+      if (!mCtx) return;
+
+      const taglineLines = school.tagline
+        ? (() => {
+            mCtx.font = "600 18px sans-serif";
+            return wrapLines(mCtx, school.tagline, CONTENT_W);
+          })()
+        : [];
+      const addressLines = school.address
+        ? (() => {
+            mCtx.font = "600 16px sans-serif";
+            return wrapLines(mCtx, school.address.toUpperCase(), CONTENT_W);
+          })()
+        : [];
+      const schoolNameLines = (() => {
+        mCtx.font = "800 26px sans-serif";
+        return wrapLines(mCtx, school.name, CONTENT_W);
+      })();
+
+      // Calculate exact height dynamically
+      let totalH = 28;
+      if (logoImg) totalH += 88 + 12;
+      totalH += schoolNameLines.length * 32;
+      if (taglineLines.length) totalH += 6 + taglineLines.length * 23;
+      if (addressLines.length) totalH += 6 + addressLines.length * 21;
+      if (school.affiliationBoard) totalH += 6 + 22;
+      totalH += 44; // GATE PASS title + spacing
+      totalH += 18; // solid divider + top pad
+      totalH += 32; // personName
+      if (pass.className || pass.admissionNo) totalH += 24;
+      totalH += 22; // passType + passValidity
+      if (pass.authorizedPersonName) totalH += 22;
+      if (qrImg) totalH += 18 + 290 + 18;
+      totalH += 20; // dashed divider + top pad
+      totalH += 22; // GATE PASS ID label
+      totalH += 30; // passNo
+      totalH += 26; // footer note
+      totalH += 28; // bottom margin
+
+      const canvas = document.createElement("canvas");
+      canvas.width = W;
+      canvas.height = totalH;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      // Crisp white background
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, W, totalH);
+      ctx.fillStyle = "#000000";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+
+      let y = 28;
+
+      if (logoImg) {
+        const size = 88;
+        ctx.save();
+        ctx.filter = "grayscale(100%) contrast(125%)";
+        ctx.drawImage(logoImg, CENTER_X - size / 2, y, size, size);
+        ctx.restore();
+        y += size + 12;
+      }
+
+      ctx.font = "800 26px sans-serif";
+      for (const line of schoolNameLines) {
+        ctx.fillText(line, CENTER_X, y);
+        y += 32;
+      }
+
+      if (taglineLines.length) {
+        y += 6;
+        ctx.font = "600 18px sans-serif";
+        for (const line of taglineLines) {
+          ctx.fillText(line, CENTER_X, y);
+          y += 23;
+        }
+      }
+
+      if (addressLines.length) {
+        y += 6;
+        ctx.font = "600 16px sans-serif";
+        for (const line of addressLines) {
+          ctx.fillText(line, CENTER_X, y);
+          y += 21;
+        }
+      }
+
+      if (school.affiliationBoard) {
+        y += 6;
+        ctx.font = "500 16px sans-serif";
+        ctx.fillText(`Affiliated to ${school.affiliationBoard}`, CENTER_X, y);
+        y += 22;
+      }
+
+      y += 14;
+      ctx.font = "900 24px sans-serif";
+      ctx.fillText("G A T E   P A S S", CENTER_X, y);
+      y += 30;
+
+      // Solid divider
+      ctx.strokeStyle = "#000000";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(PAD_X, y);
+      ctx.lineTo(W - PAD_X, y);
+      ctx.stroke();
+      y += 18;
+
+      ctx.font = "800 25px sans-serif";
+      ctx.fillText(pass.personName.toUpperCase(), CENTER_X, y);
+      y += 32;
+
+      if (pass.className || pass.admissionNo) {
+        ctx.font = "600 18px sans-serif";
+        const sub = [
+          pass.className,
+          pass.admissionNo ? `Adm: ${pass.admissionNo}` : "",
+        ]
+          .filter(Boolean)
+          .join(" · ");
+        ctx.fillText(sub, CENTER_X, y);
+        y += 24;
+      }
+
+      ctx.font = "500 17px sans-serif";
+      ctx.fillText(`${pass.passType} · ${pass.passValidity}`, CENTER_X, y);
+      y += 22;
+
+      if (pass.authorizedPersonName) {
+        const withText = `With: ${pass.authorizedPersonName}${
+          pass.accompanyingPerson ? ` (${pass.accompanyingPerson})` : ""
+        }`;
+        ctx.fillText(withText, CENTER_X, y);
+        y += 22;
+      }
+
+      if (qrImg) {
+        y += 18;
+        const qrSize = 290;
+        ctx.drawImage(qrImg, CENTER_X - qrSize / 2, y, qrSize, qrSize);
+        y += qrSize + 18;
+      }
+
+      // Dashed divider
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(PAD_X, y);
+      ctx.lineTo(W - PAD_X, y);
+      ctx.stroke();
+      ctx.restore();
+      y += 20;
+
+      ctx.font = "700 16px sans-serif";
+      ctx.fillText("G A T E   P A S S   I D", CENTER_X, y);
+      y += 22;
+
+      ctx.font = "900 22px sans-serif";
+      ctx.fillText(pass.passNo, CENTER_X, y);
+      y += 30;
+
+      ctx.font = "500 17px sans-serif";
+      ctx.fillText("Please present this pass at the school gate.", CENTER_X, y);
+
+      const link = document.createElement("a");
+      link.download = `gate-pass-${pass.passNo || "receipt"}-80mm.png`;
+      link.href = canvas.toDataURL("image/png");
+      link.click();
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -171,7 +393,7 @@ export const ThermalGatePassReceipt: React.FC<ThermalGatePassReceiptProps> = ({
       </div>
 
       {showPrintButton && (
-        <div className="flex justify-center print:hidden">
+        <div className="flex flex-wrap items-center justify-center gap-2.5 print:hidden">
           <button
             type="button"
             onClick={() => window.print()}
@@ -179,6 +401,15 @@ export const ThermalGatePassReceipt: React.FC<ThermalGatePassReceiptProps> = ({
           >
             <Printer className="h-4 w-4" />
             <span>Print 80mm Thermal Gate Pass</span>
+          </button>
+          <button
+            type="button"
+            onClick={handleDownloadThermalPng}
+            disabled={downloading}
+            className="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold shadow-sm disabled:opacity-60"
+          >
+            <Download className="h-4 w-4" />
+            <span>{downloading ? "Generating..." : "Download 80mm Receipt (PNG)"}</span>
           </button>
         </div>
       )}

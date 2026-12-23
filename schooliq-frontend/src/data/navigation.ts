@@ -466,6 +466,17 @@ export const SIDEBAR_NAVIGATION: NavigationGroup[] = [
         description: "Archived, TC-issued, and deactivated student records",
       },
       {
+        id: "student-transfer-tc",
+        label: "Transfer & TC",
+        href: "/academics/students/transfer",
+        iconName: "FileText",
+        groupId: "students",
+        requiredPermission: "academics.students.view",
+        status: "active",
+        roles: ["Principal", "School Admin"],
+        description: "Issue official 14-point CBSE Transfer Certificates (TC)",
+      },
+      {
         id: "student-houses",
         label: "Houses",
         href: "/students/houses",

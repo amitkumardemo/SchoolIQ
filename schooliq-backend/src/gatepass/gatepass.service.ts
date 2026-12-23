@@ -200,31 +200,59 @@ export class GatePassService {
 
     const smsText = `${tenant.name}: Your Gate Pass verification OTP for ${studentName} is ${code}. Valid for 10 minutes. Do not share.`;
     const apiKey = (process.env.APITXT_API_KEY || '').trim();
-    const senderId = (process.env.APITXT_SENDER_ID || 'SCHIQ').trim();
-    const endpoint = (process.env.APITXT_API_URL || 'https://apitxt.com/api/sendMsg').trim();
+    const senderId = (process.env.APITXT_SENDER_ID || 'SCHLIQ').trim();
+    const endpoint = (process.env.APITXT_API_URL || 'https://apitxt.com/api/sendOTP').trim();
 
     let smsDispatched = false;
     let providerNote = 'OTP generated.';
 
     if (apiKey) {
       try {
+        const digitsOnly = cleanMobile.replace(/\D/g, '');
+        const normalizedMobile =
+          digitsOnly.length === 10 ? `91${digitsOnly}` : digitsOnly;
+        const isSendOtpEndpoint = endpoint.toLowerCase().includes('sendotp');
+        const formBody = isSendOtpEndpoint
+          ? new URLSearchParams({
+              authkey: apiKey,
+              mobile: normalizedMobile,
+              otp: code,
+            })
+          : new URLSearchParams({
+              authkey: apiKey,
+              sender: senderId,
+              mobiles: normalizedMobile,
+              message: smsText,
+              route: process.env.APITXT_ROUTE || '4',
+            });
+        if (!isSendOtpEndpoint) {
+          if (process.env.APITXT_TEMPLATE_ID) {
+            formBody.set('template_id', process.env.APITXT_TEMPLATE_ID.trim());
+          }
+          if (process.env.APITXT_PE_ID) {
+            formBody.set('pe_id', process.env.APITXT_PE_ID.trim());
+          }
+        }
+
         const res = await fetch(endpoint, {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            api_key: apiKey,
-            apikey: apiKey,
-            sender: senderId,
-            number: cleanMobile.replace(/^\+/, ''),
-            mobile: cleanMobile.replace(/^\+/, ''),
-            message: smsText,
-            msg: smsText,
-          }),
+          headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+          body: formBody.toString(),
         });
-        smsDispatched = res.ok;
-        providerNote = res.ok
+        const rawText = await res.text();
+        let parsed: any = null;
+        try {
+          parsed = rawText ? JSON.parse(rawText) : null;
+        } catch {
+          parsed = null;
+        }
+
+        const isApiSuccess =
+          res.ok && parsed?.status !== 'error' && parsed?.type !== 'error';
+        smsDispatched = isApiSuccess;
+        providerNote = isApiSuccess
           ? `OTP sent via apitxt.com to ${cleanMobile}.`
-          : `apitxt.com returned HTTP ${res.status}.`;
+          : `apitxt.com error (${res.status}): ${parsed?.message || rawText || 'Unknown error'}`;
       } catch (err: any) {
         providerNote = `SMS gateway unreachable: ${err?.message || 'network error'}`;
       }
@@ -236,8 +264,8 @@ export class GatePassService {
       success: true,
       smsDispatched,
       message: providerNote,
-      // Expose testOtp only when APITXT_API_KEY is not configured so testing is never blocked
-      ...(apiKey ? {} : { testOtp: code }),
+      // Expose testOtp whenever SMS was not dispatched so gate pass testing is never blocked
+      ...(smsDispatched ? {} : { testOtp: code }),
     };
   }
 
