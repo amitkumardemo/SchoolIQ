@@ -16,6 +16,7 @@ import {
   Monitor,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { UiverseLogoutButton } from "@/components/ui/UiverseLogoutButton";
 import { getActiveAuthSession, logoutAuthSession } from "@/services/masterAdminStore";
 import { getRolePolicy } from "@/lib/rbac";
 import { resolveMediaSrc } from "@/lib/studentMappers";
@@ -255,15 +256,11 @@ export const ProfileDropdown: React.FC<ProfileDropdownProps> = ({
           </div>
 
           {/* Sign Out */}
-          <div className="pt-1 mt-1 border-t border-slate-100 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="flex w-full items-center gap-2.5 px-3 py-2 rounded-xl hover:bg-rose-50 dark:hover:bg-rose-950/60 text-rose-600 dark:text-rose-400 font-semibold transition-colors cursor-pointer"
-            >
-              <LogOut className="h-4 w-4" />
-              <span>Sign Out</span>
-            </button>
+          <div className="pt-2 mt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between px-1">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+              Session
+            </span>
+            <UiverseLogoutButton onClick={handleSignOut} />
           </div>
         </div>
       )}

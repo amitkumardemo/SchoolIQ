@@ -102,28 +102,26 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
         "group relative flex flex-col justify-between overflow-hidden rounded-2xl bg-white dark:bg-linear-to-b dark:from-[#131F38] dark:to-[#0E172B]",
         "border border-slate-100/90 dark:border-slate-700/60 dark:hover:border-slate-600/80 shadow-[0_4px_16px_rgba(15,23,42,0.03)] dark:shadow-[0_8px_24px_rgba(0,0,0,0.32)]",
         "transition-all duration-300 hover:shadow-[0_8px_24px_rgba(15,23,42,0.06)] hover:-translate-y-0.5",
-        "min-h-[92px] sm:min-h-[160px] p-2.5 sm:p-4 select-none",
+        "min-h-[88px] sm:min-h-[128px] p-3 sm:p-4 select-none",
         className
       )}
     >
-      {/* Top Icon Box */}
-      <div className="relative z-10 flex items-start justify-between">
-        <div
-          className={cn(
-            "flex h-8 w-8 sm:h-10 sm:w-10 items-center justify-center rounded-xl transition-transform group-hover:scale-105",
-            theme.iconBg,
-            theme.iconColor
-          )}
-        >
-          {React.createElement(ICON_MAP[icon] ?? Activity, {
-            className: "h-4 w-4 sm:h-5 sm:w-5",
-            strokeWidth: 2.2,
-          })}
-        </div>
+      {/* Subtle Background Watermark Icon */}
+      <div
+        aria-hidden="true"
+        className={cn(
+          "pointer-events-none absolute -right-2 top-3 sm:right-2 sm:top-4 z-0 opacity-[0.09] dark:opacity-[0.12] -rotate-12 transition-transform duration-300 group-hover:scale-110 group-hover:-rotate-6",
+          theme.iconColor
+        )}
+      >
+        {React.createElement(ICON_MAP[icon] ?? Activity, {
+          className: "h-16 w-16 sm:h-20 sm:w-20",
+          strokeWidth: 1.6,
+        })}
       </div>
 
       {/* Metric Content */}
-      <div className="relative z-10 mt-2 sm:mt-3">
+      <div className="relative z-10 mt-1">
         <p className="hidden sm:block text-[12.5px] font-medium text-slate-500 dark:text-slate-400">
           {title}
         </p>
