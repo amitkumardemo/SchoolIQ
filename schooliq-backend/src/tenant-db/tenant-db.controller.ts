@@ -71,11 +71,12 @@ export class TenantDbController {
   @Post('transfer')
   async transferData(
     @CurrentUser() user: JwtPayload,
-    @Body() body: { tenantId?: string; databaseUrl?: string }
+    @Body() body: { tenantId?: string; databaseUrl?: string; purgePlatformData?: boolean }
   ) {
     return this.tenantDbService.transferSchoolData(
       this.resolveTargetTenant(user, body?.tenantId),
-      body?.databaseUrl
+      body?.databaseUrl,
+      Boolean(body?.purgePlatformData)
     );
   }
 }

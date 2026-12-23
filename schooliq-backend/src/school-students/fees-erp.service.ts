@@ -35,7 +35,8 @@ export class FeesErpService {
     settings: Record<string, any>;
     state: FeesErpState;
   }> {
-    const tenant = await this.prisma.tenant.findUnique({
+    const db = await this.prisma.forTenant(tenantId);
+    const tenant = await db.tenant.findUnique({
       where: { id: tenantId },
       select: { systemSettings: true },
     });
@@ -63,7 +64,8 @@ export class FeesErpService {
     settings: Record<string, any>,
     state: FeesErpState
   ) {
-    await this.prisma.tenant.update({
+    const db = await this.prisma.forTenant(tenantId);
+    await db.tenant.update({
       where: { id: tenantId },
       data: {
         systemSettings: {
@@ -75,9 +77,10 @@ export class FeesErpService {
   }
 
   async getBootstrap(tenantId: string) {
+    const db = await this.prisma.forTenant(tenantId);
     const [{ settings, state }, students, classes] = await Promise.all([
       this.getState(tenantId),
-      this.prisma.student.findMany({
+      db.student.findMany({
         where: { tenantId, recordType: 'REGULAR', status: 'ACTIVE' },
         include: {
           section: { include: { class: true } },
@@ -85,7 +88,7 @@ export class FeesErpService {
         },
         orderBy: { firstName: 'asc' },
       }),
-      this.prisma.class.findMany({
+      db.class.findMany({
         where: { tenantId },
         orderBy: [{ numericGrade: 'asc' }, { name: 'asc' }],
         include: { sections: { orderBy: { name: 'asc' } } },
@@ -290,7 +293,8 @@ export class FeesErpService {
       }
     }
 
-    await this.prisma.tenant.update({
+    const db = await this.prisma.forTenant(tenantId);
+    await db.tenant.update({
       where: { id: tenantId },
       data: {
         systemSettings: {
@@ -326,7 +330,8 @@ export class FeesErpService {
       return true;
     });
 
-    await this.prisma.tenant.update({
+    const db = await this.prisma.forTenant(tenantId);
+    await db.tenant.update({
       where: { id: tenantId },
       data: {
         systemSettings: {
@@ -410,7 +415,8 @@ export class FeesErpService {
         )
       : [];
 
-    await this.prisma.tenant.update({
+    const db = await this.prisma.forTenant(tenantId);
+    await db.tenant.update({
       where: { id: tenantId },
       data: {
         systemSettings: {
@@ -474,7 +480,8 @@ export class FeesErpService {
         )
       : [];
 
-    await this.prisma.tenant.update({
+    const db = await this.prisma.forTenant(tenantId);
+    await db.tenant.update({
       where: { id: tenantId },
       data: {
         systemSettings: { ...settings, feesErp: state, studentFeeLedger: ledger } as any,

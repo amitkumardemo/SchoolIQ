@@ -213,7 +213,11 @@ export class TenantDbService {
     return { success: true, message: 'All SchoolIQ tables initialized on Dedicated Neon DB.' };
   }
 
-  async transferSchoolData(tenantId: string, rawUrl?: string) {
+  async transferSchoolData(
+    tenantId: string,
+    rawUrl?: string,
+    purgePlatformData = false
+  ) {
     const targetUrl = await this.resolveTargetUrl(tenantId, rawUrl);
 
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId } });
@@ -327,9 +331,28 @@ export class TenantDbService {
 
       const settings =
         tenant.systemSettings && typeof tenant.systemSettings === 'object'
-          ? (tenant.systemSettings as Record<string, any>)
+          ? { ...(tenant.systemSettings as Record<string, any>) }
           : {};
       const prev = settings.dedicatedDb || {};
+
+      let purged = false;
+      if (purgePlatformData) {
+        await this.prisma.$transaction(async (tx) => {
+          await tx.admissionApplication.deleteMany({ where: { tenantId } });
+          await tx.enquiry.deleteMany({ where: { tenantId } });
+          await tx.student.deleteMany({ where: { tenantId } });
+          await tx.section.deleteMany({ where: { class: { tenantId } } });
+          await tx.class.deleteMany({ where: { tenantId } });
+          await tx.subject.deleteMany({ where: { tenantId } });
+          await tx.academicSession.deleteMany({ where: { tenantId } });
+        });
+        delete settings.feesErp;
+        delete settings.transportErp;
+        delete settings.academicsErp;
+        delete settings.workspaceErp;
+        delete settings.gatePassErp;
+        purged = true;
+      }
 
       await this.prisma.tenant.update({
         where: { id: tenantId },
@@ -338,9 +361,11 @@ export class TenantDbService {
             ...settings,
             dedicatedDb: {
               ...prev,
+              enabled: true,
               schemaInitialized: true,
               lastSyncedAt: new Date().toISOString(),
               lastTransferSummary: summary,
+              platformDataPurged: purged,
             },
           } as unknown as Prisma.InputJsonValue,
         },
@@ -351,7 +376,10 @@ export class TenantDbService {
       return {
         success: true,
         summary,
-        message: `Transferred ${students.length} students, ${classes.length} classes, ${enquiries.length} enquiries & ${memberships.length} staff accounts to Dedicated Neon DB.`,
+        purged,
+        message: purged
+          ? `Moved ${students.length} students, ${classes.length} classes & ${enquiries.length} enquiries to Dedicated Neon DB and cleared operational data from Platform DB.`
+          : `Transferred ${students.length} students, ${classes.length} classes, ${enquiries.length} enquiries & ${memberships.length} staff accounts to Dedicated Neon DB.`,
       };
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : String(err);

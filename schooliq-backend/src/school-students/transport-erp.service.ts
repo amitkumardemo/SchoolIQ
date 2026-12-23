@@ -75,7 +75,8 @@ export class TransportErpService {
     settings: Record<string, any>;
     state: TransportErpState;
   }> {
-    const tenant = await this.prisma.tenant.findUnique({
+    const db = await this.prisma.forTenant(tenantId);
+    const tenant = await db.tenant.findUnique({
       where: { id: tenantId },
       select: { systemSettings: true },
     });
@@ -107,7 +108,8 @@ export class TransportErpService {
     settings: Record<string, any>,
     state: TransportErpState
   ) {
-    await this.prisma.tenant.update({
+    const db = await this.prisma.forTenant(tenantId);
+    await db.tenant.update({
       where: { id: tenantId },
       data: {
         systemSettings: {
@@ -119,9 +121,10 @@ export class TransportErpService {
   }
 
   async getBootstrap(tenantId: string) {
+    const db = await this.prisma.forTenant(tenantId);
     const [{ state }, students, classes] = await Promise.all([
       this.getState(tenantId),
-      this.prisma.student.findMany({
+      db.student.findMany({
         where: { tenantId, recordType: 'REGULAR', status: 'ACTIVE' },
         include: {
           section: { include: { class: true } },
@@ -129,7 +132,7 @@ export class TransportErpService {
         },
         orderBy: { firstName: 'asc' },
       }),
-      this.prisma.class.findMany({
+      db.class.findMany({
         where: { tenantId },
         orderBy: [{ numericGrade: 'asc' }, { name: 'asc' }],
         include: { sections: { orderBy: { name: 'asc' } } },

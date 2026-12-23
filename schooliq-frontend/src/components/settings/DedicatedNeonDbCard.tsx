@@ -34,6 +34,7 @@ export const DedicatedNeonDbCard: React.FC = () => {
   const [databaseUrl, setDatabaseUrl] = useState("");
   const [showUrl, setShowUrl] = useState(false);
   const [enabled, setEnabled] = useState(false);
+  const [purgePlatformData, setPurgePlatformData] = useState(true);
   const [busyAction, setBusyAction] = useState<"" | "test" | "init" | "transfer" | "save">("");
 
   const loadStatus = useCallback(async () => {
@@ -87,6 +88,7 @@ export const DedicatedNeonDbCard: React.FC = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(databaseUrl.trim() ? { databaseUrl } : {}),
+          purgePlatformData,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -137,6 +139,7 @@ export const DedicatedNeonDbCard: React.FC = () => {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...(databaseUrl.trim() ? { databaseUrl } : {}),
+          purgePlatformData,
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -238,6 +241,17 @@ export const DedicatedNeonDbCard: React.FC = () => {
               onChange={(e) => setEnabled(e.target.checked)}
             />
             <span>Enable Dedicated Neon DB routing for this school</span>
+          </label>
+
+          <label className="flex items-center gap-2 text-xs font-semibold text-amber-700 dark:text-amber-300 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={purgePlatformData}
+              onChange={(e) => setPurgePlatformData(e.target.checked)}
+            />
+            <span>
+              Move &amp; Delete school operational data from Platform DB after transfer (keep data only on school&apos;s Neon DB)
+            </span>
           </label>
 
           <div className="flex flex-wrap gap-2 pt-1">

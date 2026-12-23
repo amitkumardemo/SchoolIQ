@@ -118,7 +118,8 @@ export class AcademicsErpService {
     settings: Record<string, any>;
     state: AcademicsErpState;
   }> {
-    const tenant = await this.prisma.tenant.findUnique({
+    const db = await this.prisma.forTenant(tenantId);
+    const tenant = await db.tenant.findUnique({
       where: { id: tenantId },
       select: { systemSettings: true },
     });
@@ -157,7 +158,8 @@ export class AcademicsErpService {
     settings: Record<string, any>,
     state: AcademicsErpState
   ) {
-    await this.prisma.tenant.update({
+    const db = await this.prisma.forTenant(tenantId);
+    await db.tenant.update({
       where: { id: tenantId },
       data: {
         systemSettings: { ...settings, academicsErp: state } as any,
@@ -166,6 +168,7 @@ export class AcademicsErpService {
   }
 
   async getBootstrap(tenantId: string) {
+    const db = await this.prisma.forTenant(tenantId);
     const [
       { state },
       classes,
@@ -175,7 +178,7 @@ export class AcademicsErpService {
       deletedStudents,
     ] = await Promise.all([
       this.getState(tenantId),
-      this.prisma.class.findMany({
+      db.class.findMany({
         where: { tenantId },
         orderBy: [{ numericGrade: 'asc' }, { name: 'asc' }],
         include: {
@@ -185,15 +188,15 @@ export class AcademicsErpService {
           },
         },
       }),
-      this.prisma.subject.findMany({
+      db.subject.findMany({
         where: { tenantId },
         orderBy: { name: 'asc' },
       }),
-      this.prisma.academicSession.findMany({
+      db.academicSession.findMany({
         where: { tenantId },
         orderBy: { startDate: 'desc' },
       }),
-      this.prisma.tenantMembership.findMany({
+      db.tenantMembership.findMany({
         where: { tenantId, isActive: true },
         include: { user: { select: { id: true, name: true, email: true } } },
         orderBy: { createdAt: 'asc' },
