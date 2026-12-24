@@ -24,6 +24,8 @@ import {
   Loader2,
   AlertTriangle,
   Sparkles,
+  Upload,
+  X,
   Image as ImageIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
@@ -918,10 +920,13 @@ export const QuestionPaperDesignerView: React.FC = () => {
                 {!isLocked ? (
                   <button
                     type="button"
+                    title="Manage Paper Sets"
+                    aria-label="Manage Paper Sets"
                     onClick={() => setShowPaperSetsModal(true)}
-                    className="ml-1 rounded bg-white px-1.5 py-0.5 text-[10px] font-bold text-blue-600 shadow-2xs hover:bg-blue-50"
+                    className="uiverse-pill-btn uiverse-pill-sm ml-1 bg-white text-blue-600 shadow-2xs hover:bg-blue-50"
                   >
-                    + Sets
+                    <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Paper Sets</span>
                   </button>
                 ) : null}
               </div>
@@ -1032,10 +1037,13 @@ export const QuestionPaperDesignerView: React.FC = () => {
                 {!isLocked ? (
                   <button
                     type="button"
+                    title="Add Section"
+                    aria-label="Add Section"
                     onClick={() => setShowAddSection((v) => !v)}
-                    className="rounded px-1.5 py-0.5 text-[11px] font-semibold text-blue-600 hover:bg-blue-50"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 text-blue-600 hover:bg-blue-100"
                   >
-                    + Add Section
+                    <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Add Section</span>
                   </button>
                 ) : null}
               </div>
@@ -1073,16 +1081,22 @@ export const QuestionPaperDesignerView: React.FC = () => {
                   <div className="flex justify-end gap-1.5">
                     <button
                       type="button"
+                      title="Cancel"
+                      aria-label="Cancel"
                       onClick={() => setShowAddSection(false)}
-                      className="rounded px-2 py-1 text-[11px] text-slate-600 hover:bg-white"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-white text-slate-600 border border-slate-200 hover:bg-slate-50"
                     >
-                      Cancel
+                      <span className="uiverse-pill-icon"><X className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">Cancel</span>
                     </button>
                     <button
                       type="submit"
-                      className="rounded bg-blue-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-blue-700"
+                      title="Add Section"
+                      aria-label="Add Section"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 text-white hover:bg-blue-700"
                     >
-                      Add
+                      <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">Add</span>
                     </button>
                   </div>
                 </form>
@@ -1155,34 +1169,43 @@ export const QuestionPaperDesignerView: React.FC = () => {
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
+                      title="New Question"
+                      aria-label="New Question"
                       onClick={() => {
                         setVersionSourceEq(null);
                         setAutoAttachSectionId(activeSectionId || exam.sections?.[0]?.id || "");
                         setShowQuestionModal(true);
                       }}
-                      className="inline-flex items-center gap-1 rounded-md bg-blue-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-blue-700"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 text-white hover:bg-blue-700"
                     >
-                      <Plus className="h-3 w-3" /> New Q
+                      <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">New Q</span>
                     </button>
                     <button
                       type="button"
+                      title="AI Question Generator"
+                      aria-label="AI Question Generator"
                       onClick={() => {
                         setAiTargetSectionId(activeSectionId || exam?.sections?.[0]?.id || "");
                         setShowAiModal(true);
                       }}
-                      className="inline-flex items-center gap-1 rounded-md bg-violet-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-violet-700"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-violet-600 text-white hover:bg-violet-700"
                     >
-                      <Sparkles className="h-3 w-3" /> AI
+                      <span className="uiverse-pill-icon"><Sparkles className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">AI Gen</span>
                     </button>
                     <button
                       type="button"
+                      title="Bulk Paste Questions"
+                      aria-label="Bulk Paste Questions"
                       onClick={() => {
                         setBulkTargetSectionId(activeSectionId || exam?.sections?.[0]?.id || "");
                         setShowBulkModal(true);
                       }}
-                      className="inline-flex items-center gap-1 rounded-md bg-emerald-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-emerald-700"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 text-white hover:bg-emerald-700"
                     >
-                      Bulk Paste
+                      <span className="uiverse-pill-icon"><Upload className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">Bulk Paste</span>
                     </button>
                   </div>
                 ) : null}
@@ -1251,10 +1274,13 @@ export const QuestionPaperDesignerView: React.FC = () => {
                         {!isLocked ? (
                           <button
                             type="button"
+                            title="Add Question to Paper"
+                            aria-label="Add Question to Paper"
                             onClick={() => handleAddQuestionFromBank(q)}
-                            className="inline-flex items-center gap-0.5 rounded bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-blue-700 hover:bg-blue-100"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 text-blue-700 hover:bg-blue-100"
                           >
-                            <Plus className="h-3 w-3" /> Add
+                            <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Add</span>
                           </button>
                         ) : null}
                       </div>
@@ -1370,18 +1396,22 @@ export const QuestionPaperDesignerView: React.FC = () => {
                                       <button
                                         type="button"
                                         onClick={() => void moveQuestionStep(eq.id, -1)}
-                                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                        className="uiverse-pill-btn uiverse-pill-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700"
                                         title="Move up"
+                                        aria-label="Move up"
                                       >
-                                        <ArrowUp className="h-3.5 w-3.5" />
+                                        <span className="uiverse-pill-icon"><ArrowUp className="h-3.5 w-3.5" /></span>
+                                        <span className="uiverse-pill-label">Up</span>
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => void moveQuestionStep(eq.id, 1)}
-                                        className="rounded p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                                        className="uiverse-pill-btn uiverse-pill-sm text-slate-500 hover:bg-slate-100 hover:text-slate-700"
                                         title="Move down"
+                                        aria-label="Move down"
                                       >
-                                        <ArrowDown className="h-3.5 w-3.5" />
+                                        <span className="uiverse-pill-icon"><ArrowDown className="h-3.5 w-3.5" /></span>
+                                        <span className="uiverse-pill-label">Down</span>
                                       </button>
                                       <button
                                         type="button"
@@ -1390,10 +1420,12 @@ export const QuestionPaperDesignerView: React.FC = () => {
                                           setAutoAttachSectionId(eq.sectionId);
                                           setShowQuestionModal(true);
                                         }}
-                                        className="rounded p-1 text-slate-400 hover:bg-purple-50 hover:text-purple-700"
+                                        className="uiverse-pill-btn uiverse-pill-sm text-slate-500 hover:bg-purple-50 hover:text-purple-700"
                                         title="Create edited version (vN+1)"
+                                        aria-label="New Version"
                                       >
-                                        <GitBranch className="h-3.5 w-3.5" />
+                                        <span className="uiverse-pill-icon"><GitBranch className="h-3.5 w-3.5" /></span>
+                                        <span className="uiverse-pill-label">Edit Ver</span>
                                       </button>
                                       <button
                                         type="button"
@@ -1403,18 +1435,22 @@ export const QuestionPaperDesignerView: React.FC = () => {
                                             eq.sectionId
                                           )
                                         }
-                                        className="rounded p-1 text-slate-400 hover:bg-blue-50 hover:text-blue-700"
+                                        className="uiverse-pill-btn uiverse-pill-sm text-slate-500 hover:bg-blue-50 hover:text-blue-700"
                                         title="Duplicate question"
+                                        aria-label="Duplicate question"
                                       >
-                                        <Copy className="h-3.5 w-3.5" />
+                                        <span className="uiverse-pill-icon"><Copy className="h-3.5 w-3.5" /></span>
+                                        <span className="uiverse-pill-label">Duplicate</span>
                                       </button>
                                       <button
                                         type="button"
                                         onClick={() => void handleRemoveExamQuestion(eq.id)}
-                                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                                        className="uiverse-pill-btn uiverse-pill-sm text-rose-500 hover:bg-rose-50 hover:text-rose-600"
                                         title="Remove from paper"
+                                        aria-label="Remove from paper"
                                       >
-                                        <Trash2 className="h-3.5 w-3.5" />
+                                        <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                                        <span className="uiverse-pill-label">Remove</span>
                                       </button>
                                     </div>
                                   ) : null}

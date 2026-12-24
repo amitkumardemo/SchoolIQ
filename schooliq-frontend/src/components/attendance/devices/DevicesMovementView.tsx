@@ -813,30 +813,41 @@ export const DevicesMovementView: React.FC = () => {
                           </span>
                         )}
                       </td>
-                      <td className="p-3 text-right space-x-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleQrAction(s.id, "view")}
-                          className="px-2 py-1 rounded border border-slate-200 hover:bg-slate-50 font-semibold cursor-pointer"
-                        >
-                          View QR
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleQrAction(s.id, "rotate")}
-                          className="px-2 py-1 rounded border border-blue-200 text-blue-700 hover:bg-blue-50 font-semibold cursor-pointer"
-                        >
-                          Rotate
-                        </button>
-                        {!s.qrTokenRevoked && (
+                      <td className="p-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={() => handleQrAction(s.id, "revoke")}
-                            className="px-2 py-1 rounded border border-rose-200 text-rose-700 hover:bg-rose-50 font-semibold cursor-pointer"
+                            title="View QR Pass"
+                            aria-label="View QR Pass"
+                            onClick={() => handleQrAction(s.id, "view")}
+                            className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 hover:bg-slate-50 text-slate-700 dark:border-slate-700 dark:text-slate-200"
                           >
-                            Revoke
+                            <span className="uiverse-pill-icon"><QrCode className="w-3.5 h-3.5" /></span>
+                            <span className="uiverse-pill-label">View QR</span>
                           </button>
-                        )}
+                          <button
+                            type="button"
+                            title="Rotate QR Token"
+                            aria-label="Rotate QR Token"
+                            onClick={() => handleQrAction(s.id, "rotate")}
+                            className="uiverse-pill-btn uiverse-pill-sm border border-blue-200 text-blue-700 hover:bg-blue-50 dark:border-blue-800 dark:text-blue-300"
+                          >
+                            <span className="uiverse-pill-icon"><RefreshCw className="w-3.5 h-3.5" /></span>
+                            <span className="uiverse-pill-label">Rotate</span>
+                          </button>
+                          {!s.qrTokenRevoked && (
+                            <button
+                              type="button"
+                              title="Revoke QR Token"
+                              aria-label="Revoke QR Token"
+                              onClick={() => handleQrAction(s.id, "revoke")}
+                              className="uiverse-pill-btn uiverse-pill-sm border border-rose-200 text-rose-700 hover:bg-rose-50 dark:border-rose-800 dark:text-rose-300"
+                            >
+                              <span className="uiverse-pill-icon"><ShieldAlert className="w-3.5 h-3.5" /></span>
+                              <span className="uiverse-pill-label">Revoke</span>
+                            </button>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))}

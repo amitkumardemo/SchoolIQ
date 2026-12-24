@@ -197,10 +197,13 @@ export const FeeStructureListView: React.FC = () => {
             <div className="p-3 bg-slate-50/70 border-t border-slate-100 flex items-center justify-between">
               <button
                 type="button"
+                title="Full Breakdown"
+                aria-label="Full Breakdown"
                 onClick={() => setSelectedStructureForPreview(item)}
-                className="text-xs font-semibold text-slate-700 hover:text-blue-600 flex items-center gap-1 transition-colors"
+                className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 bg-white text-slate-700 hover:text-blue-600 hover:border-blue-300"
               >
-                <Eye className="w-3.5 h-3.5" /> Full Breakdown
+                <span className="uiverse-pill-icon"><Eye className="w-3.5 h-3.5" /></span>
+                <span className="uiverse-pill-label">Full Breakdown</span>
               </button>
               <Link
                 href={`/finance/assignments?structure=${item.id}`}

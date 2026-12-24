@@ -387,46 +387,56 @@ export const StaffDocumentsView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => setPreviewDoc(doc)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50"
+                            className="uiverse-pill-btn uiverse-pill-sm text-blue-600 hover:bg-blue-50"
                             title="Preview"
+                            aria-label="Preview"
                           >
-                            <Eye className="h-4 w-4" />
+                            <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Preview</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => handleDownload(doc)}
-                            className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
+                            className="uiverse-pill-btn uiverse-pill-sm text-indigo-600 hover:bg-indigo-50"
                             title="Download"
+                            aria-label="Download"
                           >
-                            <Download className="h-4 w-4" />
+                            <span className="uiverse-pill-icon"><Download className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Download</span>
                           </button>
                           {doc.status !== "Verified" && (
                             <button
                               type="button"
                               onClick={() => void handleStatusChange(doc.id, "Verified")}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50"
+                              className="uiverse-pill-btn uiverse-pill-sm text-emerald-600 hover:bg-emerald-50"
                               title="Verify Document"
+                              aria-label="Verify Document"
                             >
-                              <CheckCircle2 className="h-4 w-4" />
+                              <span className="uiverse-pill-icon"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">Verify</span>
                             </button>
                           )}
                           {doc.status !== "Rejected" && (
                             <button
                               type="button"
                               onClick={() => void handleStatusChange(doc.id, "Rejected")}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50"
+                              className="uiverse-pill-btn uiverse-pill-sm text-amber-600 hover:bg-amber-50"
                               title="Reject Document"
+                              aria-label="Reject Document"
                             >
-                              <XCircle className="h-4 w-4" />
+                              <span className="uiverse-pill-icon"><XCircle className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">Reject</span>
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => void handleDeleteDoc(doc.id)}
-                            className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                            className="uiverse-pill-btn uiverse-pill-sm text-rose-600 hover:bg-rose-50"
                             title="Delete"
+                            aria-label="Delete"
                           >
-                            <Trash2 className="h-4 w-4" />
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
                           </button>
                         </div>
                       </td>

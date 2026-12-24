@@ -141,10 +141,13 @@ export const SubjectsCurriculumView: React.FC = () => {
                     <td className="p-3 text-right">
                       <button
                         type="button"
+                        title="Delete Subject"
+                        aria-label="Delete Subject"
                         onClick={() => handleDelete(s.id)}
-                        className="text-rose-500 hover:text-rose-700 p-1 cursor-pointer"
+                        className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
+                        <span className="uiverse-pill-icon"><Trash2 className="w-3.5 h-3.5" /></span>
+                        <span className="uiverse-pill-label">Delete</span>
                       </button>
                     </td>
                   </tr>

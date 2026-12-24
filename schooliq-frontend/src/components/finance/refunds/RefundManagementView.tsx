@@ -5,6 +5,7 @@ import {
   RotateCcw,
   Search,
   CheckCircle2,
+  XCircle,
   Clock,
   Plus,
   DollarSign,
@@ -337,17 +338,23 @@ export const RefundManagementView: React.FC = () => {
                         <div className="flex items-center justify-end gap-1.5">
                           <button
                             type="button"
+                            title="Sanction Refund"
+                            aria-label="Sanction Refund"
                             onClick={() => handleOpenAction(row, "Approve")}
-                            className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] transition-colors"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 hover:bg-emerald-700 text-white"
                           >
-                            Sanction
+                            <span className="uiverse-pill-icon"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Sanction</span>
                           </button>
                           <button
                             type="button"
+                            title="Reject Refund"
+                            aria-label="Reject Refund"
                             onClick={() => handleOpenAction(row, "Reject")}
-                            className="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[11px] transition-colors"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
                           >
-                            Reject
+                            <span className="uiverse-pill-icon"><XCircle className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Reject</span>
                           </button>
                         </div>
                       ) : (

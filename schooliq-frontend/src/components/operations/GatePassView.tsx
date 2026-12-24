@@ -344,27 +344,34 @@ export const GatePassView: React.FC = () => {
                       {p.status === "IN" && (
                         <button
                           type="button"
+                          title="Mark Exit"
+                          aria-label="Mark Exit"
                           onClick={() => void handleMarkExit(p)}
-                          className="cursor-pointer px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold text-[11px] hover:bg-amber-100"
+                          className="uiverse-pill-btn uiverse-pill-sm bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100"
                         >
-                          Mark Exit
+                          <span className="uiverse-pill-icon"><LogOut className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Mark Exit</span>
                         </button>
                       )}
                       <button
                         type="button"
                         onClick={() => setPrintPass(p)}
                         title="Print GatePass"
-                        className="cursor-pointer p-1.5 rounded-lg bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
+                        aria-label="Print GatePass"
+                        className="uiverse-pill-btn uiverse-pill-sm bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
                       >
-                        <Printer className="h-3.5 w-3.5" />
+                        <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+                        <span className="uiverse-pill-label">Print</span>
                       </button>
                       <button
                         type="button"
                         onClick={() => void handleDelete(p.id)}
-                        title="Delete"
-                        className="cursor-pointer p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
+                        title="Delete Pass"
+                        aria-label="Delete Pass"
+                        className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                        <span className="uiverse-pill-label">Delete</span>
                       </button>
                     </div>
                   </div>

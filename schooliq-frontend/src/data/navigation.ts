@@ -1397,25 +1397,6 @@ export const SIDEBAR_NAVIGATION: NavigationGroup[] = [
     ],
   },
   {
-    id: "make-pass",
-    title: "MAKE PASS",
-    defaultOpen: false,
-    roles: ["Principal", "School Admin", "Vice Principal", "Teacher"],
-    items: [
-      {
-        id: "make-pass-create",
-        label: "Make Pass",
-        href: "/make-pass",
-        iconName: "Plus",
-        groupId: "make-pass",
-        requiredPermission: "gatepass.create",
-        roles: ["Principal", "School Admin", "Vice Principal", "Teacher"],
-        status: "active",
-        description: "Create Student & Staff Gate Pass with OTP Verification & Preview",
-      },
-    ],
-  },
-  {
     id: "communication",
     title: "COMMUNICATION",
     defaultOpen: false,

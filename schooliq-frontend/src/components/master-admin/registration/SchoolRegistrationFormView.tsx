@@ -1138,10 +1138,12 @@ export const SchoolRegistrationFormView: React.FC = () => {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={isUploadingLogo}
-                title="Upload School Crest / Logo to Cloudflare R2"
-                className="h-6.5 w-6.5 rounded-md bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                title="Upload School Crest / Logo"
+                aria-label="Upload Logo"
+                className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 hover:bg-blue-700 text-white shadow-xs"
               >
-                <Camera className="h-3.5 w-3.5" />
+                <span className="uiverse-pill-icon"><Camera className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Upload</span>
               </button>
 
               <button
@@ -1153,9 +1155,11 @@ export const SchoolRegistrationFormView: React.FC = () => {
                 }}
                 disabled={!logoPreviewUrl && !logoUrl}
                 title="Remove Logo"
-                className="h-6.5 w-6.5 rounded-md bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer disabled:opacity-40"
+                aria-label="Remove Logo"
+                className="uiverse-pill-btn uiverse-pill-sm bg-rose-600 hover:bg-rose-700 text-white shadow-xs"
               >
-                <Trash2 className="h-3.5 w-3.5" />
+                <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Remove</span>
               </button>
             </div>
           </div>
@@ -2339,85 +2343,62 @@ export const SchoolRegistrationFormView: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2 ml-auto">
-          {/* Previous Step Button - Icon Only with Hover Tooltip */}
-          <div className="relative group flex items-center justify-center">
-            <button
-              type="button"
-              onClick={handlePrevStep}
-              disabled={activeStep === 1}
-              className="h-9 w-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 disabled:opacity-40 disabled:cursor-not-allowed flex items-center justify-center shadow-2xs transition-all cursor-pointer"
-              aria-label="Previous Step"
-            >
-              <ArrowLeft className="w-4 h-4 stroke-[2.5]" />
-            </button>
-            {activeStep > 1 && (
-              <div className="pointer-events-none absolute bottom-full mb-2 z-30 hidden group-hover:flex flex-col items-center opacity-0 group-hover:opacity-100 transition-all duration-150">
-                <div className="bg-slate-900 text-white px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shadow-lg">
-                  Previous Step
-                </div>
-                <div className="w-1.5 h-1.5 bg-slate-900 rotate-45 -mt-1" />
-              </div>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={handlePrevStep}
+            disabled={activeStep === 1}
+            title="Previous Step"
+            aria-label="Previous Step"
+            className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 shadow-2xs"
+          >
+            <span className="uiverse-pill-icon"><ArrowLeft className="w-4 h-4 stroke-[2.5]" /></span>
+            <span className="uiverse-pill-label">Previous</span>
+          </button>
 
-          {/* Quick Draft Save Button - Icon Only with Hover Tooltip */}
-          <div className="relative group flex items-center justify-center">
-            <button
-              type="button"
-              onClick={() => saveDraft(activeStep)}
-              className="h-9 w-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 flex items-center justify-center shadow-2xs transition-all cursor-pointer"
-              aria-label="Save Draft"
-            >
-              <Save className="w-4 h-4 text-slate-600" />
-            </button>
-            <div className="pointer-events-none absolute bottom-full mb-2 z-30 hidden group-hover:flex flex-col items-center opacity-0 group-hover:opacity-100 transition-all duration-150">
-              <div className="bg-slate-900 text-white px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shadow-lg">
-                Save Draft
-              </div>
-              <div className="w-1.5 h-1.5 bg-slate-900 rotate-45 -mt-1" />
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => saveDraft(activeStep)}
+            title="Save Draft"
+            aria-label="Save Draft"
+            className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 shadow-2xs"
+          >
+            <span className="uiverse-pill-icon"><Save className="w-4 h-4 text-slate-600" /></span>
+            <span className="uiverse-pill-label">Save Draft</span>
+          </button>
 
-          {/* Next Step OR Final Complete Onboarding Button - Icon Only (Arrow Only) with Hover Tooltip */}
           {activeStep < 5 ? (
-            <div className="relative group flex items-center justify-center">
-              <button
-                type="button"
-                onClick={handleNextStep}
-                className="h-9 w-9 rounded-xl bg-blue-600 hover:bg-blue-700 text-white flex items-center justify-center shadow-md cursor-pointer transition-all hover:scale-105"
-                aria-label="Next Step"
-              >
-                <ArrowRight className="w-4 h-4 stroke-[2.5]" />
-              </button>
-              <div className="pointer-events-none absolute bottom-full mb-2 z-30 hidden group-hover:flex flex-col items-center opacity-0 group-hover:opacity-100 transition-all duration-150">
-                <div className="bg-slate-900 text-white px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shadow-lg">
-                  Next: {ONBOARDING_STEPS[activeStep]?.shortTitle || "Next Step"}
-                </div>
-                <div className="w-1.5 h-1.5 bg-slate-900 rotate-45 -mt-1" />
-              </div>
-            </div>
+            <button
+              type="button"
+              onClick={handleNextStep}
+              title={`Next: ${ONBOARDING_STEPS[activeStep]?.shortTitle || "Next Step"}`}
+              aria-label="Next Step"
+              className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 hover:bg-blue-700 text-white shadow-md"
+            >
+              <span className="uiverse-pill-icon"><ArrowRight className="w-4 h-4 stroke-[2.5]" /></span>
+              <span className="uiverse-pill-label">
+                Next: {ONBOARDING_STEPS[activeStep]?.shortTitle || "Step"}
+              </span>
+            </button>
           ) : (
-            <div className="relative group flex items-center justify-center">
-              <button
-                type="button"
-                onClick={() => handleCompleteOnboarding()}
-                disabled={isSubmitting}
-                className="h-9 w-9 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-md cursor-pointer transition-all hover:scale-105 disabled:opacity-50"
-                aria-label="Complete Onboarding & Launch School"
-              >
+            <button
+              type="button"
+              onClick={() => handleCompleteOnboarding()}
+              disabled={isSubmitting}
+              title="Complete Onboarding & Launch School"
+              aria-label="Complete Onboarding & Launch School"
+              className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-md"
+            >
+              <span className="uiverse-pill-icon">
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
                   <CheckCircle2 className="w-4 h-4 stroke-[2.5]" />
                 )}
-              </button>
-              <div className="pointer-events-none absolute bottom-full mb-2 z-30 hidden group-hover:flex flex-col items-center opacity-0 group-hover:opacity-100 transition-all duration-150">
-                <div className="bg-slate-900 text-white px-2.5 py-1 rounded-md text-[11px] font-semibold whitespace-nowrap shadow-lg">
-                  Complete Onboarding &amp; Launch
-                </div>
-                <div className="w-1.5 h-1.5 bg-slate-900 rotate-45 -mt-1" />
-              </div>
-            </div>
+              </span>
+              <span className="uiverse-pill-label">
+                {isSubmitting ? "Launching..." : "Launch School"}
+              </span>
+            </button>
           )}
         </div>
       </div>

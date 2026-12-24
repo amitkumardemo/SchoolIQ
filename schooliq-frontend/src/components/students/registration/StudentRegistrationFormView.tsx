@@ -1131,10 +1131,11 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                 disabled={uploadingPhoto}
                 onClick={() => photoInputRef.current?.click()}
                 title="Upload Student Photo to Cloud Storage"
-                className="h-8 px-2.5 rounded-lg bg-[#0288D1] hover:bg-[#0277BD] text-white flex items-center justify-center gap-1.5 text-xs font-semibold shadow-2xs transition-colors cursor-pointer disabled:opacity-60"
+                aria-label="Upload Student Photo"
+                className="uiverse-pill-btn uiverse-pill-sm bg-[#0288D1] hover:bg-[#0277BD] text-white shadow-2xs"
               >
-                <Camera className="h-3.5 w-3.5" />
-                <span>{studentPhotoUrl ? "Replace" : "Upload"}</span>
+                <span className="uiverse-pill-icon"><Camera className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">{studentPhotoUrl ? "Replace" : "Upload"}</span>
               </button>
               {studentPhotoUrl && (
                 <button
@@ -1144,10 +1145,11 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                     setStudentPhotoPreview("");
                   }}
                   title="Remove Photo"
-                  className="h-8 px-2.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 flex items-center justify-center gap-1 text-xs font-semibold transition-colors cursor-pointer"
+                  aria-label="Remove Photo"
+                  className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  <span>Remove</span>
+                  <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                  <span className="uiverse-pill-label">Remove</span>
                 </button>
               )}
             </div>
@@ -1859,9 +1861,11 @@ export const StudentRegistrationFormView: React.FC<StudentRegistrationFormViewPr
                         setShowParentPass(true);
                       }}
                       title="Generate Random Password"
-                      className="h-8 px-2.5 rounded-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
+                      aria-label="Generate Random Password"
+                      className="uiverse-pill-btn uiverse-pill-sm border border-slate-300 bg-white hover:bg-slate-50 text-slate-700"
                     >
-                      <RefreshCw className="h-3.5 w-3.5" />
+                      <span className="uiverse-pill-icon"><RefreshCw className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">Generate</span>
                     </button>
                   </div>
                 </div>

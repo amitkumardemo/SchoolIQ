@@ -460,42 +460,52 @@ export const DiscountFeesView: React.FC = () => {
           <button
             type="button"
             title="Copy"
+            aria-label="Copy"
             onClick={() => void handleCopy()}
-            className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-slate-500 hover:bg-slate-600 text-white"
+            className="uiverse-pill-btn uiverse-pill-sm bg-slate-500 hover:bg-slate-600 text-white"
           >
-            <Copy className="h-3.5 w-3.5" />
+            <span className="uiverse-pill-icon"><Copy className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Copy</span>
           </button>
           <button
             type="button"
             title="Excel"
+            aria-label="Excel"
             onClick={() => handleExport("xls")}
-            className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white"
+            className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 hover:bg-emerald-700 text-white"
           >
-            <FileSpreadsheet className="h-3.5 w-3.5" />
+            <span className="uiverse-pill-icon"><FileSpreadsheet className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Excel</span>
           </button>
           <button
             type="button"
             title="CSV"
+            aria-label="CSV"
             onClick={() => handleExport("csv")}
-            className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white"
+            className="uiverse-pill-btn uiverse-pill-sm bg-cyan-600 hover:bg-cyan-700 text-white"
           >
-            <Download className="h-3.5 w-3.5" />
+            <span className="uiverse-pill-icon"><Download className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">CSV</span>
           </button>
           <button
             type="button"
             title="PDF"
+            aria-label="PDF"
             onClick={() => window.print()}
-            className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white"
+            className="uiverse-pill-btn uiverse-pill-sm bg-rose-600 hover:bg-rose-700 text-white"
           >
-            <FileText className="h-3.5 w-3.5" />
+            <span className="uiverse-pill-icon"><FileText className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">PDF</span>
           </button>
           <button
             type="button"
             title="Print"
+            aria-label="Print"
             onClick={() => window.print()}
-            className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-900"
+            className="uiverse-pill-btn uiverse-pill-sm bg-amber-400 hover:bg-amber-500 text-slate-900"
           >
-            <Printer className="h-3.5 w-3.5" />
+            <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Print</span>
           </button>
         </div>
 

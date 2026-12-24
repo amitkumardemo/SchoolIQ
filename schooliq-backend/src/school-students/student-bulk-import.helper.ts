@@ -10,6 +10,7 @@ import {
   resolveOrCreateBranchAndSession,
   resolveOrCreateClassAndSection,
   splitFullName,
+  syncAcademicsErpClassesAndSections,
 } from './student-enrollment.helper.js';
 
 export interface BulkImportStudentRowInput {
@@ -326,7 +327,8 @@ export async function executeStudentBulkImport(
             session.id,
             item.className,
             item.sectionName,
-            null
+            null,
+            { skipErpSync: true }
           );
           sectionCache.set(cacheKey, {
             classId: classRow.id,
@@ -335,6 +337,14 @@ export async function executeStudentBulkImport(
             sectionName: sectionRow.name,
           });
         }
+      }
+
+      if (!isExpoCandidate) {
+        await syncAcademicsErpClassesAndSections(
+          tx,
+          tenantId,
+          Array.from(sectionCache.values())
+        );
       }
 
       // Generate collision-free Admission / Expo Registration Numbers in bulk
@@ -514,6 +524,12 @@ export async function executeStudentBulkImport(
         skippedCount: errors.length,
         assignedToExamCount,
         examTitle: targetExam?.title || null,
+        syncedClasses: Array.from(sectionCache.values()).map((meta) => ({
+          classId: meta.classId,
+          className: meta.className,
+          sectionId: meta.sectionId,
+          sectionName: meta.sectionName,
+        })),
         importedStudents: createdStudents.map((stu) => {
           const meta = sectionLabelById.get(stu.sectionId);
           return {

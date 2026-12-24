@@ -241,6 +241,8 @@ export const PickupPointsView: React.FC = () => {
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
+                            title="Edit Pickup Point"
+                            aria-label="Edit Pickup Point"
                             onClick={() => {
                               setEditingId(p.id);
                               setForm({
@@ -250,16 +252,20 @@ export const PickupPointsView: React.FC = () => {
                                 distanceKm: String(p.distanceKm || ""),
                               });
                             }}
-                            className="cursor-pointer p-1.5 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-400"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-400"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Edit</span>
                           </button>
                           <button
                             type="button"
+                            title="Delete Pickup Point"
+                            aria-label="Delete Pickup Point"
                             onClick={() => void handleDelete(p.id)}
-                            className="cursor-pointer p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
                           </button>
                         </div>
                       </td>

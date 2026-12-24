@@ -197,26 +197,32 @@ export const ExitHistoryView: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            title="Export CSV"
+            aria-label="Export CSV"
             onClick={exportCsv}
-            className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold"
+            className="uiverse-pill-btn uiverse-pill-sm bg-white/15 hover:bg-white/25 text-white"
           >
-            <Download className="h-3.5 w-3.5" />
-            <span>Export CSV</span>
+            <span className="uiverse-pill-icon"><Download className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Export CSV</span>
           </button>
           <button
             type="button"
+            title="Export PDF"
+            aria-label="Export PDF"
             onClick={() => window.print()}
-            className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white font-bold"
+            className="uiverse-pill-btn uiverse-pill-sm bg-emerald-500 hover:bg-emerald-600 text-white"
           >
-            <Printer className="h-3.5 w-3.5" />
-            <span>Export PDF</span>
+            <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Export PDF</span>
           </button>
           <Link
             href="/gatepass/guard-scan"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white text-[#0B2B5B] font-bold"
+            title="Guard Scanner"
+            aria-label="Guard Scanner"
+            className="uiverse-pill-btn uiverse-pill-sm bg-white text-[#0B2B5B]"
           >
-            <ShieldCheck className="h-3.5 w-3.5" />
-            <span>Guard Scanner</span>
+            <span className="uiverse-pill-icon"><ShieldCheck className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Guard Scanner</span>
           </Link>
         </div>
       </div>
@@ -389,11 +395,13 @@ export const ExitHistoryView: React.FC = () => {
                         <td className="py-2.5 px-3 text-right print:hidden">
                           <button
                             type="button"
+                            title="View Details"
+                            aria-label="View Details"
                             onClick={() => setSelectedTx(tx)}
-                            className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 font-bold text-[10.5px]"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-100"
                           >
-                            <Eye className="h-3 w-3" />
-                            <span>Details</span>
+                            <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Details</span>
                           </button>
                         </td>
                       </tr>
@@ -460,11 +468,16 @@ export const ExitHistoryView: React.FC = () => {
             </select>
             <button
               type="button"
+              title="Assign Guard"
+              aria-label="Assign Guard"
               disabled={assigning || !assignGuardUserId}
               onClick={() => void handleAssignGuard()}
-              className="cursor-pointer px-4 h-9 rounded-lg bg-[#0B2B5B] text-white font-bold disabled:opacity-40"
+              className="uiverse-pill-btn uiverse-pill-sm bg-[#0B2B5B] text-white"
             >
-              {assigning ? "Saving..." : "Assign Guard"}
+              <span className="uiverse-pill-icon"><UserCheck className="h-3.5 w-3.5" /></span>
+              <span className="uiverse-pill-label">
+                {assigning ? "Saving..." : "Assign Guard"}
+              </span>
             </button>
           </div>
           {guardsData.assignments.length > 0 && (
@@ -534,11 +547,14 @@ export const ExitHistoryView: React.FC = () => {
                   />
                   <button
                     type="button"
+                    title="Save Correction Note"
+                    aria-label="Save Correction Note"
                     disabled={correcting || !correctionNote.trim()}
                     onClick={() => void handleCorrectRecord()}
-                    className="cursor-pointer px-3 h-8 rounded-lg bg-amber-600 text-white font-bold disabled:opacity-40"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-amber-600 text-white"
                   >
-                    Save Note
+                    <span className="uiverse-pill-icon"><ShieldCheck className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Save Note</span>
                   </button>
                 </div>
               </div>

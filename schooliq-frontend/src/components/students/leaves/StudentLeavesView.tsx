@@ -179,18 +179,22 @@ export const StudentLeavesView: React.FC = () => {
                           <button
                             type="button"
                             onClick={() => void handleReview(l.id, "APPROVED")}
-                            className="p-1.5 rounded-lg bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
                             title="Approve"
+                            aria-label="Approve"
                           >
-                            <CheckCircle2 className="h-4 w-4" />
+                            <span className="uiverse-pill-icon"><CheckCircle2 className="h-4 w-4" /></span>
+                            <span className="uiverse-pill-label">Approve</span>
                           </button>
                           <button
                             type="button"
                             onClick={() => void handleReview(l.id, "REJECTED")}
-                            className="p-1.5 rounded-lg bg-rose-50 text-rose-700 hover:bg-rose-100"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-700 hover:bg-rose-100"
                             title="Reject"
+                            aria-label="Reject"
                           >
-                            <XCircle className="h-4 w-4" />
+                            <span className="uiverse-pill-icon"><XCircle className="h-4 w-4" /></span>
+                            <span className="uiverse-pill-label">Reject</span>
                           </button>
                         </div>
                       )}

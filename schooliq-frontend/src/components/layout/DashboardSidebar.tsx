@@ -84,7 +84,7 @@ function findActiveGroupId(pathname: string): string | null {
   if (pathname.startsWith("/transport")) return "transport";
   if (pathname.startsWith("/communication")) return "communication";
   if (pathname.startsWith("/ai")) return "ai-intelligence";
-  if (pathname.startsWith("/make-pass")) return "make-pass";
+  if (pathname.startsWith("/make-pass")) return "gatepass";
   if (pathname.startsWith("/gatepass")) return "gatepass";
   if (pathname.startsWith("/operations")) return "operations";
   if (pathname.startsWith("/reports")) return "reports";
@@ -729,51 +729,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     ? true
                     : openGroupId === group.id;
 
-                  const isDirectLinkGroup = group.id === "make-pass" && group.items.length === 1;
-                  if (isDirectLinkGroup) {
-                    const directItem = group.items[0];
-                    const isDirectActive =
-                      pathname === directItem.href || pathname.startsWith(`${directItem.href}/`);
-                    return (
-                      <div key={group.id} ref={hasActiveChild ? activeGroupRef : undefined}>
-                        {!isOpen && (
-                          <div className="hidden lg:block border-t border-white/10 mx-2 my-1.5" />
-                        )}
-                        <div className={cn(isDirectActive && isOpen ? "" : "pr-3.5", !isOpen && "lg:pr-0")}>
-                          <Link
-                            href={directItem.href}
-                            title={group.title}
-                            onClick={handleLinkClick}
-                            className={cn(
-                              "group flex w-full items-center justify-between text-[11px] font-bold tracking-wider uppercase transition-all duration-150 select-none",
-                              isDirectActive
-                                ? isOpen
-                                  ? "sidebar-active-cutout pl-3.5 pr-4 py-2 my-1"
-                                  : "sidebar-active-cutout my-1 lg:my-0.5 lg:w-full lg:h-10 lg:pl-0 lg:pr-2 lg:justify-center"
-                                : isOpen
-                                  ? "px-3 py-1.5 rounded-lg text-white hover:text-amber-300 hover:bg-white/[0.06]"
-                                  : "lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center rounded-xl text-white hover:bg-white/[0.08]"
-                            )}
-                          >
-                            {!isOpen ? (
-                              renderIcon(directItem.iconName, isDirectActive, directItem.iconColorClass)
-                            ) : (
-                              <>
-                                <span className="truncate">{group.title}</span>
-                                <ChevronRight
-                                  className={cn(
-                                    "h-3.5 w-3.5 shrink-0 ml-1 transition-transform group-hover:translate-x-0.5",
-                                    isDirectActive ? "text-[#083B7E] dark:text-[#2DD4BF]" : "text-white/85"
-                                  )}
-                                />
-                              </>
-                            )}
-                          </Link>
-                        </div>
-                      </div>
-                    );
-                  }
-
                   return (
                     <div
                       key={group.id}
@@ -788,7 +743,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                           suppressHydrationWarning
                           onClick={() => toggleGroup(group.id, isGroupOpen)}
                           className={cn(
-                            "flex w-full items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wider uppercase transition-colors cursor-pointer select-none",
+                            "flex w-full items-center justify-between px-3 py-1.5 rounded-lg text-xs font-extrabold tracking-wider uppercase transition-colors cursor-pointer select-none",
                             hasActiveChild
                               ? "text-[#F59E0B] bg-amber-500/15 border border-amber-400/30 shadow-xs"
                               : "text-white hover:text-amber-300 hover:bg-white/[0.06]"
@@ -832,7 +787,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                                 title={item.label}
                                 onClick={handleLinkClick}
                                 className={cn(
-                                  "group flex items-center gap-3 pl-3.5 py-2 text-xs transition-all duration-150",
+                                  "group flex items-center gap-3 pl-3.5 py-2 text-[13px] font-semibold transition-all duration-150",
                                   isActive
                                     ? isOpen
                                       ? "sidebar-active-cutout pr-4 my-0"
@@ -862,7 +817,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   title="School SOP Guidebook"
                   onClick={handleLinkClick}
                   className={cn(
-                    "group flex items-center gap-3 pl-3.5 py-2 text-xs transition-all duration-150",
+                    "group flex items-center gap-3 pl-3.5 py-2 text-[13px] font-semibold transition-all duration-150",
                     pathname === "/support/guidebook"
                       ? isOpen
                         ? "sidebar-active-cutout pr-4 my-1.5"

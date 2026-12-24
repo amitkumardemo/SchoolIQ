@@ -1047,10 +1047,15 @@ export const FeesReceiptConsoleView: React.FC = () => {
                           {netPayable > 0 && (
                             <button
                               type="button"
+                              title={`Fill ₹${netPayable.toLocaleString("en-IN")}`}
+                              aria-label="Fill Net Payable"
                               onClick={() => setAmountReceived(String(netPayable))}
-                              className="cursor-pointer inline-flex items-center rounded bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
+                              className="uiverse-pill-btn uiverse-pill-sm bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50"
                             >
-                              Fill ₹{netPayable.toLocaleString("en-IN")}
+                              <span className="uiverse-pill-icon"><Banknote className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">
+                                Fill ₹{netPayable.toLocaleString("en-IN")}
+                              </span>
                             </button>
                           )}
                           <span className="inline-flex items-center rounded bg-emerald-600 px-2 py-0.5 text-[10px] font-bold text-white">
@@ -1340,38 +1345,53 @@ export const FeesReceiptConsoleView: React.FC = () => {
                   />
                   <button
                     type="button"
+                    title="Copy"
+                    aria-label="Copy"
                     onClick={() => void handleCopyRegister()}
-                    className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-slate-500 hover:bg-slate-600 text-white font-bold text-[11px]"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-slate-500 hover:bg-slate-600 text-white"
                   >
-                    <Copy className="h-3 w-3" /> Copy
+                    <span className="uiverse-pill-icon"><Copy className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Copy</span>
                   </button>
                   <button
                     type="button"
+                    title="Excel"
+                    aria-label="Excel"
                     onClick={() => handleDownloadCsv("xls")}
-                    className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 hover:bg-emerald-700 text-white"
                   >
-                    <FileSpreadsheet className="h-3 w-3" /> Excel
+                    <span className="uiverse-pill-icon"><FileSpreadsheet className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Excel</span>
                   </button>
                   <button
                     type="button"
+                    title="CSV"
+                    aria-label="CSV"
                     onClick={() => handleDownloadCsv("csv")}
-                    className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white font-bold text-[11px]"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-cyan-600 hover:bg-cyan-700 text-white"
                   >
-                    <Download className="h-3 w-3" /> CSV
+                    <span className="uiverse-pill-icon"><Download className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">CSV</span>
                   </button>
                   <button
                     type="button"
+                    title="PDF"
+                    aria-label="PDF"
                     onClick={() => window.print()}
-                    className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold text-[11px]"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-rose-600 hover:bg-rose-700 text-white"
                   >
-                    <FileText className="h-3 w-3" /> PDF
+                    <span className="uiverse-pill-icon"><FileText className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">PDF</span>
                   </button>
                   <button
                     type="button"
+                    title="Print"
+                    aria-label="Print"
                     onClick={() => window.print()}
-                    className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-900 font-bold text-[11px]"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-amber-400 hover:bg-amber-500 text-slate-900"
                   >
-                    <Printer className="h-3 w-3" /> Print
+                    <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Print</span>
                   </button>
                 </div>
 
@@ -1481,6 +1501,7 @@ export const FeesReceiptConsoleView: React.FC = () => {
                                 <button
                                   type="button"
                                   title="Print 2-Copy Receipt"
+                                  aria-label="Print 2-Copy Receipt"
                                   onClick={() => {
                                     const stu = students.find((s) => s.id === r.studentId);
                                     void openPrintableFeeReceipt({
@@ -1501,13 +1522,15 @@ export const FeesReceiptConsoleView: React.FC = () => {
                                       orientation: printOrientation,
                                     });
                                   }}
-                                  className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white"
+                                  className="uiverse-pill-btn uiverse-pill-sm bg-indigo-600 hover:bg-indigo-700 text-white"
                                 >
-                                  <Printer className="h-3.5 w-3.5" />
+                                  <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+                                  <span className="uiverse-pill-label">Print</span>
                                 </button>
                                 <button
                                   type="button"
                                   title="Send Receipt on WhatsApp"
+                                  aria-label="Send Receipt on WhatsApp"
                                   onClick={() => {
                                     const stu = students.find((s) => s.id === r.studentId);
                                     const clean = (stu?.guardianMobile || "").replace(/\D/g, "");
@@ -1522,18 +1545,21 @@ export const FeesReceiptConsoleView: React.FC = () => {
                                       "_blank"
                                     );
                                   }}
-                                  className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white"
+                                  className="uiverse-pill-btn uiverse-pill-sm bg-emerald-500 hover:bg-emerald-600 text-white"
                                 >
-                                  <MessageCircle className="h-3.5 w-3.5" />
+                                  <span className="uiverse-pill-icon"><MessageCircle className="h-3.5 w-3.5" /></span>
+                                  <span className="uiverse-pill-label">WhatsApp</span>
                                 </button>
                                 <button
                                   type="button"
                                   title="Revert Receipt"
+                                  aria-label="Revert Receipt"
                                   disabled={isRevertingId === r.id}
                                   onClick={() => void handleRevertReceipt(r.id, r.receiptNo)}
-                                  className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100 disabled:opacity-50"
+                                  className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 hover:bg-rose-100"
                                 >
-                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  <span className="uiverse-pill-icon"><RotateCcw className="h-3.5 w-3.5" /></span>
+                                  <span className="uiverse-pill-label">Revert</span>
                                 </button>
                               </div>
                             </td>

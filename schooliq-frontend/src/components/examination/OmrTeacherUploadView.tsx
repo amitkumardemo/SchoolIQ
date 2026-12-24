@@ -146,10 +146,12 @@ export default function OmrTeacherUploadView() {
           <button
             type="button"
             onClick={() => void loadMyDuties()}
-            aria-label="Refresh assigned classes"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 dark:border-[#253456] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#182542]"
+            title="Refresh Assigned Classes"
+            aria-label="Refresh Assigned Classes"
+            className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 dark:border-[#253456] text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-[#182542]"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <span className="uiverse-pill-icon"><RefreshCw className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Refresh</span>
           </button>
         </div>
         <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">

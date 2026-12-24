@@ -270,10 +270,12 @@ export const TransactionsView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setSelectedTxForDetail(tx)}
-                      className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-blue-600 transition-colors"
+                      className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-blue-600"
                       title="Inspect Transaction"
+                      aria-label="Inspect Transaction"
                     >
-                      <Eye className="w-3.5 h-3.5" />
+                      <span className="uiverse-pill-icon"><Eye className="w-3.5 h-3.5" /></span>
+                      <span className="uiverse-pill-label">Inspect</span>
                     </button>
                   </td>
                 </tr>

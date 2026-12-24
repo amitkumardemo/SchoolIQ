@@ -235,10 +235,13 @@ export const LessonPlanningView: React.FC = () => {
                     </div>
                     <button
                       type="button"
+                      title="Delete Lesson Plan"
+                      aria-label="Delete Lesson Plan"
                       onClick={() => void handleDelete(les.id)}
-                      className="cursor-pointer p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300 shrink-0"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">Delete</span>
                     </button>
                   </div>
                 ))}

@@ -374,9 +374,11 @@ export const FeesConfigureView: React.FC = () => {
                             setQuickAddType("group");
                           }}
                           title="Add Group"
-                          className="px-2.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
+                          aria-label="Add Group"
+                          className="uiverse-pill-btn uiverse-pill-sm border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Add Group</span>
                         </button>
                       </div>
                     </div>
@@ -415,9 +417,11 @@ export const FeesConfigureView: React.FC = () => {
                             setQuickAddType("account");
                           }}
                           title="Add Account"
-                          className="px-2.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
+                          aria-label="Add Account"
+                          className="uiverse-pill-btn uiverse-pill-sm border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
                         >
-                          <Plus className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Add Account</span>
                         </button>
                       </div>
                     </div>
@@ -521,30 +525,36 @@ export const FeesConfigureView: React.FC = () => {
                                 )}
                               </td>
                             ))}
-                            <td className="py-2.5 px-3 text-right space-x-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setEditingHeadId(h.id);
-                                  setHeadName(h.name);
-                                  setGroupName(h.groupName);
-                                  setHeadFreq(h.frequency);
-                                  setAccountName(h.accountName);
-                                  setHeadMonths(h.months);
-                                }}
-                                title="Edit Fees Head"
-                                className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100"
-                              >
-                                <Pencil className="h-3.5 w-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => void handleDeleteHead(h.id)}
-                                title="Delete Fees Head"
-                                className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
+                            <td className="py-2.5 px-3 text-right">
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setEditingHeadId(h.id);
+                                    setHeadName(h.name);
+                                    setGroupName(h.groupName);
+                                    setHeadFreq(h.frequency);
+                                    setAccountName(h.accountName);
+                                    setHeadMonths(h.months);
+                                  }}
+                                  title="Edit Fees Head"
+                                  aria-label="Edit Fees Head"
+                                  className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 text-blue-600 hover:bg-blue-100"
+                                >
+                                  <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                                  <span className="uiverse-pill-label">Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => void handleDeleteHead(h.id)}
+                                  title="Delete Fees Head"
+                                  aria-label="Delete Fees Head"
+                                  className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100"
+                                >
+                                  <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                                  <span className="uiverse-pill-label">Delete</span>
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -622,10 +632,13 @@ export const FeesConfigureView: React.FC = () => {
                         <td className="py-3 px-4 text-right">
                           <button
                             type="button"
+                            title="Delete Frequency"
+                            aria-label="Delete Frequency"
                             onClick={() => void handleDeleteFrequency(f.id)}
-                            className="p-1 text-slate-400 hover:text-rose-600"
+                            className="uiverse-pill-btn uiverse-pill-sm text-rose-600 hover:bg-rose-50"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
                           </button>
                         </td>
                       </tr>
@@ -668,9 +681,11 @@ export const FeesConfigureView: React.FC = () => {
                         type="button"
                         onClick={() => setActiveTab("head")}
                         title="Create New Fees Heading"
-                        className="px-2.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
+                        aria-label="Create New Fees Heading"
+                        className="uiverse-pill-btn uiverse-pill-sm border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
                       >
-                        <Plus className="h-3.5 w-3.5" />
+                        <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                        <span className="uiverse-pill-label">New Heading</span>
                       </button>
                     </div>
                   </div>
@@ -730,9 +745,11 @@ export const FeesConfigureView: React.FC = () => {
                           setQuickAddType("category");
                         }}
                         title="Add Category"
-                        className="px-2.5 rounded-lg border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
+                        aria-label="Add Category"
+                        className="uiverse-pill-btn uiverse-pill-sm border border-blue-200 bg-blue-50 text-blue-600 hover:bg-blue-100"
                       >
-                        <Plus className="h-3.5 w-3.5" />
+                        <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                        <span className="uiverse-pill-label">Add Category</span>
                       </button>
                     </div>
                   </div>
@@ -843,30 +860,36 @@ export const FeesConfigureView: React.FC = () => {
                                   {p.dueDate}
                                 </span>
                               </td>
-                              <td className="py-3 px-4 text-right space-x-1 whitespace-nowrap">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingPlanId(p.id);
-                                    setPlanHead(p.headName);
-                                    setPlanClasses(p.classes);
-                                    setPlanCategory(p.category || "NA");
-                                    setPlanDueDate(p.dueDate);
-                                    setPlanValue(String(p.value || ""));
-                                  }}
-                                  title="Edit Plan"
-                                  className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => void handleDeletePlan(p.id)}
-                                  title="Delete Plan"
-                                  className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
-                                >
-                                  <Trash2 className="h-3.5 w-3.5" />
-                                </button>
+                              <td className="py-3 px-4 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingPlanId(p.id);
+                                      setPlanHead(p.headName);
+                                      setPlanClasses(p.classes);
+                                      setPlanCategory(p.category || "NA");
+                                      setPlanDueDate(p.dueDate);
+                                      setPlanValue(String(p.value || ""));
+                                    }}
+                                    title="Edit Plan"
+                                    aria-label="Edit Plan"
+                                    className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 text-blue-600 hover:bg-blue-100"
+                                  >
+                                    <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                                    <span className="uiverse-pill-label">Edit</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleDeletePlan(p.id)}
+                                    title="Delete Plan"
+                                    aria-label="Delete Plan"
+                                    className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100"
+                                  >
+                                    <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                                    <span className="uiverse-pill-label">Delete</span>
+                                  </button>
+                                </div>
                               </td>
                             </tr>
                           ))

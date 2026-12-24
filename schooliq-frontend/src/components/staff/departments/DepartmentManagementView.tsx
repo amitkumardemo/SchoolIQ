@@ -307,10 +307,12 @@ export const DepartmentManagementView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => handleOpenEdit(dept)}
-                    className="p-1.5 rounded-lg text-slate-400 hover:text-[#2563EB] hover:bg-blue-50 transition-colors cursor-pointer"
+                    className="uiverse-pill-btn uiverse-pill-sm text-slate-500 hover:text-[#2563EB] hover:bg-blue-50"
                     title="Edit Department"
+                    aria-label="Edit Department"
                   >
-                    <Edit2 className="h-3.5 w-3.5" />
+                    <span className="uiverse-pill-icon"><Edit2 className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Edit</span>
                   </button>
                 </CardHeader>
 

@@ -441,10 +441,13 @@ export const StaffPayrollView: React.FC = () => {
             </div>
             <button
               type="button"
+              title="Declare School Holiday"
+              aria-label="Declare School Holiday"
               onClick={() => setIsHolidayModalOpen(true)}
-              className="text-xs font-semibold text-blue-600 hover:underline"
+              className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 text-blue-700 hover:bg-blue-100"
             >
-              + Declare School Holiday
+              <span className="uiverse-pill-icon"><CalendarPlus className="h-3.5 w-3.5" /></span>
+              <span className="uiverse-pill-label">Declare Holiday</span>
             </button>
           </div>
           {holidays.length === 0 ? (
@@ -468,10 +471,12 @@ export const StaffPayrollView: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => void handleDeleteHoliday(h)}
-                    className="text-slate-400 hover:text-rose-600"
+                    className="uiverse-pill-btn uiverse-pill-sm text-rose-500 hover:text-rose-600 hover:bg-rose-50"
                     title="Remove holiday"
+                    aria-label="Remove holiday"
                   >
-                    <Trash2 className="h-3.5 w-3.5" />
+                    <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Remove</span>
                   </button>
                 </div>
               ))}
@@ -546,10 +551,12 @@ export const StaffPayrollView: React.FC = () => {
                             setEditingRow(row);
                             setSalaryInput(String(row.baseSalary));
                           }}
-                          className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-500"
+                          className="uiverse-pill-btn uiverse-pill-sm hover:bg-slate-200 dark:hover:bg-slate-800 text-slate-600"
                           title="Edit Base Salary"
+                          aria-label="Edit Base Salary"
                         >
-                          <Pencil className="h-3 w-3" />
+                          <span className="uiverse-pill-icon"><Pencil className="h-3 w-3" /></span>
+                          <span className="uiverse-pill-label">Edit Salary</span>
                         </button>
                       </div>
                       <p className="text-[10px] text-slate-500 font-mono">
@@ -585,18 +592,22 @@ export const StaffPayrollView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => setBreakdownRow(row)}
-                          className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-blue-600"
+                          className="uiverse-pill-btn uiverse-pill-sm hover:bg-slate-200 dark:hover:bg-slate-800 text-blue-600"
                           title="View Exact Calculation Breakdown"
+                          aria-label="View Calculation Breakdown"
                         >
-                          <Info className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><Info className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Breakdown</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => void openHistoryStatement(row.membershipId)}
-                          className="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-indigo-600"
+                          className="uiverse-pill-btn uiverse-pill-sm hover:bg-slate-200 dark:hover:bg-slate-800 text-indigo-600"
                           title="View 5-Month Salary Statement"
+                          aria-label="View 5-Month Salary Statement"
                         >
-                          <History className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><History className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Statement</span>
                         </button>
                       </div>
                     </td>

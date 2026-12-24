@@ -268,15 +268,21 @@ export const OfficialGatePassPrint: React.FC<OfficialGatePassPrintProps> = ({
         <div className="flex justify-center gap-2 print:hidden">
           <button
             type="button"
+            title={
+              isApprovedOrDone
+                ? "Print / Save PDF (A4 Gate Pass)"
+                : "Approval Required Before Printing"
+            }
+            aria-label="Print A4 Gate Pass"
             disabled={!isApprovedOrDone}
             onClick={() => window.print()}
-            className="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-sm"
+            className="uiverse-pill-btn bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm"
           >
-            <Printer className="h-4 w-4" />
-            <span>
+            <span className="uiverse-pill-icon"><Printer className="h-4 w-4" /></span>
+            <span className="uiverse-pill-label">
               {isApprovedOrDone
-                ? "Print / Save PDF (A4 Gate Pass)"
-                : "Approval Required Before Printing"}
+                ? "Print A4 Pass"
+                : "Approval Required"}
             </span>
           </button>
         </div>

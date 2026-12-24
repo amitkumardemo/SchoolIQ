@@ -377,34 +377,46 @@ export default function AttendancePage() {
                 <>
                   <button
                     type="button"
+                    title="Mark All Present"
+                    aria-label="Mark All Present"
                     onClick={markAllPresent}
-                    className="rounded-lg bg-emerald-50 border border-emerald-200 px-3 py-1.5 text-xs font-bold text-emerald-700 hover:bg-emerald-100 cursor-pointer"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300"
                   >
-                    Mark All Present
+                    <span className="uiverse-pill-icon"><CheckCircle2 className="w-3.5 h-3.5" /></span>
+                    <span className="uiverse-pill-label">Mark All Present</span>
                   </button>
                   <button
                     type="button"
+                    title="Submit Register"
+                    aria-label="Submit Register"
                     onClick={() => handleFinalizationAction("submit")}
-                    className="inline-flex items-center gap-1 rounded-lg bg-blue-50 border border-blue-200 px-3 py-1.5 text-xs font-bold text-blue-700 hover:bg-blue-100 cursor-pointer"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 border border-blue-200 text-blue-700 hover:bg-blue-100 dark:bg-blue-950/60 dark:border-blue-800 dark:text-blue-300"
                   >
-                    <Send className="w-3.5 h-3.5" /> Submit
+                    <span className="uiverse-pill-icon"><Send className="w-3.5 h-3.5" /></span>
+                    <span className="uiverse-pill-label">Submit</span>
                   </button>
                   <button
                     type="button"
+                    title="Finalize Register"
+                    aria-label="Finalize Register"
                     onClick={() => handleFinalizationAction("finalize")}
-                    className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 cursor-pointer"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-slate-900 text-white hover:bg-slate-800 dark:bg-slate-700"
                   >
-                    <Lock className="w-3.5 h-3.5" /> Finalize
+                    <span className="uiverse-pill-icon"><Lock className="w-3.5 h-3.5" /></span>
+                    <span className="uiverse-pill-label">Finalize</span>
                   </button>
                 </>
               )}
               {sessionInfo?.status === "FINALIZED" && (
                 <button
                   type="button"
+                  title="Reopen Session"
+                  aria-label="Reopen Session"
                   onClick={() => handleFinalizationAction("reopen")}
-                  className="inline-flex items-center gap-1 rounded-lg bg-amber-50 border border-amber-200 px-3 py-1.5 text-xs font-bold text-amber-800 hover:bg-amber-100 cursor-pointer"
+                  className="uiverse-pill-btn uiverse-pill-sm bg-amber-50 border border-amber-200 text-amber-800 hover:bg-amber-100 dark:bg-amber-950/60 dark:border-amber-800 dark:text-amber-300"
                 >
-                  <Unlock className="w-3.5 h-3.5" /> Reopen Session
+                  <span className="uiverse-pill-icon"><Unlock className="w-3.5 h-3.5" /></span>
+                  <span className="uiverse-pill-label">Reopen Session</span>
                 </button>
               )}
             </div>

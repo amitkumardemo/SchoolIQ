@@ -2,7 +2,9 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowLeft,
   Printer,
   Search,
   Loader2,
@@ -19,6 +21,7 @@ import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { StudentsNav } from "@/components/students/StudentsNav";
 import { useToast } from "@/components/ui/Toast";
+import { resolveMediaSrc, resolveStudentPhotoSrc } from "@/lib/studentMappers";
 
 interface BackendStudent {
   id: string;
@@ -71,7 +74,9 @@ const DEFAULT_DESIGN: CardDesignConfig = {
     "Wear this card everyday inside campus.\nScan this QR code for daily attendance.\nIf found, return to school office.",
 };
 
-export const StudentBulkIdCardsView: React.FC = () => {
+export const StudentBulkIdCardsView: React.FC<{
+  focusStudentId?: string;
+}> = ({ focusStudentId }) => {
   const { toast } = useToast();
   const [students, setStudents] = useState<BackendStudent[]>([]);
   const [school, setSchool] = useState<SchoolProfile>({});
@@ -97,23 +102,92 @@ export const StudentBulkIdCardsView: React.FC = () => {
   const [editingStudent, setEditingStudent] = useState<BackendStudent | null>(null);
 
   useEffect(() => {
+    const cleanName = (firstName?: string, lastName?: string, fullName?: string) => {
+      const f = (firstName || "").trim();
+      const l = (lastName || "").trim();
+      if (f) {
+        return l && l !== "-" ? `${f} ${l}` : f;
+      }
+      return (fullName || "Student").replace(/\s+-\s*$/, "").trim();
+    };
+
+    const studentsUrl = focusStudentId
+      ? `/api/school/students/${encodeURIComponent(focusStudentId)}`
+      : "/api/school/students";
+
     Promise.all([
-      fetch("/api/school/students", { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})),
+      fetch(studentsUrl, { cache: "no-store" }).then((r) => (r.ok ? r.json() : {})),
       fetch("/api/examinations/school-profile", { cache: "no-store" }).then((r) =>
         r.ok ? r.json() : {}
       ),
     ])
       .then(async ([stuRaw, profRaw]) => {
-        const stuJson = (stuRaw || {}) as { students?: BackendStudent[] };
-        const profJson = (profRaw || {}) as { profile?: SchoolProfile; school?: SchoolProfile };
-        const list: BackendStudent[] = Array.isArray(stuJson?.students)
-          ? stuJson.students.filter((s: BackendStudent) => s.status === "ACTIVE")
-          : [];
+        let list: BackendStudent[] = [];
+        if (focusStudentId) {
+          const stuRecord = (stuRaw || {}) as Record<string, unknown>;
+          const single = (stuRecord.student || stuRecord.data || stuRaw) as {
+            id?: string;
+            admissionNo?: string;
+            firstName?: string;
+            lastName?: string;
+            name?: string;
+            photoUrl?: string | null;
+            dateOfBirth?: string;
+            status?: string;
+            residentialAddress?: string;
+            address?: string;
+            section?: { name?: string; class?: { name?: string } };
+            className?: string;
+            sectionName?: string;
+            guardians?: Array<{ phone?: string; fullName?: string; isPrimary?: boolean }>;
+            guardianMobile?: string;
+            guardianPhone?: string;
+          } | null;
+          if (single?.id) {
+            const primaryG =
+              single.guardians?.find((g) => g.isPrimary) || single.guardians?.[0];
+            list = [
+              {
+                id: single.id,
+                admissionNo: single.admissionNo || "",
+                name: cleanName(single.firstName, single.lastName, single.name),
+                className: single.section?.class?.name || single.className || "",
+                sectionName: single.section?.name || single.sectionName || "A",
+                dateOfBirth: single.dateOfBirth,
+                photoUrl: resolveStudentPhotoSrc(single.photoUrl) || null,
+                guardianMobile:
+                  primaryG?.phone || single.guardianMobile || single.guardianPhone || "",
+                guardianPhone:
+                  primaryG?.phone || single.guardianPhone || single.guardianMobile || "",
+                fatherName: primaryG?.fullName || "",
+                address: single.residentialAddress || single.address || "",
+                residentialAddress: single.residentialAddress || single.address || "",
+                status: single.status || "ACTIVE",
+              },
+            ];
+          }
+        } else {
+          const stuJson = (stuRaw || {}) as { students?: BackendStudent[] };
+          list = Array.isArray(stuJson?.students)
+            ? stuJson.students
+                .filter((s: BackendStudent) => s.status === "ACTIVE")
+                .map((s) => ({
+                  ...s,
+                  name: cleanName(undefined, undefined, s.name),
+                  photoUrl: resolveStudentPhotoSrc(s.photoUrl) || null,
+                }))
+            : [];
+        }
+
         setStudents(list);
         setSelectedIds(new Set(list.map((s) => s.id)));
+        const profJson = (profRaw || {}) as { profile?: SchoolProfile; school?: SchoolProfile };
         const resolvedSchool = profJson.profile || profJson.school;
         if (resolvedSchool) {
-          setSchool(resolvedSchool);
+          setSchool({
+            ...resolvedSchool,
+            logoUrl: resolveMediaSrc(resolvedSchool.logoUrl) || resolvedSchool.logoUrl,
+          });
         }
         const qrEntries: Record<string, string> = {};
         for (const s of list) {
@@ -129,7 +203,7 @@ export const StudentBulkIdCardsView: React.FC = () => {
         setQrMap(qrEntries);
       })
       .finally(() => setIsLoading(false));
-  }, []);
+  }, [focusStudentId]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -199,7 +273,7 @@ export const StudentBulkIdCardsView: React.FC = () => {
   };
 
   const effectiveSchoolName = design.schoolName || school.name || "SchoolIQ Academy";
-  const effectiveLogo = design.logoUrl || school.logoUrl || "";
+  const effectiveLogo = resolveMediaSrc(design.logoUrl || school.logoUrl || "") || "";
   const effectiveWebsite = design.website || school.website || "www.schooliq.edu";
   const effectivePhone = design.phone || school.phone || "+91 90000 00000";
   const instructionLines = design.instructions
@@ -213,14 +287,34 @@ export const StudentBulkIdCardsView: React.FC = () => {
     <div className="space-y-6 pb-12">
       <div className="print:hidden space-y-4">
         <PageHeader
-          title="Student ID Cards & Attendance QR"
+          title={
+            focusStudentId && students[0]
+              ? `ID Card — ${students[0].name}`
+              : "Student ID Cards & Attendance QR"
+          }
           breadcrumbs={[
             { label: "Dashboard", href: "/" },
-            { label: "Students", href: "/students" },
-            { label: "ID Cards" },
+            { label: "Students", href: "/academics/students" },
+            { label: focusStudentId ? "ID Card" : "ID Cards" },
           ]}
           actions={
             <div className="flex flex-wrap items-center gap-2">
+              {focusStudentId ? (
+                <>
+                  <Link
+                    href="/academics/students"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" /> Back to Students
+                  </Link>
+                  <Link
+                    href="/students/id-cards"
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    All ID Cards
+                  </Link>
+                </>
+              ) : null}
               <Button
                 variant="outline"
                 size="sm"
@@ -235,7 +329,7 @@ export const StudentBulkIdCardsView: React.FC = () => {
                 onClick={() => window.print()}
                 leftIcon={<Printer className="h-4 w-4" />}
               >
-                Bulk Print ({printable.length})
+                {focusStudentId ? "Print ID Card" : `Bulk Print (${printable.length})`}
               </Button>
             </div>
           }
@@ -243,31 +337,33 @@ export const StudentBulkIdCardsView: React.FC = () => {
 
         <StudentsNav />
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative w-full max-w-sm">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search student by name, admission no, class..."
-              className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-3 py-2 text-xs"
-            />
+        {!focusStudentId ? (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="relative w-full max-w-sm">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search student by name, admission no, class..."
+                className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-3 py-2 text-xs"
+              />
+            </div>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                setSelectedIds(
+                  selectedIds.size === filtered.length
+                    ? new Set()
+                    : new Set(filtered.map((s) => s.id))
+                )
+              }
+            >
+              {selectedIds.size === filtered.length ? "Deselect All" : "Select All"}
+            </Button>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() =>
-              setSelectedIds(
-                selectedIds.size === filtered.length
-                  ? new Set()
-                  : new Set(filtered.map((s) => s.id))
-              )
-            }
-          >
-            {selectedIds.size === filtered.length ? "Deselect All" : "Select All"}
-          </Button>
-        </div>
+        ) : null}
       </div>
 
       {isLoading ? (
@@ -280,7 +376,13 @@ export const StudentBulkIdCardsView: React.FC = () => {
           No active students found. Enroll students from <strong>/students/new</strong> first.
         </Card>
       ) : (
-        <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 print:grid-cols-1 print:gap-4">
+        <div
+          className={
+            focusStudentId
+              ? "mx-auto max-w-xl print:max-w-none"
+              : "grid grid-cols-1 xl:grid-cols-2 gap-6 print:grid-cols-1 print:gap-4"
+          }
+        >
           {filtered.map((stu) => {
             const isSelected = selectedIds.has(stu.id);
             return (
@@ -309,10 +411,13 @@ export const StudentBulkIdCardsView: React.FC = () => {
                     </span>
                     <button
                       type="button"
+                      title="Edit Card"
+                      aria-label="Edit Card"
                       onClick={() => setEditingStudent({ ...stu })}
-                      className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-slate-700 px-2.5 py-1 text-[11px] font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
+                      className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
-                      <Pencil className="h-3 w-3" /> Edit Card
+                      <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">Edit Card</span>
                     </button>
                   </div>
                 </div>

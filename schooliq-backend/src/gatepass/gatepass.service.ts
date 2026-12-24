@@ -29,6 +29,19 @@ const OTP_MAX_RESENDS_WINDOW = 5;
 export class GatePassService {
   constructor(private readonly prisma: PrismaService) {}
 
+  private getSchoolDateStr(date = new Date()): string {
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(date);
+  }
+
+  private getSchoolTimeStr(date = new Date()): string {
+    return new Intl.DateTimeFormat('en-GB', {
+      timeZone: 'Asia/Kolkata',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    }).format(date);
+  }
+
   private getOtpSecret(): string {
     return (
       process.env.JWT_SECRET ||
@@ -329,7 +342,7 @@ export class GatePassService {
 
   async getDashboard(tenantId: string) {
     const { db, tenant } = await this.getTenantMeta(tenantId);
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = this.getSchoolDateStr();
     const now = new Date();
 
     // Auto-mark expired passes that are still APPROVED/PENDING past validUntil
@@ -905,8 +918,8 @@ export class GatePassService {
     const purpose = String(body?.purpose || '').trim();
     const reason = String(body?.reason || '').trim();
     const remarks = String(body?.remarks || '').trim() || null;
-    const requestDate = String(body?.requestDate || new Date().toISOString().slice(0, 10)).trim();
-    const requestTime = String(body?.requestTime || new Date().toTimeString().slice(0, 5)).trim();
+    const requestDate = String(body?.requestDate || this.getSchoolDateStr()).trim();
+    const requestTime = String(body?.requestTime || this.getSchoolTimeStr()).trim();
     const approvalPolicy = String(
       body?.approvalPolicy || 'DIRECT'
     ).toUpperCase() as GatePassApprovalPolicy;
@@ -1039,9 +1052,10 @@ export class GatePassService {
       approvedAt = new Date();
     }
 
-    const requestedExitAt = new Date(`${requestDate}T${requestTime}:00`);
-    const validBase = Number.isNaN(requestedExitAt.getTime()) ? new Date() : requestedExitAt;
-    const validUntil = new Date(validBase.getTime() + 12 * 60 * 60 * 1000);
+    const requestedExitAt = new Date(`${requestDate}T${requestTime}:00+05:30`);
+    const nowMs = Date.now();
+    const validBase = Number.isNaN(requestedExitAt.getTime()) ? new Date(nowMs) : requestedExitAt;
+    const validUntil = new Date(Math.max(validBase.getTime(), nowMs) + 12 * 60 * 60 * 1000);
 
     // Lookup driver details if selected
     let busId: string | null = body?.busId ? String(body.busId) : null;
@@ -1357,7 +1371,7 @@ export class GatePassService {
       where: { tenantId, guardUserId: user.sub, isActive: true },
     });
 
-    const todayStr = new Date().toISOString().slice(0, 10);
+    const todayStr = this.getSchoolDateStr();
     const [totalPass, studentToday, staffToday, exitsCompleted, pendingCount, recentExits] =
       await Promise.all([
         db.gatePass.count({ where: { tenantId, deletedAt: null, requestDate: todayStr } }),
@@ -1368,7 +1382,7 @@ export class GatePassService {
           where: { tenantId, deletedAt: null, category: 'STAFF', requestDate: todayStr },
         }),
         db.gateExitTransaction.count({
-          where: { tenantId, actualExitAt: { gte: new Date(`${todayStr}T00:00:00.000Z`) } },
+          where: { tenantId, actualExitAt: { gte: new Date(`${todayStr}T00:00:00+05:30`) } },
         }),
         db.gatePass.count({
           where: { tenantId, deletedAt: null, status: { in: ['PENDING_OTP', 'PENDING_APPROVAL'] } },
@@ -1694,7 +1708,7 @@ export class GatePassService {
     const where: any = { tenantId };
 
     const now = new Date();
-    const todayStart = new Date(now.toISOString().slice(0, 10) + 'T00:00:00.000Z');
+    const todayStart = new Date(`${this.getSchoolDateStr(now)}T00:00:00+05:30`);
     const yesterdayStart = new Date(todayStart.getTime() - 24 * 60 * 60 * 1000);
     const weekStart = new Date(todayStart.getTime() - 7 * 24 * 60 * 60 * 1000);
     const monthStart = new Date(todayStart.getTime() - 30 * 24 * 60 * 60 * 1000);
@@ -1705,8 +1719,8 @@ export class GatePassService {
       where.actualExitAt = { gte: yesterdayStart, lt: todayStart };
     } else if (query.fromDate || query.toDate) {
       where.actualExitAt = {};
-      if (query.fromDate) where.actualExitAt.gte = new Date(`${query.fromDate}T00:00:00.000Z`);
-      if (query.toDate) where.actualExitAt.lte = new Date(`${query.toDate}T23:59:59.999Z`);
+      if (query.fromDate) where.actualExitAt.gte = new Date(`${query.fromDate}T00:00:00+05:30`);
+      if (query.toDate) where.actualExitAt.lte = new Date(`${query.toDate}T23:59:59.999+05:30`);
     }
 
     if (query.category && ['STUDENT', 'STAFF', 'VISITOR'].includes(query.category.toUpperCase())) {

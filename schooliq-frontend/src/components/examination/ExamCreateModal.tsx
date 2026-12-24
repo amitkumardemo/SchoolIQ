@@ -241,10 +241,13 @@ export const ExamCreateModal: React.FC<ExamCreateModalProps> = ({
               </label>
               <button
                 type="button"
+                title="New Class"
+                aria-label="New Class"
                 onClick={() => setShowNewClassBox((p) => !p)}
-                className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-0.5 cursor-pointer"
+                className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 text-blue-700 hover:bg-blue-100"
               >
-                <Plus className="h-3 w-3" /> New Class
+                <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">New Class</span>
               </button>
             </div>
             <select
@@ -318,10 +321,13 @@ export const ExamCreateModal: React.FC<ExamCreateModalProps> = ({
               </label>
               <button
                 type="button"
+                title="New Subject"
+                aria-label="New Subject"
                 onClick={() => setShowNewSubjectBox((p) => !p)}
-                className="text-[11px] font-bold text-blue-600 hover:underline flex items-center gap-0.5 cursor-pointer"
+                className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 text-blue-700 hover:bg-blue-100"
               >
-                <Plus className="h-3 w-3" /> New Subject
+                <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">New Subject</span>
               </button>
             </div>
             <select

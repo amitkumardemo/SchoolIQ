@@ -551,10 +551,13 @@ const QuestionFormBody: React.FC<QuestionFormBodyProps> = ({
               {questionType !== "TRUE_FALSE" && options.length < 6 ? (
                 <button
                   type="button"
+                  title="Add Option"
+                  aria-label="Add Option"
                   onClick={addOption}
-                  className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-white px-2 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-50"
+                  className="uiverse-pill-btn uiverse-pill-sm border border-blue-200 bg-white text-blue-700 hover:bg-blue-50"
                 >
-                  <Plus className="h-3 w-3" /> Add Option
+                  <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                  <span className="uiverse-pill-label">Add Option</span>
                 </button>
               ) : null}
             </div>
@@ -602,10 +605,12 @@ const QuestionFormBody: React.FC<QuestionFormBodyProps> = ({
                     <button
                       type="button"
                       onClick={() => removeOption(idx)}
-                      className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                      className="uiverse-pill-btn uiverse-pill-sm text-rose-500 hover:bg-rose-50 hover:text-rose-600"
                       title="Remove option"
+                      aria-label="Remove option"
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">Remove</span>
                     </button>
                   ) : null}
                 </div>

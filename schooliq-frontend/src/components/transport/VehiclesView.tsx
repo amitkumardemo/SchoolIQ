@@ -437,6 +437,8 @@ export const VehiclesView: React.FC = () => {
                         <div className="inline-flex items-center gap-1.5">
                           <button
                             type="button"
+                            title="Edit Vehicle"
+                            aria-label="Edit Vehicle"
                             onClick={() => {
                               setEditingId(v.id);
                               setForm({
@@ -452,16 +454,20 @@ export const VehiclesView: React.FC = () => {
                                 status: v.status || "Active",
                               });
                             }}
-                            className="cursor-pointer p-1.5 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-400"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/40 dark:text-indigo-400"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Edit</span>
                           </button>
                           <button
                             type="button"
+                            title="Delete Vehicle"
+                            aria-label="Delete Vehicle"
                             onClick={() => void handleDelete(v.id)}
-                            className="cursor-pointer p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
                           </button>
                         </div>
                       </td>

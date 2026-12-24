@@ -263,28 +263,36 @@ export const SubjectGroupsConsoleView: React.FC = () => {
                           ))}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-right space-x-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingId(g.id);
-                            setName(g.name);
-                            setClassName(g.className);
-                            setSectionName(g.sectionName);
-                            setSubjectIds(g.subjectIds);
-                            setDescription(g.description || "");
-                          }}
-                          className="p-1.5 rounded-lg bg-orange-50 text-orange-600 hover:bg-orange-100"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(g.id)}
-                          className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            title="Edit Group"
+                            aria-label="Edit Group"
+                            onClick={() => {
+                              setEditingId(g.id);
+                              setName(g.name);
+                              setClassName(g.className);
+                              setSectionName(g.sectionName);
+                              setSubjectIds(g.subjectIds);
+                              setDescription(g.description || "");
+                            }}
+                            className="uiverse-pill-btn uiverse-pill-sm bg-orange-50 text-orange-600 hover:bg-orange-100 dark:bg-orange-950/60 dark:text-orange-300"
+                          >
+                            <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            title="Delete Group"
+                            aria-label="Delete Group"
+                            onClick={() => void handleDelete(g.id)}
+                            className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+                          >
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

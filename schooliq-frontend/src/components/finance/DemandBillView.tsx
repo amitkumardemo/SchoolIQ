@@ -529,46 +529,56 @@ export const DemandBillView: React.FC = () => {
                 className="h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none w-44"
               />
             </div>
-            <div className="flex items-center gap-1">
+            <div className="flex items-center gap-1.5">
               <button
                 type="button"
                 title="Copy"
+                aria-label="Copy"
                 onClick={() => void handleCopy()}
-                className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white"
+                className="uiverse-pill-btn uiverse-pill-sm bg-indigo-500 hover:bg-indigo-600 text-white"
               >
-                <Copy className="h-3.5 w-3.5" />
+                <span className="uiverse-pill-icon"><Copy className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Copy</span>
               </button>
               <button
                 type="button"
                 title="Excel"
+                aria-label="Excel"
                 onClick={() => handleExport("xls")}
-                className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white"
+                className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 hover:bg-emerald-700 text-white"
               >
-                <FileSpreadsheet className="h-3.5 w-3.5" />
+                <span className="uiverse-pill-icon"><FileSpreadsheet className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Excel</span>
               </button>
               <button
                 type="button"
                 title="CSV"
+                aria-label="CSV"
                 onClick={() => handleExport("csv")}
-                className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-cyan-600 hover:bg-cyan-700 text-white"
+                className="uiverse-pill-btn uiverse-pill-sm bg-cyan-600 hover:bg-cyan-700 text-white"
               >
-                <Download className="h-3.5 w-3.5" />
+                <span className="uiverse-pill-icon"><Download className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">CSV</span>
               </button>
               <button
                 type="button"
                 title="PDF"
+                aria-label="PDF"
                 onClick={() => window.print()}
-                className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-rose-600 hover:bg-rose-700 text-white"
+                className="uiverse-pill-btn uiverse-pill-sm bg-rose-600 hover:bg-rose-700 text-white"
               >
-                <FileText className="h-3.5 w-3.5" />
+                <span className="uiverse-pill-icon"><FileText className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">PDF</span>
               </button>
               <button
                 type="button"
                 title="Print"
+                aria-label="Print"
                 onClick={() => window.print()}
-                className="cursor-pointer inline-flex items-center justify-center w-8 h-8 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-900"
+                className="uiverse-pill-btn uiverse-pill-sm bg-amber-400 hover:bg-amber-500 text-slate-900"
               >
-                <Printer className="h-3.5 w-3.5" />
+                <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Print</span>
               </button>
             </div>
           </div>
@@ -685,31 +695,37 @@ export const DemandBillView: React.FC = () => {
                       ₹{r.balance.toLocaleString("en-IN", { minimumFractionDigits: 2 })}
                     </td>
                     <td className="py-2.5 px-3 text-right">
-                      <div className="inline-flex items-center gap-1">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
                           title="Print Demand Bill"
+                          aria-label="Print Demand Bill"
                           onClick={() => window.print()}
-                          className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+                          className="uiverse-pill-btn uiverse-pill-sm bg-indigo-600 hover:bg-indigo-700 text-white"
                         >
-                          <Printer className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Print Bill</span>
                         </button>
                         <button
                           type="button"
                           title="Send WhatsApp"
+                          aria-label="Send WhatsApp"
                           onClick={() => handleWhatsAppRow(r)}
-                          className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-white"
+                          className="uiverse-pill-btn uiverse-pill-sm bg-emerald-500 hover:bg-emerald-600 text-white"
                         >
-                          <MessageCircle className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><MessageCircle className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">WhatsApp</span>
                         </button>
                         <button
                           type="button"
                           title="Send App & Email Notification"
+                          aria-label="Send Notification"
                           disabled={isNotifying}
                           onClick={() => void handleBulkNotify(r.studentIds, true)}
-                          className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-900 disabled:opacity-50"
+                          className="uiverse-pill-btn uiverse-pill-sm bg-amber-400 hover:bg-amber-500 text-slate-900"
                         >
-                          <Bell className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><Bell className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Notify</span>
                         </button>
                       </div>
                     </td>

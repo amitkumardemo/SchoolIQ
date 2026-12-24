@@ -346,13 +346,16 @@ export const ClassTimetableConsoleView: React.FC = () => {
               ))}
               <button
                 type="button"
+                title="Reset Filters"
+                aria-label="Reset Filters"
                 onClick={() => {
                   setDayFilter("All Days");
                   setSearch("");
                 }}
-                className="px-2.5 py-1 rounded-full text-xs font-semibold border border-slate-200 text-slate-600 hover:bg-slate-50 inline-flex items-center gap-1"
+                className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-300"
               >
-                <RotateCcw className="h-3 w-3" /> Reset
+                <span className="uiverse-pill-icon"><RotateCcw className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Reset</span>
               </button>
             </div>
 
@@ -425,10 +428,13 @@ export const ClassTimetableConsoleView: React.FC = () => {
                       <td className="py-3 px-4 text-right">
                         <button
                           type="button"
+                          title="Delete Slot"
+                          aria-label="Delete Slot"
                           onClick={() => void handleDelete(s.id)}
-                          className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
+                          className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Delete</span>
                         </button>
                       </td>
                     </tr>

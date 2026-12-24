@@ -306,23 +306,27 @@ export const GatePassListView: React.FC = () => {
           </div>
         </div>
 
-        {/* Folder Tabs matching Reference */}
+        {/* Quick Navigation Action Pills */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <Link
               href="/gatepass"
-              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-t-xl bg-white border border-b-0 border-[#D5E2F5] text-[#06345C] font-extrabold shadow-xs"
+              title="View Gate Pass"
+              aria-label="View Gate Pass"
+              className="uiverse-pill-btn bg-white border border-[#D5E2F5] text-[#06345C] shadow-xs hover:bg-[#EAF2FF]"
             >
-              <Eye className="h-4 w-4 text-[#0878D1]" />
-              <span>View Gate Pass</span>
+              <span className="uiverse-pill-icon"><Eye className="h-4 w-4 text-[#0878D1]" /></span>
+              <span className="uiverse-pill-label">View Gate Pass</span>
             </Link>
             {!isGuardOnly && (
               <Link
                 href="/gatepass/new"
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-t-xl bg-gradient-to-r from-[#087E91] to-[#06345C] text-white font-extrabold shadow-xs hover:opacity-95"
+                title="Make Pass"
+                aria-label="Make Pass"
+                className="uiverse-pill-btn bg-gradient-to-r from-[#087E91] to-[#06345C] text-white shadow-xs hover:opacity-95"
               >
-                <Plus className="h-4 w-4" />
-                <span>Make Pass</span>
+                <span className="uiverse-pill-icon"><Plus className="h-4 w-4" /></span>
+                <span className="uiverse-pill-label">Make Pass</span>
               </Link>
             )}
           </div>
@@ -330,17 +334,21 @@ export const GatePassListView: React.FC = () => {
           <div className="flex items-center gap-2">
             <Link
               href="/gatepass/guard-scan"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#D5E2F5] text-[#06345C] font-bold hover:bg-[#EAF2FF]"
+              title="Guard QR Scan"
+              aria-label="Guard QR Scan"
+              className="uiverse-pill-btn bg-white border border-[#D5E2F5] text-[#06345C] hover:bg-[#EAF2FF]"
             >
-              <QrCode className="h-3.5 w-3.5 text-[#0878D1]" />
-              <span>Guard QR Scan</span>
+              <span className="uiverse-pill-icon"><QrCode className="h-4 w-4 text-[#0878D1]" /></span>
+              <span className="uiverse-pill-label">Guard QR Scan</span>
             </Link>
             <Link
               href="/gatepass/exit-history"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-[#D5E2F5] text-[#06345C] font-bold hover:bg-[#EAF2FF]"
+              title="Exit History"
+              aria-label="Exit History"
+              className="uiverse-pill-btn bg-white border border-[#D5E2F5] text-[#06345C] hover:bg-[#EAF2FF]"
             >
-              <History className="h-3.5 w-3.5 text-[#087E91]" />
-              <span>Exit History</span>
+              <span className="uiverse-pill-icon"><History className="h-4 w-4 text-[#087E91]" /></span>
+              <span className="uiverse-pill-label">Exit History</span>
             </Link>
           </div>
         </div>
@@ -398,11 +406,13 @@ export const GatePassListView: React.FC = () => {
                         <td className="py-2.5 px-3 text-right">
                           <button
                             type="button"
+                            title="View Gate Pass"
+                            aria-label="View Gate Pass"
                             onClick={() => void openPassDetail(row)}
-                            className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF2FF] text-[#06345C] font-bold text-[10.5px] hover:bg-[#D5E2F5]"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-[#EAF2FF] text-[#06345C] hover:bg-[#D5E2F5]"
                           >
-                            <Eye className="h-3 w-3" />
-                            <span>View</span>
+                            <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">View</span>
                           </button>
                         </td>
                       </tr>
@@ -464,11 +474,13 @@ export const GatePassListView: React.FC = () => {
                         <td className="py-2.5 px-3 text-right">
                           <button
                             type="button"
+                            title="View Gate Pass"
+                            aria-label="View Gate Pass"
                             onClick={() => void openPassDetail(row)}
-                            className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF2FF] text-[#06345C] font-bold text-[10.5px] hover:bg-[#D5E2F5]"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-[#EAF2FF] text-[#06345C] hover:bg-[#D5E2F5]"
                           >
-                            <Eye className="h-3 w-3" />
-                            <span>View</span>
+                            <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">View</span>
                           </button>
                         </td>
                       </tr>
@@ -606,37 +618,45 @@ export const GatePassListView: React.FC = () => {
                           {row.requestDate} {row.requestTime}
                         </td>
                         <td className="py-2.5 px-2">{renderBadge(row.status)}</td>
-                        <td className="py-2.5 px-3 text-right space-x-1.5 whitespace-nowrap">
-                          {canApprove && row.status === "PENDING_APPROVAL" && (
-                            <>
-                              <button
-                                type="button"
-                                disabled={actingId === row.id}
-                                onClick={() => void handleAction(row.id, "approve")}
-                                className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#13A34A] text-white font-bold text-[10.5px]"
-                              >
-                                <CheckCircle2 className="h-3 w-3" />
-                                <span>Approve</span>
-                              </button>
-                              <button
-                                type="button"
-                                disabled={actingId === row.id}
-                                onClick={() => void handleAction(row.id, "reject", "Rejected")}
-                                className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#DC2626] text-white font-bold text-[10.5px]"
-                              >
-                                <XCircle className="h-3 w-3" />
-                                <span>Reject</span>
-                              </button>
-                            </>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => void openPassDetail(row)}
-                            className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#EAF2FF] text-[#06345C] font-bold text-[10.5px]"
-                          >
-                            <Printer className="h-3 w-3" />
-                            <span>View / Print</span>
-                          </button>
+                        <td className="py-2.5 px-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            {canApprove && row.status === "PENDING_APPROVAL" && (
+                              <>
+                                <button
+                                  type="button"
+                                  title="Approve Gate Pass"
+                                  aria-label="Approve Gate Pass"
+                                  disabled={actingId === row.id}
+                                  onClick={() => void handleAction(row.id, "approve")}
+                                  className="uiverse-pill-btn uiverse-pill-sm bg-[#13A34A] text-white"
+                                >
+                                  <span className="uiverse-pill-icon"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                                  <span className="uiverse-pill-label">Approve</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  title="Reject Gate Pass"
+                                  aria-label="Reject Gate Pass"
+                                  disabled={actingId === row.id}
+                                  onClick={() => void handleAction(row.id, "reject", "Rejected")}
+                                  className="uiverse-pill-btn uiverse-pill-sm bg-[#DC2626] text-white"
+                                >
+                                  <span className="uiverse-pill-icon"><XCircle className="h-3.5 w-3.5" /></span>
+                                  <span className="uiverse-pill-label">Reject</span>
+                                </button>
+                              </>
+                            )}
+                            <button
+                              type="button"
+                              title="View / Print Pass"
+                              aria-label="View / Print Pass"
+                              onClick={() => void openPassDetail(row)}
+                              className="uiverse-pill-btn uiverse-pill-sm bg-[#EAF2FF] text-[#06345C] hover:bg-[#D5E2F5]"
+                            >
+                              <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">View / Print</span>
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -801,11 +821,13 @@ export const GatePassListView: React.FC = () => {
                     <span className="text-[10px] text-[#52627A]">{row.requestDate}</span>
                     <button
                       type="button"
+                      title="View Pass"
+                      aria-label="View Pass"
                       onClick={() => void openPassDetail(row)}
-                      className="cursor-pointer inline-flex items-center gap-1 px-3 py-1 rounded-full bg-[#EAF2FF] text-[#06345C] font-bold text-[11px]"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-[#EAF2FF] text-[#06345C]"
                     >
-                      <Eye className="h-3 w-3" />
-                      <span>View</span>
+                      <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">View</span>
                     </button>
                   </div>
                 </div>
@@ -921,22 +943,26 @@ export const GatePassListView: React.FC = () => {
                     {canApprove && selectedPass.status === "PENDING_APPROVAL" && (
                       <button
                         type="button"
+                        title="Approve Pass"
+                        aria-label="Approve Pass"
                         onClick={() => void handleAction(selectedPass.id, "approve")}
-                        className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#13A34A] text-white font-bold text-xs"
+                        className="uiverse-pill-btn uiverse-pill-sm bg-[#13A34A] text-white"
                       >
-                        <CheckCircle2 className="h-3.5 w-3.5" />
-                        <span>Approve Pass</span>
+                        <span className="uiverse-pill-icon"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                        <span className="uiverse-pill-label">Approve Pass</span>
                       </button>
                     )}
                     <button
                       type="button"
+                      title="Cancel Pass"
+                      aria-label="Cancel Pass"
                       onClick={() =>
                         void handleAction(selectedPass.id, "cancel", "Cancelled by operator")
                       }
-                      className="cursor-pointer inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 text-[#DC2626] border border-rose-200 font-bold text-xs"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-[#DC2626] border border-rose-200"
                     >
-                      <Ban className="h-3.5 w-3.5" />
-                      <span>Cancel Pass</span>
+                      <span className="uiverse-pill-icon"><Ban className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">Cancel Pass</span>
                     </button>
                   </div>
                 )}

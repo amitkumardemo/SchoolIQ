@@ -4,7 +4,6 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  Download,
   FileSpreadsheet,
   Loader2,
   Sparkles,
@@ -191,6 +190,10 @@ export const BulkStudentImportModal: React.FC<BulkStudentImportModalProps> = ({
     }
 
     setImportResult(res);
+    setMetaLoaded(false);
+    if (typeof window !== "undefined") {
+      window.dispatchEvent(new Event("schooliq_academics_updated"));
+    }
     toast.success(`Enrolled ${res.importedCount} student(s) into School Directory.`);
   };
 
@@ -448,6 +451,21 @@ export const BulkStudentImportModal: React.FC<BulkStudentImportModalProps> = ({
                 {importResult.skippedCount > 0 ? ` · ${importResult.skippedCount} skipped` : ""}
               </span>
             </div>
+
+            {Array.isArray(importResult.syncedClasses) &&
+            importResult.syncedClasses.length > 0 ? (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-emerald-800 dark:text-emerald-200">
+                <span className="font-semibold">Classes &amp; Sections synced:</span>
+                {importResult.syncedClasses.map((cls) => (
+                  <span
+                    key={`${cls.classId}-${cls.sectionId}`}
+                    className="rounded-md border border-emerald-300 dark:border-emerald-500/40 bg-white dark:bg-[#0B1222] px-2 py-0.5 font-semibold"
+                  >
+                    {cls.className} - {cls.sectionName}
+                  </span>
+                ))}
+              </div>
+            ) : null}
 
             {importResult.errors.length > 0 ? (
               <div className="max-h-36 overflow-auto rounded-lg border border-amber-200 dark:border-amber-500/30 bg-white dark:bg-[#0B1222] p-2">

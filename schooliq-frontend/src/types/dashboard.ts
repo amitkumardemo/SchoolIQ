@@ -63,6 +63,7 @@ export interface RecentActivityItem {
   category: "enquiry" | "fee" | "ptm" | "attendance" | "transport" | "academic";
   timestamp: string;
   timeAgo: string;
+  href?: string;
   amount?: string;
   statusBadge?: string;
   actor?: string;

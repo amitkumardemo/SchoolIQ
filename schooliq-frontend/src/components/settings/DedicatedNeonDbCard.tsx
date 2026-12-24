@@ -176,10 +176,13 @@ export const DedicatedNeonDbCard: React.FC = () => {
         </div>
         <button
           type="button"
+          title="Refresh Status"
+          aria-label="Refresh Status"
           onClick={() => void loadStatus()}
-          className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-[11px] font-semibold text-slate-600 dark:text-slate-300 self-start"
+          className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 self-start"
         >
-          <RefreshCw className="h-3 w-3" /> Refresh
+          <span className="uiverse-pill-icon"><RefreshCw className="h-3.5 w-3.5" /></span>
+          <span className="uiverse-pill-label">Refresh</span>
         </button>
       </div>
 

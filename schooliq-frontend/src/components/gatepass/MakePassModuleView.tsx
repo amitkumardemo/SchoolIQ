@@ -14,7 +14,6 @@ import {
   ShieldCheck,
   GraduationCap,
   Users,
-  ChevronsRight,
   Monitor,
   User,
   AlertTriangle,
@@ -59,6 +58,17 @@ interface DriverOption {
   label: string;
 }
 
+const getSchoolDateStr = (d = new Date()): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+
+const getSchoolTimeStr = (d = new Date()): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+
 export const MakePassModuleView: React.FC = () => {
   const { toast } = useToast();
 
@@ -81,8 +91,8 @@ export const MakePassModuleView: React.FC = () => {
 
   // Form Fields
   const [purpose, setPurpose] = useState("Medical Visit");
-  const [requestDate, setRequestDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [requestTime, setRequestTime] = useState(() => new Date().toTimeString().slice(0, 5));
+  const [requestDate, setRequestDate] = useState(() => getSchoolDateStr());
+  const [requestTime, setRequestTime] = useState(() => getSchoolTimeStr());
   const [busId, setBusId] = useState("");
   const [reason, setReason] = useState("");
   const [withoutOtp, setWithoutOtp] = useState(false);
@@ -215,6 +225,8 @@ export const MakePassModuleView: React.FC = () => {
     setGeneratedPass(null);
     setShowThermalPrint(false);
     setProviderWarning("");
+    setRequestDate(getSchoolDateStr());
+    setRequestTime(getSchoolTimeStr());
   };
 
   const handleSelectStudent = (s: LookupStudent) => {
@@ -393,112 +405,114 @@ export const MakePassModuleView: React.FC = () => {
 
   return (
     <div className="space-y-4 text-xs pb-8">
-      {/* Top Bar: Squircle Stepper matching Reference */}
-      <div className="rounded-2xl bg-gradient-to-r from-[#F4FAFF] via-[#FFFFFF] to-[#ECFDF5] border border-[#D5E2F5] px-5 py-3.5 shadow-sm print:hidden">
-        <div className="flex items-center justify-between gap-2 overflow-x-auto">
-          {[
-            {
-              step: 1,
-              label: "Gate Counter",
-              icon: User,
-              completed: Boolean(selectedStudent || selectedStaff),
-            },
-            {
-              step: 2,
-              label: "Enter ID",
-              icon: Monitor,
-              completed: Boolean(selectedStudent || selectedStaff),
-            },
-            {
-              step: 3,
-              label: "Verify OTP",
-              icon: Smartphone,
-              completed: Boolean(otpVerified || withoutOtp),
-            },
-            {
-              step: 4,
-              label: "Print & Exit",
-              icon: Printer,
-              completed: Boolean(generatedPass),
-            },
-          ].map((s, idx) => {
-            const Icon = s.icon;
-            const isCurrent = !s.completed && activeStep === s.step;
-            return (
-              <React.Fragment key={s.step}>
-                <div className="flex flex-col items-center gap-1 shrink-0">
+      {/* Top Bar: Clean Segmented Enterprise Stepper */}
+      {(() => {
+        const hasPerson = Boolean(selectedStudent || selectedStaff);
+        const hasAuth = Boolean(otpVerified || withoutOtp);
+        const hasPass = Boolean(generatedPass);
+        const steps = [
+          {
+            step: 1,
+            label: "Gate Counter",
+            sub: "Select type",
+            icon: User,
+            completed: hasPerson,
+            active: !hasPerson,
+          },
+          {
+            step: 2,
+            label: "Enter ID",
+            sub: hasPerson ? personCode : "Lookup person",
+            icon: Monitor,
+            completed: hasPerson && (hasAuth || hasPass),
+            active: hasPerson && !hasAuth && !hasPass,
+          },
+          {
+            step: 3,
+            label: "Verify OTP",
+            sub: hasAuth ? "Verified" : "Parent / Staff",
+            icon: Smartphone,
+            completed: hasAuth,
+            active: hasPerson && !hasAuth && !hasPass,
+          },
+          {
+            step: 4,
+            label: "Print & Exit",
+            sub: hasPass ? "Pass ready" : "Issue slip",
+            icon: Printer,
+            completed: hasPass,
+            active: hasPerson && hasAuth && !hasPass,
+          },
+          {
+            step: 5,
+            label: "Safe Exit",
+            sub: hasPass ? "Scan at gate" : "Verified release",
+            icon: CheckCircle2,
+            completed: hasPass,
+            active: false,
+          },
+        ];
+        const doneCount = steps.filter((s) => s.completed).length;
+        const pct = Math.max(15, Math.round((doneCount / steps.length) * 100));
+
+        return (
+          <div className="rounded-2xl bg-white dark:bg-[#111B30] border border-[#D5E2F5] dark:border-[#253456] p-3 shadow-xs space-y-2.5 print:hidden">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+              {steps.map((s) => {
+                const Icon = s.icon;
+                return (
                   <div
-                    className={`relative h-12 w-12 rounded-2xl flex items-center justify-center transition-all duration-300 shadow-xs ${
+                    key={s.step}
+                    className={`flex items-center gap-2.5 rounded-xl border px-3 py-2 transition-all duration-200 ${
                       s.completed
-                        ? "bg-[#13A34A] text-white scale-105 shadow-md"
-                        : isCurrent
-                          ? "bg-[#F59E0B] text-white animate-pulse shadow-md"
-                          : "bg-white border-2 border-[#99E2EC] text-[#087E91]"
+                        ? "border-emerald-200 dark:border-emerald-500/35 bg-emerald-50/75 dark:bg-emerald-500/12 text-emerald-900 dark:text-emerald-200"
+                        : s.active
+                          ? "border-[#0878D1] dark:border-sky-500 bg-[#EAF2FF]/80 dark:bg-sky-500/15 text-[#06345C] dark:text-sky-200 shadow-2xs"
+                          : "border-slate-200/80 dark:border-[#253456] bg-slate-50/60 dark:bg-[#0B1222]/70 text-slate-500 dark:text-slate-400"
                     }`}
                   >
-                    <Icon className="h-5 w-5" />
-                    <span
-                      className={`absolute -top-1.5 -right-1.5 h-5 w-5 rounded-full text-[10px] font-extrabold flex items-center justify-center border-2 border-white shadow-xs ${
+                    <div
+                      className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
                         s.completed
                           ? "bg-[#13A34A] text-white"
-                          : isCurrent
-                            ? "bg-[#06345C] text-white"
-                            : "bg-[#087E91] text-white"
+                          : s.active
+                            ? "bg-[#0878D1] text-white"
+                            : "bg-white dark:bg-[#182542] border border-slate-200 dark:border-[#253456] text-slate-500 dark:text-slate-300"
                       }`}
                     >
-                      {s.completed ? <CheckCircle2 className="h-3 w-3" /> : s.step}
-                    </span>
+                      {s.completed ? (
+                        <CheckCircle2 className="h-4 w-4" />
+                      ) : (
+                        <Icon className="h-4 w-4" />
+                      )}
+                    </div>
+                    <div className="min-w-0 leading-tight">
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-[10px] font-extrabold opacity-70">
+                          0{s.step}
+                        </span>
+                        <span className="truncate text-[11.5px] font-bold">
+                          {s.label}
+                        </span>
+                      </div>
+                      <div className="truncate text-[10px] opacity-75 mt-0.5">
+                        {s.sub}
+                      </div>
+                    </div>
                   </div>
-                  <span
-                    className={`text-[10.5px] font-bold ${
-                      s.completed
-                        ? "text-[#13A34A]"
-                        : isCurrent
-                          ? "text-[#D97706]"
-                          : "text-[#52627A]"
-                    }`}
-                  >
-                    {s.label}
-                  </span>
-                </div>
-
-                {idx < 4 && (
-                  <div className="flex items-center flex-1 min-w-[28px] px-1">
-                    <div
-                      className={`h-[2px] flex-1 transition-colors duration-300 ${
-                        s.completed ? "bg-[#13A34A]/60" : "bg-[#D5E2F5]"
-                      }`}
-                    />
-                    <ChevronsRight
-                      className={`h-4 w-4 mx-1 shrink-0 transition-colors duration-300 ${
-                        s.completed ? "text-[#13A34A]" : "text-[#0878D1]"
-                      }`}
-                    />
-                    <div
-                      className={`h-[2px] flex-1 transition-colors duration-300 ${
-                        s.completed ? "bg-[#13A34A]/60" : "bg-[#D5E2F5]"
-                      }`}
-                    />
-                  </div>
-                )}
-              </React.Fragment>
-            );
-          })}
-
-          <div className="flex flex-col items-center gap-1 shrink-0">
-            <div
-              className={`h-12 w-12 rounded-full border-2 flex items-center justify-center transition-all duration-500 ${
-                generatedPass
-                  ? "bg-[#13A34A] border-[#13A34A] text-white scale-110 shadow-md animate-bounce"
-                  : "bg-[#E8F9EE] border-[#13A34A]/45 text-[#13A34A]"
-              }`}
-            >
-              <CheckCircle2 className="h-6 w-6" />
+                );
+              })}
             </div>
-            <span className="text-[10.5px] font-extrabold text-[#13A34A]">Safe Exit</span>
+
+            <div className="h-1 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#0878D1] to-[#13A34A] transition-all duration-300"
+                style={{ width: `${pct}%` }}
+              />
+            </div>
           </div>
-        </div>
-      </div>
+        );
+      })()}
 
       {/* Main 2-Column Split matching uploaded image */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
@@ -569,9 +583,14 @@ export const MakePassModuleView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void loadLookup(category, search)}
-                        className="cursor-pointer px-4 h-9 rounded-lg bg-[#0878D1] hover:bg-[#06345C] text-white font-bold"
+                        title="Find"
+                        aria-label="Find"
+                        className="uiverse-pill-btn uiverse-pill-sm cursor-pointer bg-[#0878D1] hover:bg-[#06345C] text-white text-xs"
                       >
-                        Find
+                        <span className="uiverse-pill-icon">
+                          <Search className="h-4 w-4" />
+                        </span>
+                        <span className="uiverse-pill-label">Find</span>
                       </button>
                     </div>
 
@@ -707,23 +726,25 @@ export const MakePassModuleView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-bold text-[#101B36] mb-1">
-                      MyBus Driver (for Driver Notification)
-                    </label>
-                    <select
-                      value={busId}
-                      onChange={(e) => setBusId(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-lg border border-[#D5E2F5] bg-white"
-                    >
-                      <option value="">No Bus / Parent Pickup</option>
-                      {drivers.map((d) => (
-                        <option key={d.busId} value={d.busId}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {category === "STUDENT" && (
+                    <div>
+                      <label className="block font-bold text-[#101B36] mb-1">
+                        MyBus Driver (for Driver Notification)
+                      </label>
+                      <select
+                        value={busId}
+                        onChange={(e) => setBusId(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#D5E2F5] bg-white"
+                      >
+                        <option value="">No Bus / Parent Pickup</option>
+                        {drivers.map((d) => (
+                          <option key={d.busId} value={d.busId}>
+                            {d.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block font-bold text-[#101B36] mb-1">
@@ -763,10 +784,14 @@ export const MakePassModuleView: React.FC = () => {
                     type="button"
                     disabled={sendingOtp || cooldown > 0 || withoutOtp}
                     onClick={() => void handleSendOtp()}
-                    className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0878D1] hover:bg-[#06345C] disabled:opacity-50 text-white font-bold shadow-xs"
+                    title={sendingOtp ? "Sending..." : cooldown > 0 ? `Resend (${cooldown}s)` : "Send OTP"}
+                    aria-label="Send OTP"
+                    className="uiverse-pill-btn cursor-pointer bg-gradient-to-r from-[#2563EB] to-[#0878D1] hover:from-[#1D4ED8] hover:to-[#06345C] disabled:opacity-50 text-white text-xs"
                   >
-                    <Send className="h-3.5 w-3.5" />
-                    <span>
+                    <span className="uiverse-pill-icon">
+                      <Send className="h-4 w-4" />
+                    </span>
+                    <span className="uiverse-pill-label">
                       {sendingOtp ? "Sending..." : cooldown > 0 ? `Resend (${cooldown}s)` : "Send OTP"}
                     </span>
                   </button>
@@ -791,7 +816,7 @@ export const MakePassModuleView: React.FC = () => {
                       <span>Emergency / Without OTP</span>
                     </label>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-2">
                     <input
                       type="text"
                       inputMode="numeric"
@@ -813,16 +838,39 @@ export const MakePassModuleView: React.FC = () => {
                       type="button"
                       disabled={verifyingOtp || otpVerified || withoutOtp || otpInput.length !== 6}
                       onClick={() => void handleVerifyOtp()}
-                      className="cursor-pointer inline-flex items-center gap-1.5 px-5 h-10 rounded-lg bg-[#087E91] hover:bg-[#06345C] disabled:opacity-50 text-white font-bold shadow-xs"
+                      title={otpVerified ? "OTP Verified" : verifyingOtp ? "Checking..." : "Verify OTP"}
+                      aria-label="Verify OTP"
+                      className="uiverse-pill-btn cursor-pointer bg-gradient-to-r from-[#087E91] to-[#0D9488] hover:from-[#065F6E] hover:to-[#0F766E] disabled:opacity-45 text-white text-xs shrink-0"
                     >
-                      <CheckCircle2 className="h-4 w-4" />
-                      <span>{otpVerified ? "OTP Verified" : verifyingOtp ? "Checking..." : "Verify OTP"}</span>
+                      <span className="uiverse-pill-icon">
+                        <CheckCircle2 className="h-4 w-4" />
+                      </span>
+                      <span className="uiverse-pill-label">
+                        {otpVerified ? "OTP Verified" : verifyingOtp ? "Checking..." : "Verify OTP"}
+                      </span>
                     </button>
+                    {!generatedPass && (
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void handleGeneratePass()}
+                        title="Generate Gate Pass"
+                        aria-label="Generate Gate Pass"
+                        className="uiverse-pill-btn cursor-pointer bg-gradient-to-r from-[#16A34A] to-[#059669] hover:from-[#15803D] hover:to-[#047857] disabled:opacity-50 text-white text-xs shrink-0"
+                      >
+                        <span className="uiverse-pill-icon">
+                          <ShieldCheck className="h-4 w-4" />
+                        </span>
+                        <span className="uiverse-pill-label">
+                          {submitting ? "Generating..." : "Generate Pass"}
+                        </span>
+                      </button>
+                    )}
                   </div>
                   {otpError && <div className="text-[11px] font-bold text-[#DC2626]">{otpError}</div>}
                 </div>
               </div>
-              {generatedPass ? (
+              {generatedPass && (
                 <div className="rounded-xl bg-[#E8F9EE] border border-[#13A34A]/35 px-4 py-3 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 text-[#13A34A]">
                     <CheckCircle2 className="h-5 w-5 shrink-0" />
@@ -836,20 +884,6 @@ export const MakePassModuleView: React.FC = () => {
                     </div>
                   </div>
                 </div>
-              ) : (
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => void handleGeneratePass()}
-                  className="cursor-pointer w-full py-3 rounded-xl bg-[#13A34A] hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold text-sm shadow-sm flex items-center justify-center gap-2"
-                >
-                  <ShieldCheck className="h-4 w-4" />
-                  <span>
-                    {submitting
-                      ? "Generating Gate Pass..."
-                      : "Generate & Save Gate Pass (with QR Token)"}
-                  </span>
-                </button>
               )}
             </div>
           </div>
@@ -893,27 +927,40 @@ export const MakePassModuleView: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5 print:hidden">
-            {!generatedPass && (
+          <div className="rounded-xl bg-white border border-[#D5E2F5] px-4 py-2.5 flex items-center justify-between gap-3 shadow-xs print:hidden">
+            <span className="text-xs font-bold text-[#52627A]">
+              {generatedPass ? "Pass Ready for Exit" : "Quick Actions"}
+            </span>
+            <div className="flex items-center gap-2.5">
+              {!generatedPass && (
+                <button
+                  type="button"
+                  disabled
+                  title="Print Gate Pass"
+                  aria-label="Print Gate Pass"
+                  className="uiverse-pill-btn opacity-45 bg-[#13A34A] text-white text-xs"
+                >
+                  <span className="uiverse-pill-icon">
+                    <Printer className="h-4 w-4" />
+                  </span>
+                  <span className="uiverse-pill-label">Print Gate Pass</span>
+                </button>
+              )}
               <button
                 type="button"
-                disabled
-                className="flex-1 py-2.5 rounded-xl bg-[#13A34A] opacity-45 text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-sm"
+                onClick={resetForm}
+                title={generatedPass ? "Make Another / Reset" : "Reset Form"}
+                aria-label="Reset"
+                className="uiverse-pill-btn cursor-pointer bg-rose-500 hover:bg-rose-600 text-white text-xs"
               >
-                <Printer className="h-4 w-4" />
-                <span>Print Gate Pass</span>
+                <span className="uiverse-pill-icon">
+                  <RotateCcw className="h-4 w-4" />
+                </span>
+                <span className="uiverse-pill-label">
+                  {generatedPass ? "New Pass / Reset" : "Reset"}
+                </span>
               </button>
-            )}
-            <button
-              type="button"
-              onClick={resetForm}
-              className={`cursor-pointer px-5 py-2.5 rounded-xl bg-white border border-[#D5E2F5] text-[#101B36] font-extrabold text-sm flex items-center justify-center gap-1.5 shadow-xs hover:bg-slate-50 ${
-                generatedPass ? "w-full" : ""
-              }`}
-            >
-              <RotateCcw className="h-4 w-4" />
-              <span>{generatedPass ? "Make Another Gate Pass / Reset" : "Reset"}</span>
-            </button>
+            </div>
           </div>
         </div>
       </div>

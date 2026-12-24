@@ -56,7 +56,7 @@ export class SchoolStudentsService {
   ) { }
 
   async getRegistrationMeta(tenantId: string) {
-    const [tenant, branches, sessions, classes, students] = await Promise.all([
+    const [tenant, branches, sessions, classes, students, sectionRecordCounts] = await Promise.all([
       this.prisma.tenant.findUnique({
         where: { id: tenantId },
         select: {
@@ -66,6 +66,7 @@ export class SchoolStudentsService {
           affiliationBoard: true,
           city: true,
           state: true,
+          systemSettings: true,
         },
       }),
       this.prisma.branch.findMany({
@@ -83,7 +84,8 @@ export class SchoolStudentsService {
         orderBy: [{ numericGrade: 'asc' }, { name: 'asc' }],
         include: {
           sections: {
-            select: { name: true },
+            orderBy: { name: 'asc' },
+            select: { id: true, name: true },
           },
         },
       }),
@@ -97,6 +99,13 @@ export class SchoolStudentsService {
           extendedProfile: true,
         },
       }),
+      typeof this.prisma.student?.groupBy === 'function'
+        ? this.prisma.student.groupBy({
+            by: ['sectionId', 'recordType'],
+            where: { tenantId },
+            _count: { _all: true },
+          })
+        : Promise.resolve([]),
     ]);
 
     if (!tenant) {
@@ -108,10 +117,77 @@ export class SchoolStudentsService {
     const defaultSessionName = activeSession?.name || `${year}-${year + 1}`;
     const lastAdmissionNo = students[0]?.admissionNo || null;
 
-    // Derive distinct custom suggestions strictly from this tenant's own existing records
-    const classNames = Array.from(new Set(classes.map((c) => c.name).filter(Boolean)));
+    const countsBySection = new Map<string, { regular: number; examCandidate: number }>();
+    for (const row of sectionRecordCounts) {
+      const prev = countsBySection.get(row.sectionId) || { regular: 0, examCandidate: 0 };
+      if (row.recordType === 'EXAM_CANDIDATE') prev.examCandidate += row._count._all;
+      else prev.regular += row._count._all;
+      countsBySection.set(row.sectionId, prev);
+    }
+
+    const settings =
+      tenant.systemSettings && typeof tenant.systemSettings === 'object'
+        ? (tenant.systemSettings as Record<string, any>)
+        : {};
+    const erp =
+      settings.academicsErp && typeof settings.academicsErp === 'object'
+        ? (settings.academicsErp as Record<string, any>)
+        : {};
+    const deletedClassIds = new Set<string>(
+      Array.isArray(erp.deletedClasses)
+        ? erp.deletedClasses.map((d: any) => String(d?.id || ''))
+        : []
+    );
+    const hiddenSectionIds = new Set<string>(
+      Array.isArray(erp.hiddenSectionIds) ? erp.hiddenSectionIds.map(String) : []
+    );
+
+    const visibleClasses = classes
+      .map((c) => {
+        const secs = c.sections
+          .map((s) => {
+            const cMap = countsBySection.get(s.id) || { regular: 0, examCandidate: 0 };
+            return {
+              id: s.id,
+              name: s.name,
+              regularStudentCount: cMap.regular,
+              examCandidateCount: cMap.examCandidate,
+              hidden: hiddenSectionIds.has(s.id),
+            };
+          })
+          .filter((s) => !s.hidden || s.regularStudentCount > 0);
+        const regularStudentCount = secs.reduce((acc, s) => acc + s.regularStudentCount, 0);
+        const examCandidateCount = secs.reduce((acc, s) => acc + s.examCandidateCount, 0);
+        return {
+          id: c.id,
+          name: c.name,
+          numericGrade: c.numericGrade,
+          academicSessionId: c.academicSessionId,
+          regularStudentCount,
+          examCandidateCount,
+          sections: secs.map(({ hidden: _h, ...rest }) => rest),
+          deleted: deletedClassIds.has(c.id),
+        };
+      })
+      .filter(
+        (c) =>
+          c.sections.length > 0 && (!c.deleted || c.regularStudentCount > 0)
+      )
+      .map(({ deleted: _d, ...rest }) => rest);
+
+    // Derive distinct custom suggestions strictly from this tenant's own existing regular/configured records
+    const regularOrConfiguredClasses = visibleClasses.filter(
+      (c) => c.regularStudentCount > 0 || c.examCandidateCount === 0
+    );
+    const suggestionClassSource =
+      regularOrConfiguredClasses.length > 0 ? regularOrConfiguredClasses : visibleClasses;
+    const classNames = Array.from(new Set(suggestionClassSource.map((c) => c.name).filter(Boolean)));
     const sectionNames = Array.from(
-      new Set(classes.flatMap((c) => c.sections.map((s) => s.name)).filter(Boolean))
+      new Set(
+        suggestionClassSource
+          .flatMap((c) => c.sections.map((s) => s.name))
+          .filter(Boolean)
+      )
     );
     const houses = Array.from(
       new Set(students.map((s) => s.houseName?.trim()).filter((v): v is string => Boolean(v)))
@@ -161,6 +237,7 @@ export class SchoolStudentsService {
       totalStudents: students.length,
       lastAdmissionNo,
       nextSuggestedAdmissionNo,
+      classes: visibleClasses,
       suggestions: {
         classes: classNames,
         sections: sectionNames,
@@ -725,6 +802,12 @@ export class SchoolStudentsService {
       students: students.map((s) => {
         const primaryGuardian =
           s.guardians.find((g) => g.isPrimary) || s.guardians[0];
+        const fatherGuardian =
+          s.guardians.find((g) => String(g.relation || '').toUpperCase() === 'FATHER') ||
+          primaryGuardian;
+        const motherGuardian = s.guardians.find(
+          (g) => String(g.relation || '').toUpperCase() === 'MOTHER'
+        );
         const ext = (s.extendedProfile as Record<string, any>) || {};
         const extAddr =
           typeof ext?.presentAddress === 'string'
@@ -741,12 +824,24 @@ export class SchoolStudentsService {
           name: [s.firstName, cleanLastName].filter(Boolean).join(' '),
           gender: s.gender,
           dateOfBirth: s.dateOfBirth.toISOString().split('T')[0],
+          admissionDate: s.admissionDate
+            ? s.admissionDate.toISOString().split('T')[0]
+            : s.createdAt.toISOString().split('T')[0],
           bloodGroup: s.bloodGroup,
+          aadhaarNo: s.aadhaarNo || (ext?.aadhaarNo as string) || null,
+          penNo: s.penNo || (ext?.penNo as string) || null,
+          category: s.category || null,
+          rteType:
+            (ext?.rteType as string) || (ext?.isRte ? 'RTE' : null),
           photoUrl: s.photoUrl,
           qrTokenIssued: !s.qrTokenRevoked && Boolean(s.qrTokenHash),
           status: s.status,
+          sectionId: s.sectionId,
           className: s.section?.class?.name || '',
+          numericGrade: s.section?.class?.numericGrade ?? null,
           sectionName: s.section?.name || '',
+          fatherName: fatherGuardian?.fullName || '',
+          motherName: motherGuardian?.fullName || (ext?.motherName as string) || '',
           guardianName: primaryGuardian?.fullName || '',
           guardianPhone: primaryGuardian?.phone || '',
           guardianMobile: primaryGuardian?.phone || '',

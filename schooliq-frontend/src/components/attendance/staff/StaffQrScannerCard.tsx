@@ -140,6 +140,8 @@ export const StaffQrScannerCard: React.FC<StaffQrScannerCardProps> = ({
         <div className="flex items-center gap-2">
           <button
             type="button"
+            title="Test Voice"
+            aria-label="Test Voice"
             onClick={() =>
               speakStaffAttendanceGreeting({
                 name: "Amit Kumar",
@@ -147,29 +149,29 @@ export const StaffQrScannerCard: React.FC<StaffQrScannerCardProps> = ({
                 enabled: true,
               })
             }
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white transition-colors cursor-pointer"
+            className="uiverse-pill-btn uiverse-pill-sm bg-white/10 hover:bg-white/20 text-white"
           >
-            <Sparkles className="h-3 w-3 text-[#F9B515]" /> Test Voice
+            <span className="uiverse-pill-icon"><Sparkles className="h-3.5 w-3.5 text-[#F9B515]" /></span>
+            <span className="uiverse-pill-label">Test Voice</span>
           </button>
           <button
             type="button"
+            title={voiceEnabled ? "Mute Voice" : "Enable Voice"}
+            aria-label={voiceEnabled ? "Mute Voice" : "Enable Voice"}
             onClick={() => setVoiceEnabled((v) => !v)}
             className={cn(
-              "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer border",
+              "uiverse-pill-btn uiverse-pill-sm border",
               voiceEnabled
                 ? "bg-emerald-500/20 border-emerald-400/40 text-emerald-100"
                 : "bg-white/10 border-white/20 text-slate-300"
             )}
           >
-            {voiceEnabled ? (
-              <>
-                <Volume2 className="h-3.5 w-3.5" /> Female Voice ON
-              </>
-            ) : (
-              <>
-                <VolumeX className="h-3.5 w-3.5" /> Voice Muted
-              </>
-            )}
+            <span className="uiverse-pill-icon">
+              {voiceEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+            </span>
+            <span className="uiverse-pill-label">
+              {voiceEnabled ? "Female Voice ON" : "Voice Muted"}
+            </span>
           </button>
         </div>
       </div>

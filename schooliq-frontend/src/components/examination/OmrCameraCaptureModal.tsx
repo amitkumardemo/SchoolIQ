@@ -450,10 +450,13 @@ export const OmrCameraCaptureModal: React.FC<OmrCameraCaptureModalProps> = ({
             <div className="flex items-center gap-2">
               <button
                 type="button"
+                title="Cancel"
+                aria-label="Cancel"
                 onClick={onClose}
-                className="rounded-lg border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#111B30] px-3 py-1.5 text-xs font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#182542] cursor-pointer"
+                className="uiverse-pill-btn uiverse-pill-sm border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#111B30] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#182542]"
               >
-                Cancel
+                <span className="uiverse-pill-icon"><X className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Cancel</span>
               </button>
               <button
                 type="button"
@@ -464,10 +467,13 @@ export const OmrCameraCaptureModal: React.FC<OmrCameraCaptureModalProps> = ({
                     ? "Capture aligned OMR sheet"
                     : "Locked until all 4 corner marks align inside frame"
                 }
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-4 py-1.5 text-xs font-semibold text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                aria-label={isAlignedLocked ? "Capture & Grade" : "Align 4 Corners"}
+                className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 text-white hover:bg-blue-700"
               >
-                <Camera className="h-3.5 w-3.5" />
-                {isAlignedLocked ? "Capture & Grade" : "Align 4 Corners"}
+                <span className="uiverse-pill-icon"><Camera className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">
+                  {isAlignedLocked ? "Capture & Grade" : "Align 4 Corners"}
+                </span>
               </button>
             </div>
           </div>

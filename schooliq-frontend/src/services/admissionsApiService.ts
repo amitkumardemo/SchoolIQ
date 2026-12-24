@@ -47,12 +47,21 @@ export interface SchoolStudentDto {
   name: string;
   gender: string;
   dateOfBirth: string;
+  admissionDate?: string | null;
   bloodGroup?: string | null;
+  aadhaarNo?: string | null;
+  penNo?: string | null;
+  category?: string | null;
+  rteType?: string | null;
   photoUrl?: string | null;
   qrTokenIssued: boolean;
   status: string;
+  sectionId?: string;
   className: string;
+  numericGrade?: number | null;
   sectionName: string;
+  fatherName?: string;
+  motherName?: string;
   guardianName: string;
   guardianPhone: string;
   guardianEmail?: string | null;
@@ -1165,6 +1174,12 @@ export interface BulkImportStudentsResponse {
   skippedCount: number;
   assignedToExamCount: number;
   examTitle: string | null;
+  syncedClasses?: Array<{
+    classId: string;
+    className: string;
+    sectionId: string;
+    sectionName: string;
+  }>;
   importedStudents: Array<{
     id: string;
     admissionNo: string;
