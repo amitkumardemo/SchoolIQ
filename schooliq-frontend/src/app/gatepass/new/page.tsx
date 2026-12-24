@@ -1,14 +1,11 @@
-"use client";
+import React from "react";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
-import { PageContainer } from "@/components/layout/PageContainer";
-import { NewGatePassWizardView } from "@/components/gatepass/NewGatePassWizardView";
+import { MakePassModuleView } from "@/components/gatepass/MakePassModuleView";
 
 export default function NewGatePassPage() {
   return (
     <DashboardLayout>
-      <PageContainer>
-        <NewGatePassWizardView />
-      </PageContainer>
+      <MakePassModuleView />
     </DashboardLayout>
   );
 }

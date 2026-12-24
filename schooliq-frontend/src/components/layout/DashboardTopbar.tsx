@@ -78,12 +78,12 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
       >
         {/* Left: Sidebar Toggle & Title */}
         <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Hamburger Menu Toggle */}
+          {/* Hamburger Menu Toggle (mobile drawer only; desktop uses sidebar expand button) */}
           <button
             suppressHydrationWarning
             onClick={onToggleSidebar}
             aria-label="Toggle Sidebar"
-            className="flex h-8.5 w-8.5 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
+            className="flex lg:hidden h-8.5 w-8.5 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer"
           >
             <Menu className="h-5 w-5" />
           </button>

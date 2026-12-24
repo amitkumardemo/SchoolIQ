@@ -37,6 +37,7 @@ const ALL_SCHOOL_GROUPS = [
   "communication",
   "ai-intelligence",
   "gatepass",
+  "make-pass",
   "reports",
   "settings",
 ];
@@ -55,6 +56,7 @@ const ALL_SCHOOL_PATH_PREFIXES = [
   "/ai",
   "/ai-intelligence",
   "/gatepass",
+  "/make-pass",
   "/reports",
   "/settings",
 ];
@@ -294,6 +296,7 @@ export const GROUP_MODULE_REQUIREMENTS: Record<string, string[]> = {
   communication: ["communication"],
   "ai-intelligence": ["ai-intelligence", "reports"],
   gatepass: [],
+  "make-pass": [],
   reports: ["reports"],
   settings: [],
   support: [],
@@ -314,6 +317,7 @@ const PATH_MODULE_REQUIREMENTS: Array<{ prefix: string; modules: string[] }> = [
   { prefix: "/ai", modules: ["ai-intelligence", "reports"] },
   { prefix: "/ai-intelligence", modules: ["ai-intelligence", "reports"] },
   { prefix: "/gatepass", modules: [] },
+  { prefix: "/make-pass", modules: [] },
   { prefix: "/reports", modules: ["reports"] },
   { prefix: "/settings/exam-branding", modules: ["examinations"] },
   { prefix: "/settings", modules: [] },

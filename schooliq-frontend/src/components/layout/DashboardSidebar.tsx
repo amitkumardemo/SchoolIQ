@@ -84,6 +84,8 @@ function findActiveGroupId(pathname: string): string | null {
   if (pathname.startsWith("/transport")) return "transport";
   if (pathname.startsWith("/communication")) return "communication";
   if (pathname.startsWith("/ai")) return "ai-intelligence";
+  if (pathname.startsWith("/make-pass")) return "make-pass";
+  if (pathname.startsWith("/gatepass")) return "gatepass";
   if (pathname.startsWith("/operations")) return "operations";
   if (pathname.startsWith("/reports")) return "reports";
   if (pathname.startsWith("/settings")) return "settings";
@@ -227,7 +229,27 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     });
   };
 
-  // Safe icon component resolver (supports colored icon badges in Settings group)
+  // Vibrant, bold colorful icon palette for sidebar items
+  const VIBRANT_ICON_COLORS = [
+    "text-sky-400",
+    "text-teal-400",
+    "text-emerald-400",
+    "text-amber-400",
+    "text-violet-400",
+    "text-cyan-400",
+    "text-rose-400",
+    "text-indigo-400",
+  ];
+
+  const getIconVibrantColor = (name: string) => {
+    let hash = 0;
+    for (let i = 0; i < name.length; i++) {
+      hash = (hash * 31 + name.charCodeAt(i)) | 0;
+    }
+    return VIBRANT_ICON_COLORS[Math.abs(hash) % VIBRANT_ICON_COLORS.length];
+  };
+
+  // Safe icon component resolver (supports colored icon badges & bold colorful icons)
   const renderIcon = (
     iconName: string,
     isCutoutActive: boolean,
@@ -238,21 +260,22 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
       return (
         <span
           className={cn(
-            "inline-flex h-6 w-6 items-center justify-center rounded-lg shrink-0 transition-transform group-hover:scale-105",
+            "inline-flex h-6 w-6 items-center justify-center rounded-lg shrink-0 transition-transform group-hover:scale-110",
             iconColorClass
           )}
         >
-          <IconComponent className="h-3.5 w-3.5 shrink-0" />
+          <IconComponent className="h-3.5 w-3.5 shrink-0" strokeWidth={2.4} />
         </span>
       );
     }
     return (
       <IconComponent
+        strokeWidth={2.35}
         className={cn(
-          "h-4 w-4 shrink-0 transition-colors",
+          "h-4.5 w-4.5 shrink-0 transition-transform duration-150 group-hover:scale-110",
           isCutoutActive
             ? "text-[#083B7E] dark:text-[#2DD4BF]"
-            : "text-[#7B91B0] group-hover:text-white"
+            : cn(getIconVibrantColor(iconName), "group-hover:text-white")
         )}
       />
     );
@@ -424,7 +447,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         <div
           className={cn(
             "navy-scrollbar flex-1 overflow-y-auto overflow-x-hidden min-h-0 pt-3 pb-8 space-y-3",
-            isOpen ? "pl-3.5 pr-0" : "pl-3.5 pr-0 lg:px-2 lg:space-y-2"
+            isOpen ? "pl-3.5 pr-0" : "pl-3.5 pr-0 lg:pl-2.5 lg:pr-0 lg:space-y-2"
           )}
         >
           {isMasterAdminRoute ? (
@@ -656,7 +679,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       pathname === "/"
                         ? isOpen
                           ? "sidebar-active-cutout pr-4 my-1.5"
-                          : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white dark:lg:bg-teal-500/20 dark:lg:ring-1 dark:lg:ring-teal-400/50 lg:text-[#083B7E] dark:lg:text-[#2DD4BF]"
+                          : "sidebar-active-cutout my-1.5 lg:my-0.5 lg:w-full lg:h-10 lg:pl-0 lg:pr-2 lg:justify-center"
                         : isOpen
                           ? "mr-3.5 pr-3.5 rounded-xl font-bold text-white hover:bg-white/10 hover:text-white"
                           : "mr-3.5 pr-3.5 rounded-xl font-bold text-white hover:bg-white/10 hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
@@ -706,6 +729,51 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     ? true
                     : openGroupId === group.id;
 
+                  const isDirectLinkGroup = group.id === "make-pass" && group.items.length === 1;
+                  if (isDirectLinkGroup) {
+                    const directItem = group.items[0];
+                    const isDirectActive =
+                      pathname === directItem.href || pathname.startsWith(`${directItem.href}/`);
+                    return (
+                      <div key={group.id} ref={hasActiveChild ? activeGroupRef : undefined}>
+                        {!isOpen && (
+                          <div className="hidden lg:block border-t border-white/10 mx-2 my-1.5" />
+                        )}
+                        <div className={cn(isDirectActive && isOpen ? "" : "pr-3.5", !isOpen && "lg:pr-0")}>
+                          <Link
+                            href={directItem.href}
+                            title={group.title}
+                            onClick={handleLinkClick}
+                            className={cn(
+                              "group flex w-full items-center justify-between text-[11px] font-bold tracking-wider uppercase transition-all duration-150 select-none",
+                              isDirectActive
+                                ? isOpen
+                                  ? "sidebar-active-cutout pl-3.5 pr-4 py-2 my-1"
+                                  : "sidebar-active-cutout my-1 lg:my-0.5 lg:w-full lg:h-10 lg:pl-0 lg:pr-2 lg:justify-center"
+                                : isOpen
+                                  ? "px-3 py-1.5 rounded-lg text-white hover:text-amber-300 hover:bg-white/[0.06]"
+                                  : "lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center rounded-xl text-white hover:bg-white/[0.08]"
+                            )}
+                          >
+                            {!isOpen ? (
+                              renderIcon(directItem.iconName, isDirectActive, directItem.iconColorClass)
+                            ) : (
+                              <>
+                                <span className="truncate">{group.title}</span>
+                                <ChevronRight
+                                  className={cn(
+                                    "h-3.5 w-3.5 shrink-0 ml-1 transition-transform group-hover:translate-x-0.5",
+                                    isDirectActive ? "text-[#083B7E] dark:text-[#2DD4BF]" : "text-white/85"
+                                  )}
+                                />
+                              </>
+                            )}
+                          </Link>
+                        </div>
+                      </div>
+                    );
+                  }
+
                   return (
                     <div
                       key={group.id}
@@ -722,15 +790,19 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                           className={cn(
                             "flex w-full items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wider uppercase transition-colors cursor-pointer select-none",
                             hasActiveChild
-                              ? "text-teal-300 bg-white/[0.06]"
-                              : "text-white hover:text-teal-200 hover:bg-white/[0.06]"
+                              ? "text-[#F59E0B] bg-amber-500/15 border border-amber-400/30 shadow-xs"
+                              : "text-white hover:text-amber-300 hover:bg-white/[0.06]"
                           )}
                         >
                           <span className="truncate">{group.title}</span>
                           <ChevronDown
                             className={cn(
-                              "h-3.5 w-3.5 text-white/85 transition-transform duration-200 shrink-0 ml-1",
-                              isGroupOpen ? "rotate-180 text-teal-400" : "rotate-0"
+                              "h-3.5 w-3.5 transition-transform duration-200 shrink-0 ml-1",
+                              isGroupOpen
+                                ? "rotate-180 text-[#F59E0B]"
+                                : hasActiveChild
+                                  ? "rotate-0 text-[#F59E0B]"
+                                  : "rotate-0 text-white/85"
                             )}
                           />
                         </button>
@@ -739,9 +811,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       {(isGroupOpen || !isOpen) && (
                         <div
                           className={cn(
-                            "space-y-0.5 pt-0.5 pl-1 animate-in fade-in duration-150",
+                            "animate-in fade-in duration-150",
+                            isOpen && isGroupOpen
+                              ? "my-1.5 rounded-l-xl border border-r-0 border-white/15 border-l-2 border-l-[#14B8A6]/80 bg-gradient-to-r from-[#0F52BA]/25 via-[#06B6D4]/20 to-[#14B8A6]/25 divide-y divide-white/[0.12] p-0"
+                              : "space-y-0.5 pt-0.5 pl-1",
                             !isOpen && !isGroupOpen && "hidden lg:block",
-                            !isOpen && "lg:pl-0 lg:space-y-1"
+                            !isOpen && "lg:my-0 lg:border-0 lg:bg-none lg:divide-y-0 lg:p-0 lg:pl-0 lg:space-y-1"
                           )}
                         >
                           {group.items.map((item) => {
@@ -760,10 +835,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                                   "group flex items-center gap-3 pl-3.5 py-2 text-xs transition-all duration-150",
                                   isActive
                                     ? isOpen
-                                      ? "sidebar-active-cutout pr-4 my-1.5"
-                                      : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white dark:lg:bg-teal-500/20 dark:lg:ring-1 dark:lg:ring-teal-400/50 lg:text-[#083B7E] dark:lg:text-[#2DD4BF] lg:shadow-md"
+                                      ? "sidebar-active-cutout pr-4 my-0"
+                                      : "sidebar-active-cutout my-1.5 lg:my-0.5 lg:w-full lg:h-10 lg:pl-0 lg:pr-2 lg:justify-center"
                                     : isOpen
-                                      ? "mr-3.5 pr-3 rounded-xl font-medium text-white hover:bg-white/[0.08] hover:text-white"
+                                      ? "pr-3 font-medium text-white hover:bg-white/[0.10] hover:text-white"
                                       : "mr-3.5 pr-3 rounded-xl font-medium text-white hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
                                 )}
                               >
@@ -791,7 +866,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     pathname === "/support/guidebook"
                       ? isOpen
                         ? "sidebar-active-cutout pr-4 my-1.5"
-                        : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white lg:text-[#083B7E] lg:shadow-md"
+                        : "sidebar-active-cutout my-1.5 lg:my-0.5 lg:w-full lg:h-10 lg:pl-0 lg:pr-2 lg:justify-center"
                       : isOpen
                         ? "mr-3.5 pr-3 rounded-xl font-medium text-white hover:bg-white/[0.08] hover:text-white"
                         : "mr-3.5 pr-3 rounded-xl font-medium text-white hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
@@ -811,7 +886,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     pathname === "/support"
                       ? isOpen
                         ? "sidebar-active-cutout pr-4 my-1.5"
-                        : "sidebar-active-cutout pr-4 my-1.5 lg:my-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center lg:rounded-xl lg:bg-white lg:text-[#083B7E]"
+                        : "sidebar-active-cutout my-1.5 lg:my-0.5 lg:w-full lg:h-10 lg:pl-0 lg:pr-2 lg:justify-center"
                       : isOpen
                         ? "mr-3.5 pr-3 rounded-xl font-semibold text-white hover:bg-white/[0.08] hover:text-white"
                         : "mr-3.5 pr-3 rounded-xl font-semibold text-white hover:bg-white/[0.08] hover:text-white lg:mr-0 lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center"
@@ -821,7 +896,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     className={cn(
                       "h-4 w-4 shrink-0 transition-colors",
                       pathname === "/support"
-                        ? "text-[#083B7E]"
+                        ? "text-[#083B7E] dark:text-[#2DD4BF]"
                         : "text-cyan-400 group-hover:text-white"
                     )}
                   />

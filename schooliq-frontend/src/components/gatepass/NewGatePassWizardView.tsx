@@ -1,898 +1,1039 @@
 /* eslint-disable @next/next/no-img-element */
 "use client";
 
-import React, { useCallback, useEffect, useMemo, useState } from "react";
+import React, { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
-  Check,
-  CheckCircle2,
-  Loader2,
+  Eye,
+  Plus,
   Search,
-  ShieldCheck,
   Send,
-  KeyRound,
+  CheckCircle2,
+  Printer,
+  RotateCcw,
+  UserCheck,
+  Smartphone,
+  ShieldCheck,
+  GraduationCap,
+  Users,
+  ArrowRight,
+  Monitor,
+  Footprints,
+  Bus,
+  AlertTriangle,
+  Ticket,
+  Clock,
 } from "lucide-react";
-import { Button } from "@/components/ui/Button";
 import { useToast } from "@/components/ui/Toast";
 import { resolveMediaSrc } from "@/lib/studentMappers";
-import { getActiveAuthSession } from "@/services/masterAdminStore";
 import {
-  ThermalGatePassReceipt,
-  ThermalPassData,
-  ThermalSchoolMeta,
-} from "./ThermalGatePassReceipt";
+  OfficialGatePassPrint,
+  OfficialPassPrintData,
+  OfficialSchoolPrintMeta,
+} from "./OfficialGatePassPrint";
+import { ThermalGatePassReceipt } from "./ThermalGatePassReceipt";
 
-interface StudentOption {
+interface LookupStudent {
   id: string;
-  admissionNumber: string;
+  studentId: string;
+  admissionNo: string;
   name: string;
   className: string;
   sectionName: string;
+  classOrDepartment: string;
   fatherName: string;
   motherName: string;
-  fatherPhone?: string;
-  motherPhone?: string;
-  phone: string;
-  photoUrl?: string;
+  photoUrl: string;
+  hasMobile: boolean;
+  maskedMobile: string;
 }
 
-interface BusOption {
+interface LookupStaff {
   id: string;
+  staffMembershipId: string;
+  staffCode: string;
+  name: string;
+  department: string;
+  designation: string;
+  photoUrl: string;
+  hasMobile: boolean;
+  maskedMobile: string;
+}
+
+interface DriverOption {
+  busId: string;
   vehicleNo: string;
   driverName: string;
+  driverPhone: string;
+  label: string;
 }
-
-const VALIDITY_OPTIONS = [
-  "Single day / one exit",
-  "Weekly reusable pass",
-  "Monthly reusable pass",
-];
-
-const PASS_TYPES = [
-  "Early Leave",
-  "Short Leave",
-  "Medical",
-  "Emergency",
-  "Parent Request",
-  "School Work",
-  "Other",
-];
-
-const ACCOMPANYING_OPTIONS = ["Father", "Mother", "Guardian", "Self", "Teacher", "Other"];
 
 export const NewGatePassWizardView: React.FC = () => {
   const { toast } = useToast();
-  const [step, setStep] = useState<1 | 2 | 3 | 4>(1);
-  const [students, setStudents] = useState<StudentOption[]>([]);
-  const [buses, setBuses] = useState<BusOption[]>([]);
-  const [loadingStudents, setLoadingStudents] = useState(true);
-  const [search, setSearch] = useState("");
-  const [selectedStudent, setSelectedStudent] = useState<StudentOption | null>(null);
 
-  // Step 2: Departure details
-  const [passValidity, setPassValidity] = useState(VALIDITY_OPTIONS[0]);
-  const [passType, setPassType] = useState("Parent Request");
-  const [requestedExitAt, setRequestedExitAt] = useState(() => {
-    const now = new Date();
-    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
-    return local.toISOString().slice(0, 16);
+  const [school, setSchool] = useState<OfficialSchoolPrintMeta>({
+    name: "Shree Ram Public School",
+    affiliationBoard: "CBSE, New Delhi",
   });
+  const [summary, setSummary] = useState({
+    totalGenerated: 0,
+    studentToday: 0,
+    staffToday: 0,
+    pendingCount: 0,
+  });
+  const [recentStudents, setRecentStudents] = useState<any[]>([]);
+  const [recentStaff, setRecentStaff] = useState<any[]>([]);
+
+  const [category, setCategory] = useState<"STUDENT" | "STAFF">("STUDENT");
+  const [search, setSearch] = useState("");
+  const [searching, setSearching] = useState(false);
+  const [lookupError, setLookupError] = useState("");
+  const [studentResults, setStudentResults] = useState<LookupStudent[]>([]);
+  const [staffResults, setStaffResults] = useState<LookupStaff[]>([]);
+  const [selectedStudent, setSelectedStudent] = useState<LookupStudent | null>(null);
+  const [selectedStaff, setSelectedStaff] = useState<LookupStaff | null>(null);
+
+  const [purposes, setPurposes] = useState<Array<{ id: string; label: string }>>([]);
+  const [drivers, setDrivers] = useState<DriverOption[]>([]);
+
+  // Form Fields
+  const [purpose, setPurpose] = useState("Medical Visit");
+  const [requestDate, setRequestDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [requestTime, setRequestTime] = useState(() => new Date().toTimeString().slice(0, 5));
   const [busId, setBusId] = useState("");
-  const [accompanyingPerson, setAccompanyingPerson] = useState("Father");
-  const [authorizedPersonName, setAuthorizedPersonName] = useState("");
-  const [authorizedMobile, setAuthorizedMobile] = useState("");
-  const [expectedReturn, setExpectedReturn] = useState("None");
-  const [willReturnToCampus, setWillReturnToCampus] = useState(false);
+  const [approvalPolicy, setApprovalPolicy] = useState<"DIRECT" | "ADMIN" | "PRINCIPAL" | "EMERGENCY">("DIRECT");
   const [reason, setReason] = useState("");
   const [withoutOtp, setWithoutOtp] = useState(false);
 
-  // Step 3: OTP verification
+  // OTP State
   const [sendingOtp, setSendingOtp] = useState(false);
   const [verifyingOtp, setVerifyingOtp] = useState(false);
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCode, setOtpCode] = useState("");
-  const [testOtpHint, setTestOtpHint] = useState("");
+  const [otpSessionId, setOtpSessionId] = useState("");
+  const [maskedMobile, setMaskedMobile] = useState("");
+  const [otpInput, setOtpInput] = useState("");
+  const [otpVerified, setOtpVerified] = useState(false);
+  const [otpError, setOtpError] = useState("");
+  const [cooldown, setCooldown] = useState(0);
+  const [providerWarning, setProviderWarning] = useState("");
 
-  // Step 4: Created Pass
+  // Generated Pass
   const [submitting, setSubmitting] = useState(false);
-  const [createdPass, setCreatedPass] = useState<ThermalPassData | null>(null);
-  const [createdPassId, setCreatedPassId] = useState<string>("");
-  const [createdPassStatus, setCreatedPassStatus] = useState<string>("PENDING_APPROVAL");
-  const [schoolMeta, setSchoolMeta] = useState<ThermalSchoolMeta>(() => {
-    const t = getActiveAuthSession()?.tenant as Record<string, any> | undefined;
-    return {
-      name: t?.name || "SchoolIQ Campus",
-      tagline: t?.tagline || "",
-      address: [t?.city, t?.state].filter(Boolean).join(", "),
-      affiliationBoard: t?.board || "CBSE",
-      logoUrl: t?.logoUrl || t?.crestUrl || t?.logo || "",
-    };
-  });
+  const [generatedPass, setGeneratedPass] = useState<OfficialPassPrintData | null>(null);
+  const [previewFormat, setPreviewFormat] = useState<"THERMAL" | "A4">("A4");
 
-  const loadInitial = useCallback(async () => {
-    setLoadingStudents(true);
+  const activeStep = generatedPass
+    ? 4
+    : otpVerified || withoutOtp
+      ? 3
+      : selectedStudent || selectedStaff
+        ? 2
+        : 1;
+
+  useEffect(() => {
+    if (cooldown <= 0) return;
+    const timer = setInterval(() => setCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [cooldown]);
+
+  const loadMeta = useCallback(async () => {
     try {
-      const [stuRes, trRes] = await Promise.all([
-        fetch("/api/school/students", { cache: "no-store" }),
-        fetch("/api/school/transport/bootstrap", { cache: "no-store" }).catch(() => null),
+      const [dashRes, lookRes] = await Promise.all([
+        fetch("/api/school/gatepass/dashboard", { cache: "no-store" }),
+        fetch(`/api/school/gatepass/lookup?type=${category}&q=`, {
+          cache: "no-store",
+        }),
       ]);
-      const stuJson = stuRes.ok ? await stuRes.json().catch(() => ({})) : {};
-      const list = Array.isArray(stuJson?.students) ? stuJson.students : [];
-      setStudents(
-        list.map((s: any) => {
-          const guardians = Array.isArray(s.guardians) ? s.guardians : [];
-          const primaryGuardian =
-            guardians.find((g: any) => g?.isPrimary) || guardians[0];
-          const father = guardians.find((g: any) =>
-            String(g?.relation || "").toUpperCase().includes("FATHER")
-          );
-          const mother = guardians.find((g: any) =>
-            String(g?.relation || "").toUpperCase().includes("MOTHER")
-          );
-          const fatherName = s.fatherName || father?.fullName || s.guardianName || "";
-          const motherName = s.motherName || mother?.fullName || "";
-          const fatherPhone = s.fatherPhone || father?.phone || "";
-          const motherPhone = s.motherPhone || mother?.phone || "";
-          const defaultPhone =
-            fatherPhone ||
-            motherPhone ||
-            s.guardianPhone ||
-            s.guardianMobile ||
-            primaryGuardian?.phone ||
-            s.phone ||
-            s.mobile ||
-            "";
-          return {
-            id: s.id,
-            admissionNumber: s.admissionNumber || s.admissionNo || "",
-            name: s.name || s.fullName || "",
-            className: s.className || "",
-            sectionName: s.sectionName || "",
-            fatherName,
-            motherName,
-            fatherPhone,
-            motherPhone,
-            phone: defaultPhone,
-            photoUrl: s.photoUrl || s.avatarUrl || "",
-          };
-        })
-      );
+      const dashJson = await dashRes.json().catch(() => ({}));
+      const lookJson = await lookRes.json().catch(() => ({}));
+      if (dashJson?.school) setSchool(dashJson.school);
+      if (dashJson?.summary) setSummary(dashJson.summary);
+      if (Array.isArray(dashJson?.recentStudents)) setRecentStudents(dashJson.recentStudents.slice(0, 5));
+      if (Array.isArray(dashJson?.recentStaff)) setRecentStaff(dashJson.recentStaff.slice(0, 5));
+      const loadedPurposes = Array.isArray(lookJson?.purposes)
+        ? lookJson.purposes
+        : Array.isArray(dashJson?.purposes)
+          ? dashJson.purposes
+          : [];
+      if (loadedPurposes.length > 0) {
+        setPurposes(loadedPurposes);
+        if (!purpose) setPurpose(loadedPurposes[0].label);
+      }
+      if (Array.isArray(lookJson?.drivers)) setDrivers(lookJson.drivers);
+    } catch {
+      // handled on search
+    }
+  }, [category, purpose]);
 
-      if (trRes && trRes.ok) {
-        const trJson = await trRes.json().catch(() => ({}));
-        setBuses(Array.isArray(trJson?.vehicles) ? trJson.vehicles : []);
+  useEffect(() => {
+    void loadMeta();
+  }, [loadMeta]);
+
+  const loadLookup = useCallback(async (cat: "STUDENT" | "STAFF", q: string) => {
+    const trimmed = q.trim();
+    if (!trimmed) {
+      setStudentResults([]);
+      setStaffResults([]);
+      setLookupError("");
+      return;
+    }
+    setSearching(true);
+    setLookupError("");
+    try {
+      const lookRes = await fetch(
+        `/api/school/gatepass/lookup?type=${cat}&q=${encodeURIComponent(trimmed)}`,
+        { cache: "no-store" }
+      );
+      const lookJson = await lookRes.json().catch(() => ({}));
+      if (!lookRes.ok) {
+        setLookupError(lookJson?.message || lookJson?.error || `Lookup failed (HTTP ${lookRes.status})`);
+      }
+      if (cat === "STUDENT") {
+        setStudentResults(Array.isArray(lookJson?.items) ? lookJson.items : []);
+      } else {
+        setStaffResults(Array.isArray(lookJson?.items) ? lookJson.items : []);
       }
     } finally {
-      setLoadingStudents(false);
+      setSearching(false);
     }
   }, []);
 
   useEffect(() => {
-    void loadInitial();
-  }, [loadInitial]);
+    const t = setTimeout(() => void loadLookup(category, search), 250);
+    return () => clearTimeout(t);
+  }, [category, search, loadLookup]);
 
-  const filteredStudents = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return students.slice(0, 20);
-    return students
-      .filter((s) =>
-        `${s.name} ${s.admissionNumber} ${s.fatherName} ${s.phone} ${s.className}`
-          .toLowerCase()
-          .includes(q)
-      )
-      .slice(0, 25);
-  }, [students, search]);
-
-  const handleSelectStudent = (stu: StudentOption) => {
-    setSelectedStudent(stu);
-    if (accompanyingPerson === "Mother") {
-      setAuthorizedPersonName(stu.motherName || stu.fatherName || "");
-      setAuthorizedMobile(stu.motherPhone || stu.phone || "");
-    } else if (accompanyingPerson === "Self") {
-      setAuthorizedPersonName(stu.name || "");
-      setAuthorizedMobile(stu.phone || "");
-    } else {
-      setAuthorizedPersonName(stu.fatherName || stu.motherName || "");
-      setAuthorizedMobile(stu.fatherPhone || stu.phone || "");
-    }
+  const resetForm = () => {
+    setSelectedStudent(null);
+    setSelectedStaff(null);
+    setReason("");
+    setBusId("");
+    setOtpSessionId("");
+    setMaskedMobile("");
+    setOtpInput("");
+    setOtpVerified(false);
+    setOtpError("");
+    setWithoutOtp(false);
+    setGeneratedPass(null);
+    setPreviewFormat("A4");
+    setProviderWarning("");
   };
 
-  const handleAccompanyingChange = (val: string) => {
-    setAccompanyingPerson(val);
-    if (!selectedStudent) return;
-    if (val === "Father") {
-      setAuthorizedPersonName(selectedStudent.fatherName || "");
-      setAuthorizedMobile(selectedStudent.fatherPhone || selectedStudent.phone || "");
-    } else if (val === "Mother") {
-      setAuthorizedPersonName(selectedStudent.motherName || "");
-      setAuthorizedMobile(selectedStudent.motherPhone || selectedStudent.phone || "");
-    } else if (val === "Self") {
-      setAuthorizedPersonName(selectedStudent.name || "");
-      setAuthorizedMobile(selectedStudent.phone || "");
-    } else {
-      setAuthorizedMobile(selectedStudent.phone || "");
-    }
+  const handleSelectStudent = (s: LookupStudent) => {
+    setSelectedStudent(s);
+    setSelectedStaff(null);
+    setMaskedMobile(s.maskedMobile);
+    setOtpSessionId("");
+    setOtpVerified(false);
+    setOtpInput("");
+    setOtpError("");
+    setGeneratedPass(null);
+    setSearch("");
+    setStudentResults([]);
   };
 
-  const submitGatePass = async (bypassOtp: boolean, otpIsVerified: boolean) => {
-    if (!selectedStudent) return;
-    setSubmitting(true);
-    try {
-      const selectedBus = buses.find((b) => b.id === busId);
-      const res = await fetch("/api/school/gatepass", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          category: "STUDENT",
-          studentId: selectedStudent.id,
-          admissionNo: selectedStudent.admissionNumber,
-          personName: selectedStudent.name,
-          className: `${selectedStudent.className}${selectedStudent.sectionName ? `-${selectedStudent.sectionName}` : ""}`,
-          fatherName: selectedStudent.fatherName,
-          motherName: selectedStudent.motherName,
-          photoUrl: selectedStudent.photoUrl,
-          phone: selectedStudent.phone || authorizedMobile,
-          passValidity,
-          passType,
-          requestedExitAt,
-          busId: busId || undefined,
-          busLabel: selectedBus ? `${selectedBus.vehicleNo} · ${selectedBus.driverName}` : undefined,
-          driverName: selectedBus?.driverName,
-          accompanyingPerson,
-          authorizedPersonName,
-          authorizedMobile,
-          expectedReturn,
-          willReturnToCampus,
-          reason,
-          withoutOtp: bypassOtp,
-          otpVerified: otpIsVerified,
-        }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json?.success) {
-        throw new Error(json?.message || "Failed to create gate pass.");
-      }
-      setCreatedPass(json.pass);
-      setCreatedPassId(json.pass?.id || "");
-      setCreatedPassStatus(json.pass?.status || "PENDING_APPROVAL");
-      if (json.schoolMeta) setSchoolMeta(json.schoolMeta);
-      setStep(4);
-      toast({
-        title: `Gate Pass ${json.pass?.passNo || ""} sent for approval!`,
-        variant: "success",
-      });
-    } catch (err: any) {
-      toast({ title: err?.message || "Could not create gate pass.", variant: "danger" });
-    } finally {
-      setSubmitting(false);
-    }
+  const handleSelectStaff = (st: LookupStaff) => {
+    setSelectedStaff(st);
+    setSelectedStudent(null);
+    setMaskedMobile(st.maskedMobile);
+    setOtpSessionId("");
+    setOtpVerified(false);
+    setOtpInput("");
+    setOtpError("");
+    setGeneratedPass(null);
+    setSearch("");
+    setStaffResults([]);
   };
 
   const handleSendOtp = async () => {
-    const targetMobile = authorizedMobile || selectedStudent?.phone || "";
-    if (!targetMobile.trim()) {
-      toast({ title: "No registered mobile number found.", variant: "danger" });
+    if (category === "STUDENT" && !selectedStudent) {
+      toast({ title: "Select Student", description: "Please select a student first.", variant: "danger" });
+      return;
+    }
+    if (category === "STAFF" && !selectedStaff) {
+      toast({ title: "Select Staff", description: "Please select a staff member first.", variant: "danger" });
       return;
     }
     setSendingOtp(true);
-    setTestOtpHint("");
+    setProviderWarning("");
     try {
       const res = await fetch("/api/school/gatepass/send-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          mobile: targetMobile,
-          studentName: selectedStudent?.name || "Student",
+          category,
+          studentId: selectedStudent?.studentId,
+          staffMembershipId: selectedStaff?.staffMembershipId,
         }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json?.success) {
-        throw new Error(json?.message || "Could not send OTP.");
+      if (json?.otpSessionId) setOtpSessionId(json.otpSessionId);
+      if (json?.maskedMobile) setMaskedMobile(json.maskedMobile);
+      if (json?.cooldownSeconds) setCooldown(json.cooldownSeconds);
+
+      if (!res.ok || !json?.smsDispatched) {
+        setProviderWarning(json?.message || "SMS OTP could not be dispatched.");
+        toast({
+          title: json?.providerConfigured === false ? "SMS Provider Not Configured" : "OTP Delivery Issue",
+          description: json?.message || "Check SMS configuration or use Emergency policy.",
+          variant: "danger",
+        });
+        return;
       }
-      setOtpSent(true);
-      if (json.testOtp) setTestOtpHint(json.testOtp);
-      toast({ title: json.message || "OTP sent!", variant: "success" });
-    } catch (err: any) {
-      toast({ title: err?.message || "OTP sending failed.", variant: "danger" });
+
+      toast({ title: "OTP Sent", description: `6-digit OTP sent to ${json.maskedMobile}`, variant: "success" });
     } finally {
       setSendingOtp(false);
     }
   };
 
-  const handleVerifyOtpAndCreate = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const targetMobile = authorizedMobile || selectedStudent?.phone || "";
-    if (!otpCode.trim()) {
-      toast({ title: "Enter the 6-digit OTP.", variant: "danger" });
+  const handleVerifyOtp = async (codeOverride?: string) => {
+    const code = (codeOverride ?? otpInput).trim();
+    if (!otpSessionId || code.length !== 6) {
+      const msg = !otpSessionId ? "Please click Send OTP first." : "Enter the 6-digit OTP received on mobile.";
+      setOtpError(msg);
+      toast({ title: "Invalid OTP", description: msg, variant: "danger" });
       return;
     }
     setVerifyingOtp(true);
+    setOtpError("");
     try {
       const res = await fetch("/api/school/gatepass/verify-otp", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ mobile: targetMobile, otp: otpCode.trim() }),
+        body: JSON.stringify({ otpSessionId, otp: code }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json?.verified) {
-        throw new Error(json?.message || "Invalid OTP.");
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || "Incorrect OTP. Please try again.");
       }
-      await submitGatePass(false, true);
+      setOtpVerified(true);
+      setOtpError("");
+      toast({ title: "OTP Verified", description: "Mobile verification successful.", variant: "success" });
     } catch (err: any) {
-      toast({ title: err?.message || "OTP verification failed.", variant: "danger" });
+      setOtpError(err.message || "Incorrect OTP.");
+      toast({ title: "Verification Failed", description: err.message, variant: "danger" });
     } finally {
       setVerifyingOtp(false);
     }
   };
 
-  const handleApproveNow = async () => {
-    if (!createdPassId) return;
-    const res = await fetch(
-      `/api/school/gatepass/${encodeURIComponent(createdPassId)}/approve`,
-      { method: "PATCH" }
-    );
-    const json = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      toast({ title: json?.message || "Only Admin/Gate Operator can approve.", variant: "danger" });
+  const handleGeneratePass = async () => {
+    if (submitting) return;
+    if (category === "STUDENT" && !selectedStudent) {
+      toast({ title: "Missing Student", description: "Select a student first.", variant: "danger" });
       return;
     }
-    setCreatedPassStatus("APPROVED");
-    toast({ title: "Gate Pass Approved! Ready to print & scan.", variant: "success" });
+    if (category === "STAFF" && !selectedStaff) {
+      toast({ title: "Missing Staff", description: "Select a staff member first.", variant: "danger" });
+      return;
+    }
+    if (!reason.trim()) {
+      toast({ title: "Reason Required", description: "Please enter Reason for Departure.", variant: "danger" });
+      return;
+    }
+    if (!otpVerified && !withoutOtp) {
+      toast({ title: "OTP Required", description: "Verify OTP or select Emergency policy.", variant: "danger" });
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const res = await fetch("/api/school/gatepass", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          category,
+          studentId: selectedStudent?.studentId,
+          staffMembershipId: selectedStaff?.staffMembershipId,
+          staffCode: selectedStaff?.staffCode,
+          purpose,
+          reason: reason.trim(),
+          requestDate,
+          requestTime,
+          busId: busId || undefined,
+          approvalPolicy,
+          withoutOtp,
+          otpSessionId: otpSessionId || undefined,
+        }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || !json?.success) {
+        throw new Error(json?.message || "Failed to generate Gate Pass.");
+      }
+      setGeneratedPass({
+        ...json.pass,
+        qrToken: json.qrToken,
+      });
+      setPreviewFormat("THERMAL");
+      void loadMeta();
+      toast({
+        title: "Gate Pass Generated Successfully!",
+        description: `Pass ID: ${json.pass.passNo}`,
+        variant: "success",
+      });
+    } catch (err: any) {
+      toast({ title: "Error", description: err.message, variant: "danger" });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const handleMarkExitNow = async () => {
-    if (!createdPassId) return;
-    const res = await fetch(
-      `/api/school/gatepass/${encodeURIComponent(createdPassId)}/exit`,
-      { method: "PATCH" }
-    );
-    if (res.ok) {
-      toast({ title: "Student marked EXITED at gate!", variant: "success" });
-    }
+  const selectedDriver = drivers.find((d) => d.busId === busId);
+  const logoSrc = resolveMediaSrc(school.logoUrl);
+
+  const previewPass: OfficialPassPrintData = generatedPass || {
+    id: "preview",
+    passNo: "GP-PREVIEW",
+    category,
+    personName:
+      category === "STUDENT"
+        ? selectedStudent?.name || "Select Student"
+        : selectedStaff?.name || "Select Staff",
+    personCode:
+      category === "STUDENT"
+        ? selectedStudent?.admissionNo || "—"
+        : selectedStaff?.staffCode || "—",
+    classOrDepartment:
+      category === "STUDENT"
+        ? selectedStudent?.classOrDepartment || "—"
+        : selectedStaff?.designation || "—",
+    fatherName: selectedStudent?.fatherName || "",
+    photoUrl: category === "STUDENT" ? selectedStudent?.photoUrl : selectedStaff?.photoUrl,
+    maskedMobile,
+    purpose,
+    reason: reason || "Reason for departure will appear here.",
+    requestDate,
+    requestTime,
+    driverName: selectedDriver?.driverName,
+    busLabel: selectedDriver?.label,
+    status: otpVerified || withoutOtp ? "APPROVED" : "PENDING_APPROVAL",
   };
 
   return (
-    <div className="space-y-5 pb-12 text-xs">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 print:hidden">
-        <div>
-          <p className="text-[10.5px] font-bold uppercase tracking-wider text-blue-600">
-            Campus Operations
-          </p>
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 dark:text-white">
-            Create a gate pass
-          </h1>
-          <p className="text-xs text-slate-500">
-            A verified departure begins with the right details.
-          </p>
-        </div>
-        <Link
-          href="/gatepass"
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 self-start"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          <span>All passes</span>
-        </Link>
-      </div>
-
-      {/* 4-Step Progress Bar */}
-      <div className="flex flex-wrap items-center gap-3 sm:gap-5 print:hidden">
-        {[
-          { num: 1, label: "Select student" },
-          { num: 2, label: "Departure details" },
-          { num: 3, label: "Parent verification" },
-          { num: 4, label: "Approve & Print" },
-        ].map((s) => {
-          const isDone = step > s.num;
-          const isActive = step === s.num;
-          return (
-            <div key={s.num} className="flex items-center gap-2">
-              <span
-                className={`h-6 w-6 rounded-full flex items-center justify-center text-[11px] font-extrabold ${
-                  isDone
-                    ? "bg-emerald-600 text-white"
-                    : isActive
-                      ? "bg-blue-600 text-white"
-                      : "bg-slate-200 dark:bg-slate-800 text-slate-500"
-                }`}
-              >
-                {isDone ? <Check className="h-3.5 w-3.5" /> : s.num}
-              </span>
-              <span
-                className={`text-xs font-semibold ${
-                  isActive
-                    ? "text-slate-900 dark:text-white"
-                    : "text-slate-400"
-                }`}
-              >
-                {s.label}
-              </span>
+    <div className="space-y-4 text-xs pb-8">
+      {/* Top Navy-Teal Banner matching Reference Image 1 */}
+      <div className="rounded-2xl bg-gradient-to-r from-[#06345C] via-[#075985] to-[#087E91] text-white p-4 shadow-md flex flex-col xl:flex-row xl:items-center justify-between gap-4 print:hidden">
+        <div className="flex items-center gap-3.5">
+          {logoSrc ? (
+            <img
+              src={logoSrc}
+              alt={school.name}
+              className="h-14 w-14 rounded-xl bg-white p-1 object-contain shrink-0 shadow-sm"
+            />
+          ) : (
+            <div className="h-14 w-14 rounded-xl bg-white/15 flex items-center justify-center shrink-0">
+              <ShieldCheck className="h-7 w-7 text-teal-200" />
             </div>
-          );
-        })}
+          )}
+          <div>
+            <h1 className="text-2xl font-extrabold tracking-tight leading-tight">
+              Gate Pass Generator
+            </h1>
+            <p className="text-xs text-sky-100 mt-0.5">
+              Generate Gate Pass for Students &amp; Staff
+            </p>
+          </div>
+        </div>
+
+        {/* White 4 Summary Cards Pill */}
+        <div className="bg-white text-[#101B36] rounded-xl px-4 py-2.5 shadow-sm grid grid-cols-2 sm:grid-cols-4 gap-4 shrink-0">
+          {[
+            { label: "Total Gate Pass Generated", val: summary.totalGenerated.toLocaleString(), icon: Ticket },
+            { label: "Student Today", val: summary.studentToday, icon: GraduationCap },
+            { label: "Staff Today", val: summary.staffToday, icon: Users },
+            { label: "Pending", val: summary.pendingCount, icon: Clock },
+          ].map((s, idx) => {
+            const Icon = s.icon;
+            return (
+              <div key={s.label} className={`flex items-center gap-2.5 ${idx > 0 ? "sm:border-l sm:border-slate-200 sm:pl-4" : ""}`}>
+                <div className="h-9 w-9 rounded-lg bg-[#EAF2FF] text-[#0878D1] flex items-center justify-center shrink-0">
+                  <Icon className="h-5 w-5" />
+                </div>
+                <div>
+                  <div className="text-[10.5px] font-semibold text-[#52627A] leading-tight">{s.label}</div>
+                  <div className="text-lg font-extrabold text-[#06345C] leading-tight">{s.val}</div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        {/* Main Step Card */}
-        <div className="lg:col-span-8 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 shadow-2xs space-y-4">
-          {step === 1 && (
-            <>
-              <div>
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Find your student
-                </h2>
-                <p className="text-[11px] text-slate-500">
-                  Search by admission number, student name, father name or mobile.
-                </p>
-              </div>
+      {/* Main Split Screen: Left (Tabs + Recent Tables) & Right (4-Step Flow + Create + Preview) */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+        {/* LEFT COLUMN (4 cols) */}
+        <div className="xl:col-span-4 space-y-3 print:hidden">
+          <div className="flex items-center gap-2">
+            <Link
+              href="/gatepass"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-t-xl bg-white border border-[#D5E2F5] text-[#06345C] font-extrabold shadow-xs hover:bg-[#EAF2FF]"
+            >
+              <Eye className="h-4 w-4 text-[#0878D1]" />
+              <span>View Gate Pass</span>
+            </Link>
+            <span className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-t-xl bg-gradient-to-r from-[#087E91] to-[#06345C] text-white font-extrabold shadow-xs">
+              <Plus className="h-4 w-4" />
+              <span>Make Pass</span>
+            </span>
+          </div>
 
-              <div className="relative">
-                <Search className="h-4 w-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Type admission no, student name, father name or phone..."
-                  className="w-full h-10 pl-9 pr-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-xs outline-none focus:ring-2 focus:ring-blue-500"
-                />
-              </div>
-
-              {loadingStudents ? (
-                <div className="py-10 flex justify-center">
-                  <Loader2 className="h-5 w-5 animate-spin text-blue-600" />
-                </div>
-              ) : filteredStudents.length === 0 ? (
-                <p className="py-8 text-center text-slate-400">
-                  No matching active students found.
-                </p>
-              ) : (
-                <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
-                  {filteredStudents.map((stu) => {
-                    const isSelected = selectedStudent?.id === stu.id;
-                    const photo = resolveMediaSrc(stu.photoUrl);
-                    return (
-                      <button
-                        key={stu.id}
-                        type="button"
-                        onClick={() => handleSelectStudent(stu)}
-                        className={`cursor-pointer w-full text-left p-2.5 rounded-xl border flex items-center justify-between gap-3 transition-colors ${
-                          isSelected
-                            ? "border-blue-600 bg-blue-50/70 dark:bg-blue-950/40"
-                            : "border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800/50"
-                        }`}
-                      >
-                        <div className="flex items-center gap-3 min-w-0">
-                          {photo ? (
-                            <img
-                              src={photo}
-                              alt={stu.name}
-                              className="h-9 w-9 rounded-full object-cover border border-slate-200 shrink-0"
-                            />
-                          ) : (
-                            <div className="h-9 w-9 rounded-full bg-slate-200 dark:bg-slate-800 flex items-center justify-center font-bold text-slate-700 dark:text-slate-200 shrink-0">
-                              {stu.name.charAt(0)}
-                            </div>
-                          )}
-                          <div className="min-w-0">
-                            <p className="font-bold text-slate-900 dark:text-white truncate">
-                              {stu.name}
-                            </p>
-                            <p className="text-[11px] text-slate-500 truncate">
-                              Adm: {stu.admissionNumber} · {stu.className}
-                              {stu.sectionName ? `-${stu.sectionName}` : ""} · S/D/o{" "}
-                              {stu.fatherName || "-"} · {stu.phone || "No mobile"}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="text-[11px] font-bold text-blue-600 shrink-0">
-                          {isSelected ? "Selected" : "Select"}
+          {/* Recent Gate Pass (Students) */}
+          <div className="rounded-2xl bg-white border border-[#D5E2F5] shadow-sm overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#D5E2F5] flex items-center justify-between bg-[#F8FBFF]">
+              <span className="font-extrabold text-[#06345C] flex items-center gap-1.5">
+                <GraduationCap className="h-4 w-4 text-[#0878D1]" />
+                <span>Recent Gate Pass (Students)</span>
+              </span>
+              <Link href="/gatepass" className="text-[11px] font-bold text-[#0878D1] hover:underline">
+                View All →
+              </Link>
+            </div>
+            <table className="w-full text-left text-[11px]">
+              <thead>
+                <tr className="border-b border-[#D5E2F5] text-[#52627A] bg-[#F8FBFF]">
+                  <th className="py-2 px-2.5">Date &amp; Time</th>
+                  <th className="py-2 px-1.5">Name</th>
+                  <th className="py-2 px-1.5">Adm No.</th>
+                  <th className="py-2 px-2 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {recentStudents.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-4 text-center text-slate-400">No passes yet</td>
+                  </tr>
+                ) : (
+                  recentStudents.map((r) => (
+                    <tr key={r.id}>
+                      <td className="py-2 px-2.5 text-[10px] text-[#52627A] whitespace-nowrap">
+                        <div>{r.requestDate}</div>
+                        <div>{r.requestTime}</div>
+                      </td>
+                      <td className="py-2 px-1.5 font-bold text-[#101B36]">{r.personName}</td>
+                      <td className="py-2 px-1.5 text-[#52627A]">{r.personCode || "—"}</td>
+                      <td className="py-2 px-2 text-right">
+                        <span className="px-2 py-0.5 rounded-full bg-[#E8F9EE] text-[#13A34A] font-bold text-[10px]">
+                          ✓ {r.status === "APPROVED" ? "Valid" : r.status}
                         </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
 
-              {selectedStudent && (
-                <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    {resolveMediaSrc(selectedStudent.photoUrl) && (
-                      <img
-                        src={resolveMediaSrc(selectedStudent.photoUrl)!}
-                        alt={selectedStudent.name}
-                        className="h-14 w-14 rounded-xl object-cover border border-slate-200"
-                      />
-                    )}
-                    <div>
-                      <p className="text-sm font-extrabold text-slate-900 dark:text-white">
-                        {selectedStudent.name}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        {selectedStudent.admissionNumber} · {selectedStudent.className}
-                        {selectedStudent.sectionName ? `-${selectedStudent.sectionName}` : ""}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        Father: {selectedStudent.fatherName || "-"} · Mother:{" "}
-                        {selectedStudent.motherName || "-"}
-                      </p>
-                      <p className="text-[11px] font-mono text-slate-600 dark:text-slate-300">
-                        {selectedStudent.phone || "No registered mobile"}
-                      </p>
+          {/* Recent Gate Pass (Staff) */}
+          <div className="rounded-2xl bg-white border border-[#D5E2F5] shadow-sm overflow-hidden">
+            <div className="px-3.5 py-2.5 border-b border-[#D5E2F5] flex items-center justify-between bg-[#F8FBFF]">
+              <span className="font-extrabold text-[#06345C] flex items-center gap-1.5">
+                <Users className="h-4 w-4 text-[#087E91]" />
+                <span>Recent Gate Pass (Staff)</span>
+              </span>
+              <Link href="/gatepass" className="text-[11px] font-bold text-[#0878D1] hover:underline">
+                View All →
+              </Link>
+            </div>
+            <table className="w-full text-left text-[11px]">
+              <thead>
+                <tr className="border-b border-[#D5E2F5] text-[#52627A] bg-[#F8FBFF]">
+                  <th className="py-2 px-2.5">Date &amp; Time</th>
+                  <th className="py-2 px-1.5">Name</th>
+                  <th className="py-2 px-1.5">Staff ID</th>
+                  <th className="py-2 px-2 text-right">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {recentStaff.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="py-4 text-center text-slate-400">No passes yet</td>
+                  </tr>
+                ) : (
+                  recentStaff.map((r) => (
+                    <tr key={r.id}>
+                      <td className="py-2 px-2.5 text-[10px] text-[#52627A] whitespace-nowrap">
+                        <div>{r.requestDate}</div>
+                        <div>{r.requestTime}</div>
+                      </td>
+                      <td className="py-2 px-1.5 font-bold text-[#101B36]">{r.personName}</td>
+                      <td className="py-2 px-1.5 text-[#52627A]">{r.personCode || "—"}</td>
+                      <td className="py-2 px-2 text-right">
+                        <span className="px-2 py-0.5 rounded-full bg-[#E8F9EE] text-[#13A34A] font-bold text-[10px]">
+                          ✓ {r.status === "APPROVED" ? "Valid" : r.status}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* RIGHT COLUMN (8 cols) */}
+        <div className="xl:col-span-8 space-y-3">
+          {/* Top Animated 4-Step Workflow */}
+          <div className="rounded-2xl bg-white border border-[#D5E2F5] p-3.5 shadow-sm print:hidden">
+            <div className="text-xs font-extrabold text-[#06345C] mb-2.5">
+              Gate Pass Flow - Simple 4 Steps
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2 items-center">
+              {[
+                { step: 1, title: "Student/Staff goes to Gate Counter", icon: Footprints },
+                { step: 2, title: "Enter Admission / Staff ID", icon: Monitor },
+                { step: 3, title: "Verify OTP (Parent / Staff)", icon: Smartphone },
+                { step: 4, title: "Print Gate Pass & Exit the Gate", icon: Printer },
+              ].map((s) => {
+                const Icon = s.icon;
+                const isDone = activeStep >= s.step;
+                return (
+                  <div
+                    key={s.step}
+                    className={`rounded-xl border p-2 flex items-center gap-2 transition-all ${
+                      isDone ? "bg-[#EAF2FF] border-[#0878D1]/40" : "bg-slate-50 border-slate-200"
+                    }`}
+                  >
+                    <div
+                      className={`h-7 w-7 rounded-full flex items-center justify-center shrink-0 text-white font-extrabold ${
+                        activeStep === s.step ? "bg-[#0878D1] animate-pulse" : isDone ? "bg-[#06345C]" : "bg-slate-400"
+                      }`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
                     </div>
+                    <div className="text-[10.5px] font-semibold text-[#101B36] leading-tight">
+                      {s.title}
+                    </div>
+                    <ArrowRight className="h-3 w-3 text-[#0878D1] ml-auto hidden lg:block shrink-0" />
                   </div>
-                  <Button
-                    type="button"
-                    onClick={() => setStep(2)}
-                    className="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-bold px-5"
-                  >
-                    Continue to departure details &rarr;
-                  </Button>
-                </div>
-              )}
-            </>
-          )}
+                );
+              })}
 
-          {step === 2 && selectedStudent && (
-            <>
-              <div className="flex items-center justify-between">
-                <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                  Departure details
-                </h2>
-                <button
-                  type="button"
-                  onClick={() => setStep(1)}
-                  className="cursor-pointer text-[11px] font-bold text-blue-600 hover:underline"
-                >
-                  Change student
-                </button>
+              <div className="rounded-xl bg-[#E8F9EE] border border-[#13A34A]/40 text-[#13A34A] p-2.5 flex items-center justify-center gap-1.5 font-extrabold text-[11px]">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>Secure &amp; Safe Exit</span>
+              </div>
+            </div>
+          </div>
+
+          {/* Create Gate Pass + Gate Pass Preview Split */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+            {/* Create Gate Pass Card */}
+            <div className="lg:col-span-7 rounded-2xl bg-white border border-[#D5E2F5] shadow-sm overflow-hidden print:hidden">
+              <div className="bg-[#06345C] text-white px-4 py-2.5 font-extrabold text-sm">
+                Create Gate Pass
               </div>
 
-              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex items-center gap-3">
-                <div className="h-9 w-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold">
-                  {selectedStudent.name.charAt(0)}
-                </div>
-                <div>
-                  <p className="font-bold text-slate-900 dark:text-white">{selectedStudent.name}</p>
-                  <p className="text-[11px] text-slate-500">
-                    {selectedStudent.className}
-                    {selectedStudent.sectionName ? `-${selectedStudent.sectionName}` : ""} · Adm:{" "}
-                    {selectedStudent.admissionNumber}
-                  </p>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Pass validity
-                  </label>
-                  <select
-                    value={passValidity}
-                    onChange={(e) => setPassValidity(e.target.value)}
-                    className="cursor-pointer w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
-                  >
-                    {VALIDITY_OPTIONS.map((v) => (
-                      <option key={v} value={v}>
-                        {v}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Gate pass type
-                  </label>
-                  <select
-                    value={passType}
-                    onChange={(e) => setPassType(e.target.value)}
-                    className="cursor-pointer w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
-                  >
-                    {PASS_TYPES.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Requested exit
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={requestedExitAt}
-                    onChange={(e) => setRequestedExitAt(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Bus number (driver notification)
-                  </label>
-                  <select
-                    value={busId}
-                    onChange={(e) => setBusId(e.target.value)}
-                    className="cursor-pointer w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
-                  >
-                    <option value="">No bus / do not notify a driver</option>
-                    {buses.map((b) => (
-                      <option key={b.id} value={b.id}>
-                        {b.vehicleNo} · {b.driverName || "Driver"} · SMS/WhatsApp
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Accompanying person
-                  </label>
-                  <select
-                    value={accompanyingPerson}
-                    onChange={(e) => handleAccompanyingChange(e.target.value)}
-                    className="cursor-pointer w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
-                  >
-                    {ACCOMPANYING_OPTIONS.map((a) => (
-                      <option key={a} value={a}>
-                        {a}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Authorized person&apos;s name
-                  </label>
-                  <input
-                    type="text"
-                    value={authorizedPersonName}
-                    onChange={(e) => setAuthorizedPersonName(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Accompanying person&apos;s mobile
-                  </label>
-                  <input
-                    type="text"
-                    value={authorizedMobile}
-                    onChange={(e) => setAuthorizedMobile(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Expected return
-                  </label>
-                  <input
-                    type="text"
-                    value={expectedReturn}
-                    onChange={(e) => setExpectedReturn(e.target.value)}
-                    className="w-full h-9 px-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
-                  />
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={willReturnToCampus}
-                  onChange={(e) => setWillReturnToCampus(e.target.checked)}
-                />
-                <span>Student will return to campus</span>
-              </label>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                  Reason for departure
-                </label>
-                <textarea
-                  rows={2}
-                  value={reason}
-                  onChange={(e) => setReason(e.target.value)}
-                  placeholder="Enter reason for leaving campus..."
-                  className="w-full p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 outline-none"
-                />
-              </div>
-
-              <label className="flex items-center gap-2 text-xs font-semibold text-amber-700 dark:text-amber-300 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={withoutOtp}
-                  onChange={(e) => setWithoutOtp(e.target.checked)}
-                />
-                <span>Without OTP verification (Direct Admin Approval)</span>
-              </label>
-
-              <div className="flex justify-end gap-2 pt-2">
-                <Button type="button" variant="outline" onClick={() => setStep(1)} className="cursor-pointer">
-                  Back
-                </Button>
-                <Button
-                  type="button"
-                  isLoading={submitting}
-                  onClick={() => {
-                    if (withoutOtp) {
-                      void submitGatePass(true, true);
-                    } else {
-                      setStep(3);
-                    }
-                  }}
-                  className="cursor-pointer bg-blue-600 hover:bg-blue-700 text-white font-bold"
-                >
-                  {withoutOtp ? "Approve & Print Gate Pass →" : "Proceed to OTP verification →"}
-                </Button>
-              </div>
-            </>
-          )}
-
-          {step === 3 && selectedStudent && (
-            <>
-              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
-                Parent verification (SMS OTP via apitxt)
-              </h2>
-              <p className="text-xs text-slate-500">
-                Registered Parent Mobile:{" "}
-                <strong className="font-mono text-slate-800 dark:text-slate-200">
-                  {authorizedMobile || selectedStudent.phone || "Not available"}
-                </strong>
-              </p>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <Button
-                  type="button"
-                  isLoading={sendingOtp}
-                  onClick={() => void handleSendOtp()}
-                  className="cursor-pointer bg-[#081B4B] hover:bg-[#0f2766] text-white font-bold"
-                  leftIcon={<Send className="h-3.5 w-3.5" />}
-                >
-                  {otpSent ? "Resend OTP" : "Send 6-Digit OTP"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  isLoading={submitting}
-                  onClick={() => void submitGatePass(true, true)}
-                  className="cursor-pointer border-amber-300 text-amber-700"
-                >
-                  Issue Without OTP (Admin Override)
-                </Button>
-              </div>
-
-              {testOtpHint && (
-                <div className="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-mono text-xs">
-                  Test OTP (APITXT_API_KEY not set in .env): <strong>{testOtpHint}</strong>
-                </div>
-              )}
-
-              <form onSubmit={handleVerifyOtpAndCreate} className="space-y-3 pt-2">
-                <div>
-                  <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1">
-                    Enter 6-Digit OTP
-                  </label>
-                  <input
-                    type="text"
-                    maxLength={6}
-                    value={otpCode}
-                    onChange={(e) => setOtpCode(e.target.value)}
-                    placeholder="Enter 6-digit code..."
-                    className="w-full sm:w-64 h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 font-mono text-sm tracking-widest outline-none"
-                  />
-                </div>
-                <div className="flex gap-2">
-                  <Button type="button" variant="outline" onClick={() => setStep(2)} className="cursor-pointer">
-                    Back
-                  </Button>
-                  <Button
-                    type="submit"
-                    isLoading={verifyingOtp || submitting}
-                    className="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                    leftIcon={<KeyRound className="h-3.5 w-3.5" />}
-                  >
-                    Verify OTP &amp; Approve Pass
-                  </Button>
-                </div>
-              </form>
-            </>
-          )}
-
-          {step === 4 && createdPass && (
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-2 print:hidden">
-                <div
-                  className={`flex items-center gap-2 font-bold text-sm ${
-                    createdPassStatus === "APPROVED" || createdPassStatus === "OUT"
-                      ? "text-emerald-700 dark:text-emerald-400"
-                      : "text-amber-700 dark:text-amber-400"
-                  }`}
-                >
-                  <CheckCircle2 className="h-5 w-5" />
-                  <span>
-                    {createdPassStatus === "APPROVED" || createdPassStatus === "OUT"
-                      ? `Gate Pass Approved (${createdPass.passNo})`
-                      : `Sent to Pending Approval (${createdPass.passNo})`}
-                  </span>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {createdPassStatus === "PENDING_APPROVAL" && (
-                    <Button
-                      type="button"
-                      onClick={() => void handleApproveNow()}
-                      className="cursor-pointer bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
-                    >
-                      Approve Now (Admin)
-                    </Button>
-                  )}
-                  {(createdPassStatus === "APPROVED" || createdPassStatus === "OUT") && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => void handleMarkExitNow()}
-                      className="cursor-pointer"
-                    >
-                      Mark Student Exited
-                    </Button>
-                  )}
-                  <Link
-                    href="/gatepass/pending"
-                    className="px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50"
-                  >
-                    Pending Requests
-                  </Link>
-                  <Button
+              <div className="p-4 space-y-3.5">
+                {/* Student / Staff Toggle */}
+                <div className="inline-flex rounded-xl border border-[#D5E2F5] bg-[#F8FBFF] p-1">
+                  <button
                     type="button"
                     onClick={() => {
-                      setStep(1);
-                      setSelectedStudent(null);
-                      setCreatedPass(null);
-                      setOtpCode("");
-                      setOtpSent(false);
+                      setCategory("STUDENT");
+                      resetForm();
                     }}
-                    className="cursor-pointer bg-[#081B4B] text-white font-bold"
+                    className={`cursor-pointer inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold ${
+                      category === "STUDENT" ? "bg-[#0878D1] text-white" : "text-[#52627A]"
+                    }`}
                   >
-                    + New Pass
-                  </Button>
+                    <GraduationCap className="h-3.5 w-3.5" />
+                    <span>Student</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCategory("STAFF");
+                      resetForm();
+                    }}
+                    className={`cursor-pointer inline-flex items-center gap-1.5 px-4 py-1.5 rounded-lg font-bold ${
+                      category === "STAFF" ? "bg-[#0878D1] text-white" : "text-[#52627A]"
+                    }`}
+                  >
+                    <Users className="h-3.5 w-3.5" />
+                    <span>Staff</span>
+                  </button>
+                </div>
+
+                {/* Search + Find Button */}
+                <div className="space-y-1.5">
+                  <label className="block font-bold text-[#101B36]">
+                    {category === "STUDENT"
+                      ? "Admission No. / Search Student"
+                      : "Staff ID / Search Staff"}
+                  </label>
+                  <div className="flex gap-2">
+                    <div className="relative flex-1">
+                      <Search className="h-3.5 w-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                      <input
+                        type="text"
+                        value={search}
+                        onChange={(e) => setSearch(e.target.value)}
+                        placeholder={
+                          category === "STUDENT"
+                            ? "Enter Admission No., Name or Class..."
+                            : "Enter EMP-0001, Staff Name or Dept..."
+                        }
+                        className="w-full h-9 pl-8 pr-3 rounded-lg border border-[#D5E2F5] bg-white outline-none"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void loadLookup(category, search)}
+                      className="cursor-pointer px-4 h-9 rounded-lg bg-[#087E91] text-white font-bold"
+                    >
+                      Find
+                    </button>
+                  </div>
+
+                  {search.trim().length > 0 && (
+                    <div className="max-h-36 overflow-y-auto rounded-xl border border-[#D5E2F5] divide-y divide-slate-100 bg-white">
+                      {searching ? (
+                        <div className="p-2.5 text-center text-slate-400">Searching...</div>
+                      ) : lookupError ? (
+                        <div className="p-2.5 text-center text-[#DC2626] font-bold">{lookupError}</div>
+                      ) : category === "STUDENT" ? (
+                        studentResults.length === 0 ? (
+                          <div className="p-2.5 text-center text-slate-400">No matching students</div>
+                        ) : (
+                          studentResults.map((s) => (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => handleSelectStudent(s)}
+                              className="cursor-pointer w-full text-left px-3 py-2 flex justify-between hover:bg-[#EAF2FF]"
+                            >
+                              <span className="font-bold text-[#101B36]">
+                                {s.name}{" "}
+                                <span className="font-normal text-[#52627A]">
+                                  (Adm: {s.admissionNo} · {s.classOrDepartment})
+                                </span>
+                              </span>
+                              <span className="text-[10px] font-bold text-[#087E91]">
+                                {s.maskedMobile || "No mobile"}
+                              </span>
+                            </button>
+                          ))
+                        )
+                      ) : staffResults.length === 0 ? (
+                        <div className="p-2.5 text-center text-slate-400">No matching staff</div>
+                      ) : (
+                        staffResults.map((st) => (
+                          <button
+                            key={st.id}
+                            type="button"
+                            onClick={() => handleSelectStaff(st)}
+                            className="cursor-pointer w-full text-left px-3 py-2 flex justify-between hover:bg-[#EAF2FF]"
+                          >
+                            <span className="font-bold text-[#101B36]">
+                              {st.name}{" "}
+                              <span className="font-normal text-[#52627A]">
+                                ({st.staffCode} · {st.designation})
+                              </span>
+                            </span>
+                            <span className="text-[10px] font-bold text-[#087E91]">
+                              {st.maskedMobile || "No mobile"}
+                            </span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  )}
+                </div>
+
+                {/* Read-Only Details Card */}
+                {(selectedStudent || selectedStaff) && (
+                  <div className="rounded-xl border border-[#D5E2F5] bg-[#F8FBFF] p-3 flex items-center gap-3">
+                    <div className="h-16 w-14 rounded-lg border border-[#D5E2F5] bg-white overflow-hidden shrink-0 flex items-center justify-center">
+                      {resolveMediaSrc(selectedStudent?.photoUrl || selectedStaff?.photoUrl) ? (
+                        <img
+                          src={resolveMediaSrc(selectedStudent?.photoUrl || selectedStaff?.photoUrl)!}
+                          alt="Profile"
+                          className="h-full w-full object-cover"
+                        />
+                      ) : (
+                        <UserCheck className="h-6 w-6 text-slate-400" />
+                      )}
+                    </div>
+                    <div className="text-[11px] space-y-0.5 text-[#101B36]">
+                      <div>
+                        <strong>Name:</strong> {selectedStudent?.name || selectedStaff?.name}
+                      </div>
+                      {selectedStudent && (
+                        <div>
+                          <strong>Father Name:</strong> {selectedStudent.fatherName || "—"}
+                        </div>
+                      )}
+                      <div>
+                        <strong>Mobile:</strong> {maskedMobile || "Missing"}
+                      </div>
+                      <div>
+                        <strong>{selectedStudent ? "Class | Adm. No:" : "Dept | Staff ID:"}</strong>{" "}
+                        {selectedStudent
+                          ? `${selectedStudent.classOrDepartment} | ${selectedStudent.admissionNo}`
+                          : `${selectedStaff?.department} | ${selectedStaff?.staffCode}`}
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Form Fields */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-bold text-[#101B36] mb-1">Purpose *</label>
+                    <select
+                      value={purpose}
+                      onChange={(e) => setPurpose(e.target.value)}
+                      className="w-full h-9 px-2.5 rounded-lg border border-[#D5E2F5] bg-white"
+                    >
+                      {purposes.map((p) => (
+                        <option key={p.id} value={p.label}>
+                          {p.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <div>
+                      <label className="block font-bold text-[#101B36] mb-1">Request Date *</label>
+                      <input
+                        type="date"
+                        value={requestDate}
+                        onChange={(e) => setRequestDate(e.target.value)}
+                        className="w-full h-9 px-2 rounded-lg border border-[#D5E2F5] bg-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="block font-bold text-[#101B36] mb-1">Time *</label>
+                      <input
+                        type="time"
+                        value={requestTime}
+                        onChange={(e) => setRequestTime(e.target.value)}
+                        className="w-full h-9 px-2 rounded-lg border border-[#D5E2F5] bg-white"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-[#101B36] mb-1">
+                      <Bus className="h-3.5 w-3.5 inline mr-1 text-[#087E91]" />
+                      MyBus Driver
+                    </label>
+                    <select
+                      value={busId}
+                      onChange={(e) => setBusId(e.target.value)}
+                      className="w-full h-9 px-2.5 rounded-lg border border-[#D5E2F5] bg-white"
+                    >
+                      <option value="">No Bus / Parent Pickup</option>
+                      {drivers.map((d) => (
+                        <option key={d.busId} value={d.busId}>
+                          {d.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block font-bold text-[#101B36] mb-1">Approval Policy</label>
+                    <select
+                      value={approvalPolicy}
+                      onChange={(e) => setApprovalPolicy(e.target.value as any)}
+                      className="w-full h-9 px-2.5 rounded-lg border border-[#D5E2F5] bg-white"
+                    >
+                      <option value="DIRECT">Direct Approval</option>
+                      <option value="ADMIN">Admin Approval</option>
+                      <option value="PRINCIPAL">Principal Approval</option>
+                      <option value="EMERGENCY">Emergency Pass</option>
+                    </select>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="block font-bold text-[#101B36] mb-1">
+                      Reason for Departure *
+                    </label>
+                    <textarea
+                      rows={2}
+                      value={reason}
+                      onChange={(e) => setReason(e.target.value)}
+                      placeholder="Enter reason for leaving school..."
+                      className="w-full p-2.5 rounded-lg border border-[#D5E2F5] bg-white"
+                    />
+                  </div>
+                </div>
+
+                {/* OTP Verification Card (#EAF2FF) */}
+                <div className="rounded-xl bg-[#EAF2FF] border border-[#D5E2F5] p-3.5 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-9 w-9 rounded-lg bg-[#06345C] text-white flex items-center justify-center">
+                        <Smartphone className="h-4 w-4" />
+                      </div>
+                      <div>
+                        <div className="text-[11px] font-bold text-[#101B36]">
+                          {category === "STUDENT"
+                            ? "Send OTP to Parent Mobile Number"
+                            : "Send OTP to Staff Mobile Number"}
+                        </div>
+                        <div className="text-xs font-extrabold text-[#06345C]">
+                          {maskedMobile || "Select student/staff first"}
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={sendingOtp || cooldown > 0 || withoutOtp}
+                      onClick={() => void handleSendOtp()}
+                      className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0878D1] hover:bg-[#06345C] disabled:opacity-50 text-white font-bold"
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      <span>
+                        {sendingOtp ? "Sending..." : cooldown > 0 ? `Resend (${cooldown}s)` : "Send OTP"}
+                      </span>
+                    </button>
+                  </div>
+
+                  {providerWarning && (
+                    <div className="flex items-start gap-2 rounded-lg bg-amber-50 border border-amber-200 p-2 text-amber-900 text-[11px]">
+                      <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+                      <span>{providerWarning}</span>
+                    </div>
+                  )}
+
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      disabled={otpVerified || withoutOtp}
+                      value={otpInput}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, "").slice(0, 6);
+                        setOtpInput(digits);
+                        setOtpError("");
+                        if (digits.length === 6 && otpSessionId && !verifyingOtp && !otpVerified) {
+                          void handleVerifyOtp(digits);
+                        }
+                      }}
+                      placeholder="Enter OTP"
+                      className="h-9 w-36 px-3 rounded-lg border border-[#D5E2F5] bg-white font-extrabold tracking-widest text-center"
+                    />
+                    <button
+                      type="button"
+                      disabled={verifyingOtp || otpVerified || withoutOtp || otpInput.length !== 6}
+                      onClick={() => void handleVerifyOtp()}
+                      className="cursor-pointer inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-[#087E91] hover:bg-[#06345C] disabled:opacity-50 text-white font-bold"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>{otpVerified ? "OTP Verified" : verifyingOtp ? "Checking..." : "Verify OTP"}</span>
+                    </button>
+
+                    <label className="flex items-center gap-1.5 ml-auto text-[10.5px] font-semibold text-[#52627A] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={withoutOtp}
+                        onChange={(e) => setWithoutOtp(e.target.checked)}
+                      />
+                      <span>Emergency / Without OTP</span>
+                    </label>
+                  </div>
+
+                  {otpError && <div className="text-[11px] font-bold text-[#DC2626]">{otpError}</div>}
+                </div>
+
+                {/* Green Success Banner or Generate Action */}
+                {generatedPass ? (
+                  <div className="rounded-xl bg-[#E8F9EE] border border-[#13A34A]/40 p-3 flex items-center gap-2.5 text-[#13A34A]">
+                    <CheckCircle2 className="h-5 w-5 shrink-0" />
+                    <div>
+                      <div className="font-extrabold text-xs">Gate Pass Generated Successfully!</div>
+                      <div className="text-[11px]">Pass ID: {generatedPass.passNo}</div>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={submitting}
+                    onClick={() => void handleGeneratePass()}
+                    className="cursor-pointer w-full py-2.5 rounded-xl bg-[#13A34A] hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold shadow-sm flex items-center justify-center gap-2"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>{submitting ? "Generating..." : "Generate Gate Pass"}</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Gate Pass Preview Card */}
+            <div className="lg:col-span-5 space-y-3">
+              <div className="rounded-2xl bg-white border border-[#D5E2F5] shadow-sm overflow-hidden">
+                <div className="bg-[#06345C] text-white px-4 py-2.5 flex items-center justify-between print:hidden">
+                  <span className="font-extrabold text-sm">Gate Pass Preview</span>
+                  <div className="flex gap-1">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewFormat("THERMAL")}
+                      className={`cursor-pointer px-2 py-0.5 rounded text-[10px] font-bold ${
+                        previewFormat === "THERMAL" ? "bg-[#087E91] text-white" : "bg-white/15 text-white"
+                      }`}
+                    >
+                      80mm
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewFormat("A4")}
+                      className={`cursor-pointer px-2 py-0.5 rounded text-[10px] font-bold ${
+                        previewFormat === "A4" ? "bg-[#0878D1] text-white" : "bg-white/15 text-white"
+                      }`}
+                    >
+                      A4
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-3">
+                  {previewFormat === "THERMAL" ? (
+                    <ThermalGatePassReceipt
+                      pass={{
+                        passNo: previewPass.passNo,
+                        personName: previewPass.personName,
+                        className: previewPass.classOrDepartment,
+                        admissionNo: previewPass.personCode,
+                        passType: previewPass.purpose,
+                        passValidity: `${previewPass.requestDate} ${previewPass.requestTime}`,
+                        requestedExitAt: previewPass.requestTime,
+                        reason: previewPass.reason,
+                        qrToken: previewPass.qrToken,
+                      }}
+                      school={school}
+                      showPrintButton={Boolean(generatedPass)}
+                    />
+                  ) : (
+                    <OfficialGatePassPrint pass={previewPass} school={school} compact={!generatedPass} />
+                  )}
                 </div>
               </div>
 
-              {createdPassStatus === "APPROVED" || createdPassStatus === "OUT" ? (
-                <ThermalGatePassReceipt pass={createdPass} school={schoolMeta} />
-              ) : (
-                <div className="p-5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-900 dark:text-amber-200 space-y-2">
-                  <p className="font-bold text-sm">
-                    Waiting for Administrator Approval
-                  </p>
-                  <p className="text-xs leading-relaxed">
-                    Gate Pass <strong className="font-mono">{createdPass.passNo}</strong> is now in{" "}
-                    <strong>Pending requests</strong>. Once approved by Principal / Admin / Gate
-                    Operator, it can be printed on the 80mm thermal printer and scanned at the gate.
-                  </p>
-                </div>
-              )}
+              <div className="flex items-center justify-between gap-2 print:hidden">
+                <button
+                  type="button"
+                  disabled={!generatedPass}
+                  onClick={() => window.print()}
+                  className="cursor-pointer flex-1 py-2.5 rounded-xl bg-[#13A34A] hover:bg-emerald-700 disabled:opacity-40 text-white font-extrabold flex items-center justify-center gap-1.5 shadow-sm"
+                >
+                  <Printer className="h-4 w-4" />
+                  <span>Print Gate Pass</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={resetForm}
+                  className="cursor-pointer px-4 py-2.5 rounded-xl bg-white border border-[#D5E2F5] text-[#101B36] font-bold flex items-center gap-1.5"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset</span>
+                </button>
+              </div>
             </div>
-          )}
-        </div>
-
-        {/* Right Safety Sidebar Card */}
-        <div className="lg:col-span-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-5 space-y-3 print:hidden">
-          <div className="flex items-center gap-2 font-bold text-sm text-slate-900 dark:text-white">
-            <ShieldCheck className="h-4.5 w-4.5 text-amber-500" />
-            <span>Safety at every step</span>
-          </div>
-          <p className="text-[11px] text-slate-500 leading-relaxed">
-            Parent verification OTP is sent via <strong>apitxt.com</strong> to the mobile number
-            registered in the student profile (or Admin can issue without OTP when parent is
-            present).
-          </p>
-          <ul className="space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
-            <li>• Select an active student.</li>
-            <li>• Record departure, bus &amp; guardian details.</li>
-            <li>• Complete parent OTP verification (or Admin bypass).</li>
-            <li>• Print 80mm thermal pass (KP307-UEWB) with official QR.</li>
-          </ul>
-          <div className="p-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-900 text-[11px] font-semibold text-blue-800 dark:text-blue-200">
-            Only an approved, valid pass can be printed and used at the school gate.
           </div>
         </div>
       </div>

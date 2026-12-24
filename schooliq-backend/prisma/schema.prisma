@@ -223,6 +223,15 @@ model Tenant {
   attendanceNotifications   AttendanceNotification[]
   deviceSyncErrors          DeviceSyncError[]
   attendanceJobRuns         AttendanceJobRun[]
+  gatePasses                GatePass[]
+  gatePassPurposes          GatePassPurpose[]
+  gatePassApprovals         GatePassApproval[]
+  gatePassOtpVerifications  GatePassOtpVerification[]
+  gatePassQrTokens          GatePassQrToken[]
+  gateExitTransactions      GateExitTransaction[]
+  gateGuardAssignments      GateGuardAssignment[]
+  gatePassNotifications     GatePassNotification[]
+  gatePassAuditLogs         GatePassAuditLog[]
 
   @@index([schoolCode])
   @@index([status])
@@ -584,6 +593,7 @@ model Student {
   omrSheets               OmrSheet[]
   omrScanPages            OmrScanPage[]
   results                 StudentExamResult[]
+  gatePasses              GatePass[]
 
   @@unique([tenantId, admissionNo])
   @@index([tenantId, recordType, status])
@@ -2520,4 +2530,271 @@ model AttendanceJobRun {
   @@index([jobName, startedAt])
   @@index([tenantId, jobName])
   @@map("attendance_job_runs")
+}
+
+// =========================================================================
+// 14. GATE PASS GENERATOR & GUARD QR VERIFICATION MODULE
+// =========================================================================
+
+enum GatePassCategory {
+  STUDENT
+  STAFF
+  VISITOR
+}
+
+enum GatePassStatus {
+  PENDING_OTP
+  PENDING_APPROVAL
+  APPROVED
+  REJECTED
+  EXPIRED
+  EXIT_COMPLETED
+  CANCELLED
+}
+
+enum GatePassApprovalPolicy {
+  DIRECT
+  ADMIN
+  PRINCIPAL
+  EMERGENCY
+}
+
+model GatePassPurpose {
+  id        String   @id @default(uuid())
+  tenantId  String
+  label     String
+  isActive  Boolean  @default(true)
+  sortOrder Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, label])
+  @@index([tenantId, isActive])
+  @@map("gate_pass_purposes")
+}
+
+model GateGuardAssignment {
+  id           String   @id @default(uuid())
+  tenantId     String
+  guardUserId  String
+  guardName    String
+  guardCode    String
+  gateName     String   @default("Main Gate")
+  isActive     Boolean  @default(true)
+  assignedById String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, guardUserId])
+  @@index([tenantId, gateName, isActive])
+  @@map("gate_guard_assignments")
+}
+
+model GatePass {
+  id                   String                 @id @default(uuid())
+  tenantId             String
+  passNo               String
+  category             GatePassCategory       @default(STUDENT)
+  studentId            String?
+  staffMembershipId    String?
+  personName           String
+  personCode           String? // Admission No or Staff ID
+  classOrDepartment    String? // Class-Section or Department/Designation
+  fatherName           String?
+  motherName           String?
+  photoUrl             String?
+  registeredMobile     String?
+  maskedMobile         String?
+  purpose              String
+  reason               String
+  remarks              String?
+  requestDate          String // YYYY-MM-DD
+  requestTime          String // HH:mm
+  requestedExitAt      DateTime
+  validUntil           DateTime
+  assignedGateName     String                 @default("Main Gate")
+  busId                String?
+  busLabel             String?
+  driverName           String?
+  driverPhone          String?
+  driverMembershipId   String?
+  accompanyingPerson   String?
+  authorizedPersonName String?
+  approvalPolicy       GatePassApprovalPolicy @default(DIRECT)
+  status               GatePassStatus         @default(PENDING_APPROVAL)
+  otpVerified          Boolean                @default(false)
+  withoutOtp           Boolean                @default(false)
+  willReturnToCampus   Boolean                @default(false)
+  expectedReturn       String?
+  returnedAt           DateTime?
+  issuedByUserId       String
+  issuedByName         String
+  approvedByUserId     String?
+  approvedByName       String?
+  approvedAt           DateTime?
+  rejectedReason       String?
+  cancelledReason      String?
+  deletedAt            DateTime?
+  createdAt            DateTime               @default(now())
+  updatedAt            DateTime               @updatedAt
+
+  tenant           Tenant                    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  student          Student?                  @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  approvals        GatePassApproval[]
+  otpVerifications GatePassOtpVerification[]
+  qrToken          GatePassQrToken?
+  exitTransaction  GateExitTransaction?
+  notifications    GatePassNotification[]
+  auditLogs        GatePassAuditLog[]
+
+  @@unique([tenantId, passNo])
+  @@index([tenantId, category, status])
+  @@index([tenantId, requestDate])
+  @@index([tenantId, studentId])
+  @@index([tenantId, deletedAt])
+  @@map("gate_passes")
+}
+
+model GatePassApproval {
+  id          String   @id @default(uuid())
+  tenantId    String
+  gatePassId  String
+  action      String // SUBMITTED, APPROVED, REJECTED, CANCELLED, OVERRIDE
+  actorUserId String
+  actorName   String
+  actorRole   String
+  remarks     String?
+  createdAt   DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  gatePass GatePass @relation(fields: [gatePassId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, gatePassId])
+  @@map("gate_pass_approvals")
+}
+
+model GatePassOtpVerification {
+  id               String    @id @default(uuid())
+  tenantId         String
+  gatePassId       String?
+  targetKey        String // studentId or staffMembershipId or mobileHash
+  maskedMobile     String
+  otpHash          String // SHA-256 salted hash — never plaintext
+  expiresAt        DateTime
+  attempts         Int       @default(0)
+  maxAttempts      Int       @default(5)
+  resendCount      Int       @default(1)
+  lastSentAt       DateTime  @default(now())
+  verifiedAt       DateTime?
+  invalidatedAt    DateTime?
+  providerStatus   String?
+  providerResponse String?
+  createdAt        DateTime  @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  gatePass GatePass? @relation(fields: [gatePassId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, targetKey, createdAt])
+  @@index([tenantId, gatePassId])
+  @@map("gate_pass_otp_verifications")
+}
+
+model GatePassQrToken {
+  id          String    @id @default(uuid())
+  tenantId    String
+  gatePassId  String    @unique
+  tokenHash   String    @unique
+  tokenPrefix String
+  expiresAt   DateTime
+  revokedAt   DateTime?
+  consumedAt  DateTime?
+  createdAt   DateTime  @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  gatePass GatePass @relation(fields: [gatePassId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, tokenHash])
+  @@map("gate_pass_qr_tokens")
+}
+
+model GateExitTransaction {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  gatePassId         String    @unique // Atomic DB guarantee against duplicate exit
+  exitTxNo           String
+  personCategory     String
+  personId           String?
+  personName         String
+  personCode         String?
+  classOrDepartment  String?
+  purpose            String
+  guardUserId        String
+  guardName          String
+  guardCode          String?
+  gateName           String
+  deviceId           String?
+  verificationResult String    @default("VALID")
+  exitStatus         String    @default("EXIT_COMPLETED")
+  actualExitAt       DateTime  @default(now())
+  correctionNote     String?
+  correctedByUserId  String?
+  correctedAt        DateTime?
+  createdAt          DateTime  @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  gatePass GatePass @relation(fields: [gatePassId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, exitTxNo])
+  @@index([tenantId, actualExitAt])
+  @@index([tenantId, guardUserId])
+  @@index([tenantId, gateName])
+  @@map("gate_exit_transactions")
+}
+
+model GatePassNotification {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  gatePassId         String
+  channel            String // DRIVER_SMS, DRIVER_APP, PARENT_SMS
+  recipientName      String
+  recipientPhone     String?
+  driverMembershipId String?
+  payloadSummary     String
+  status             String    @default("PENDING") // PENDING, SENT, FAILED
+  errorMessage       String?
+  retryCount         Int       @default(0)
+  sentAt             DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  gatePass GatePass @relation(fields: [gatePassId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, gatePassId])
+  @@index([tenantId, status])
+  @@map("gate_pass_notifications")
+}
+
+model GatePassAuditLog {
+  id          String   @id @default(uuid())
+  tenantId    String
+  gatePassId  String?
+  action      String // PASS_CREATED, OTP_SENT, OTP_VERIFIED, OTP_FAILED, PASS_APPROVED, PASS_REJECTED, PASS_CANCELLED, QR_SCANNED, EXIT_ALLOWED, EXIT_BLOCKED, EXIT_CORRECTED, NOTIFICATION_SENT, NOTIFICATION_FAILED
+  actorUserId String?
+  actorName   String?
+  actorRole   String?
+  gateName    String?
+  details     Json?
+  createdAt   DateTime @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  gatePass GatePass? @relation(fields: [gatePassId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([tenantId, gatePassId])
+  @@map("gate_pass_audit_logs")
 }

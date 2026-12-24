@@ -23,6 +23,8 @@ import {
   RotateCcw,
   AlertTriangle,
   Upload,
+  CheckCircle2,
+  Image as ImageIcon,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { useToast } from "@/components/ui/Toast";
@@ -120,6 +122,8 @@ export const StaffDirectoryView: React.FC = () => {
   const [isDisabling, setIsDisabling] = useState(false);
   const [empToDelete, setEmpToDelete] = useState<DirectoryEmployee | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [photoUploadProgress, setPhotoUploadProgress] = useState<number | null>(null);
+  const [photoUploadedJustNow, setPhotoUploadedJustNow] = useState(false);
   const [editForm, setEditForm] = useState({
     name: "",
     designation: "",
@@ -195,6 +199,8 @@ export const StaffDirectoryView: React.FC = () => {
   const totalPages = Math.ceil(filteredEmployees.length / pageSize);
 
   const openEditModal = (emp: DirectoryEmployee) => {
+    setPhotoUploadProgress(null);
+    setPhotoUploadedJustNow(false);
     setEditForm({
       name: emp.fullName,
       designation: emp.designation,
@@ -213,18 +219,52 @@ export const StaffDirectoryView: React.FC = () => {
     const fd = new FormData();
     fd.append("file", file);
     fd.append("folder", "staff");
+    setPhotoUploadedJustNow(false);
+    setPhotoUploadProgress(0);
+
     try {
-      const res = await fetch("/api/upload", { method: "POST", body: fd });
-      const data = await res.json().catch(() => ({}));
-      if (res.ok && data?.url) {
-        setEditForm((prev) => ({
-          ...prev,
-          avatarUrl: resolveMediaSrc(data.url) || data.url,
-        }));
-        toast({ title: "Photo uploaded", variant: "success" });
-      }
-    } catch {
-      toast({ title: "Photo upload failed", variant: "danger" });
+      const data: any = await new Promise((resolve, reject) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/api/upload");
+        xhr.upload.onprogress = (ev) => {
+          if (ev.lengthComputable && ev.total > 0) {
+            const pct = Math.min(99, Math.round((ev.loaded / ev.total) * 100));
+            setPhotoUploadProgress(pct);
+          } else {
+            setPhotoUploadProgress(50);
+          }
+        };
+        xhr.onload = () => {
+          try {
+            const json = JSON.parse(xhr.responseText || "{}");
+            if (xhr.status >= 200 && xhr.status < 300 && json?.url) {
+              setPhotoUploadProgress(100);
+              resolve(json);
+            } else {
+              reject(new Error(json?.message || json?.error || "Upload failed"));
+            }
+          } catch {
+            reject(new Error("Invalid upload response"));
+          }
+        };
+        xhr.onerror = () => reject(new Error("Network error during upload"));
+        xhr.send(fd);
+      });
+
+      setEditForm((prev) => ({
+        ...prev,
+        avatarUrl: resolveMediaSrc(data.url) || data.url,
+      }));
+      setPhotoUploadedJustNow(true);
+      toast({ title: "Photo uploaded", variant: "success" });
+    } catch (err: any) {
+      toast({
+        title: "Photo upload failed",
+        description: err?.message || "Could not upload photo",
+        variant: "danger",
+      });
+    } finally {
+      setTimeout(() => setPhotoUploadProgress(null), 500);
     }
   };
 
@@ -854,7 +894,85 @@ export const StaffDirectoryView: React.FC = () => {
         size="lg"
       >
         <form onSubmit={(e) => void handleSaveEdit(e)} className="space-y-4 text-xs">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          {/* Profile Photo Banner Card with Percentage Loader & Thumbnail */}
+          <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/80 dark:bg-slate-800/50 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="relative h-14 w-14 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 overflow-hidden flex items-center justify-center shrink-0 shadow-xs">
+                {editForm.avatarUrl ? (
+                  <img
+                    src={resolveMediaSrc(editForm.avatarUrl) || editForm.avatarUrl}
+                    alt={editForm.name || "Staff"}
+                    className="h-full w-full object-cover"
+                  />
+                ) : (
+                  <ImageIcon className="h-6 w-6 text-slate-400" />
+                )}
+                {photoUploadProgress !== null && (
+                  <div className="absolute inset-0 bg-slate-950/75 flex flex-col items-center justify-center text-white">
+                    <Loader2 className="h-4 w-4 animate-spin mb-0.5" />
+                    <span className="text-[10px] font-extrabold">{photoUploadProgress}%</span>
+                  </div>
+                )}
+              </div>
+
+              <div className="space-y-1">
+                <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
+                  <span>Profile Photo</span>
+                  {editForm.avatarUrl && photoUploadProgress === null && (
+                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold">
+                      <CheckCircle2 className="h-3 w-3" />
+                      <span>{photoUploadedJustNow ? "Uploaded" : "Ready"}</span>
+                    </span>
+                  )}
+                </div>
+                {photoUploadProgress !== null ? (
+                  <div className="w-48 space-y-1">
+                    <div className="flex items-center justify-between text-[10px] font-bold text-blue-600 dark:text-blue-400">
+                      <span>Uploading photo...</span>
+                      <span>{photoUploadProgress}%</span>
+                    </div>
+                    <div className="h-1.5 w-full rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                      <div
+                        className="h-full bg-blue-600 transition-all duration-150 rounded-full"
+                        style={{ width: `${photoUploadProgress}%` }}
+                      />
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                    JPG, PNG or WebP · Shows on Staff ID &amp; Gate Pass
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <label className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl border border-blue-200 dark:border-blue-800 bg-white dark:bg-slate-900 text-blue-700 dark:text-blue-300 font-bold cursor-pointer hover:bg-blue-50 dark:hover:bg-slate-800 transition-colors shrink-0 shadow-xs">
+              {photoUploadProgress !== null ? (
+                <>
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  <span>{photoUploadProgress}%</span>
+                </>
+              ) : (
+                <>
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{editForm.avatarUrl ? "Change Photo" : "Upload New Photo"}</span>
+                </>
+              )}
+              <input
+                type="file"
+                accept="image/*"
+                disabled={photoUploadProgress !== null}
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0];
+                  if (f) void handlePhotoUpload(f);
+                  e.currentTarget.value = "";
+                }}
+              />
+            </label>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
                 Full Name *
@@ -931,31 +1049,14 @@ export const StaffDirectoryView: React.FC = () => {
             </div>
             <div>
               <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-                Profile Photo
+                Address
               </label>
-              <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800">
-                <Upload className="h-3.5 w-3.5" />
-                <span>Upload New Photo</span>
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f) void handlePhotoUpload(f);
-                  }}
-                />
-              </label>
+              <Input
+                value={editForm.address}
+                onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))}
+                placeholder="Residential address"
+              />
             </div>
-          </div>
-          <div>
-            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
-              Address
-            </label>
-            <Input
-              value={editForm.address}
-              onChange={(e) => setEditForm((p) => ({ ...p, address: e.target.value }))}
-            />
           </div>
           <div className="flex justify-end gap-2 pt-3 border-t border-slate-100 dark:border-slate-800">
             <Button

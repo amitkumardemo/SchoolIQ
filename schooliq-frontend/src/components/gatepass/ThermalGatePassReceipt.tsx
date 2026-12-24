@@ -17,6 +17,7 @@ export interface ThermalPassData {
   authorizedPersonName?: string;
   requestedExitAt?: string;
   reason?: string;
+  qrToken?: string;
 }
 
 export interface ThermalSchoolMeta {
@@ -43,7 +44,7 @@ export const ThermalGatePassReceipt: React.FC<ThermalGatePassReceiptProps> = ({
 
   useEffect(() => {
     let active = true;
-    QRCode.toDataURL(pass.passNo || "GATEPASS", {
+    QRCode.toDataURL(pass.qrToken || pass.passNo || "GATEPASS", {
       width: 320,
       margin: 1,
       color: { dark: "#000000", light: "#FFFFFF" },
@@ -56,7 +57,7 @@ export const ThermalGatePassReceipt: React.FC<ThermalGatePassReceiptProps> = ({
     return () => {
       active = false;
     };
-  }, [pass.passNo]);
+  }, [pass.qrToken, pass.passNo]);
 
   const logoSrc = resolveMediaSrc(school.logoUrl);
 

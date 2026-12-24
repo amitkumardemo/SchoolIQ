@@ -327,7 +327,9 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-[#F0F7FF] via-[#FFFFFF] to-[#ECFDFB] relative flex items-center justify-center p-4 sm:p-8 lg:p-12 overflow-hidden font-sans select-none">
-      {isLoading && <SpeederAuthLoader message="Signing in to SchoolIQ..." />}
+      {isLoading && (
+        <SpeederAuthLoader schoolName={displaySchoolName} />
+      )}
       <DynamicTabBranding
         schoolCode={tenantBranding?.schoolCode}
         schoolName={tenantBranding?.name}
