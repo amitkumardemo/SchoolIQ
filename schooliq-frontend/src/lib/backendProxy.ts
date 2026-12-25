@@ -36,10 +36,14 @@ export async function proxyToBackend(
     }
   }
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 25_000);
+
   const fetchInit: RequestInit = {
     method,
     headers,
     cache: "no-store",
+    signal: controller.signal,
   };
 
   if (method !== "GET") {
@@ -74,11 +78,18 @@ export async function proxyToBackend(
     const data = await res.json().catch(() => ({}));
     return NextResponse.json(data, { status: res.status });
   } catch (error: unknown) {
-    const msg = error instanceof Error ? error.message : "Failed to connect to backend server";
+    const isTimeout = error instanceof Error && error.name === "AbortError";
+    const msg = isTimeout
+      ? "Backend request timed out after 25s"
+      : error instanceof Error
+        ? error.message
+        : "Failed to connect to backend server";
     console.error(`Proxy error connecting to ${url}:`, msg);
     return NextResponse.json(
       { success: false, error: msg },
-      { status: 502 }
+      { status: isTimeout ? 504 : 502 }
     );
+  } finally {
+    clearTimeout(timeoutId);
   }
 }

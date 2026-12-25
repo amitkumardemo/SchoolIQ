@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
   const appName = (
     tenant?.mobileApp?.appName ||
     tenant?.name ||
-    "SchoolIQ — ANVAYROBO"
+    "SchoolIQ — AnvayRobo IT Solutions Private Limited"
   ).trim();
   const shortName = appName.length > 24 ? `${appName.slice(0, 21)}...` : appName;
   const themeColor = tenant?.primaryColor || "#081B4B";

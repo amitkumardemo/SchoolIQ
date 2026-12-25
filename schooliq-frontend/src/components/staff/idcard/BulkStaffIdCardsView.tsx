@@ -70,8 +70,9 @@ export const BulkStaffIdCardsView: React.FC = () => {
           website: p.schoolWebsite || p.website || prev.website,
           phone: p.contactPhone || prev.phone,
         }));
-        const tpl = p.systemSettings?.idCardTemplate;
-        if (tpl === "teal-gold" || tpl === "navy-gold") {
+        const cfg = p.systemSettings?.idCardTemplates;
+        const tpl = cfg?.staff || p.systemSettings?.idCardTemplate;
+        if (typeof tpl === "string" && tpl.trim()) {
           setTemplate(tpl);
         }
       })

@@ -1,6 +1,8 @@
 import 'dotenv/config';
 import { NestFactory } from '@nestjs/core';
+import compression from 'compression';
 import express, { type NextFunction, type Request, type Response } from 'express';
+import helmet from 'helmet';
 import { AppModule } from './app.module.js';
 import { validateBackendEnv } from './config/env.validation.js';
 
@@ -8,6 +10,8 @@ async function bootstrap() {
   const envConfig = validateBackendEnv();
   const app = await NestFactory.create(AppModule, { bodyParser: false });
 
+  app.use(helmet({ crossOriginResourcePolicy: { policy: 'cross-origin' } }));
+  app.use(compression({ threshold: 1024 }));
   app.use(express.json({ limit: '15mb' }));
   app.use(express.urlencoded({ limit: '15mb', extended: true }));
 

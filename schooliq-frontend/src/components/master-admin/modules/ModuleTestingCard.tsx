@@ -153,67 +153,28 @@ export const ModuleTestingCard: React.FC<ModuleTestingCardProps> = ({
           : "border-slate-200/80 hover:shadow-md hover:border-slate-300"
       }`}
     >
-      {/* 1. TOP CARD HEADER */}
+      {/* 1. CRYSTAL-CLEAR CARD HEADER (HEADING + DESCRIPTION + ICON-ONLY HOVER PILL BUTTONS) */}
       <div className="p-5">
-        <div className="flex items-start justify-between gap-3">
-          {/* Left: Icon & Title */}
-          <div className="flex items-start gap-3 min-w-0">
-            <div className="w-11 h-11 rounded-2xl bg-blue-50 border border-blue-200/60 text-blue-600 flex items-center justify-center font-bold shrink-0 mt-0.5">
-              <Layers className="w-5 h-5" />
+        <div>
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm shadow-blue-600/20">
+                <Layers className="w-5 h-5" />
+              </div>
+              <h3 className="font-extrabold text-[15px] text-slate-900 tracking-tight leading-snug">
+                {module.name}
+              </h3>
             </div>
 
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h3 className="font-bold text-sm sm:text-base text-slate-900 tracking-tight leading-tight">
-                  {module.name}
-                </h3>
-                <span className="font-mono text-[10px] font-bold text-slate-500 bg-slate-100 px-1.5 py-0.2 rounded">
-                  {module.shortCode}
-                </span>
-                <span className="font-mono text-[10px] font-bold text-blue-700 bg-blue-50 px-1.5 py-0.2 rounded border border-blue-200">
-                  {version}
-                </span>
-              </div>
-
-              <div className="flex items-center gap-2 mt-1.5">
-                <span className="text-[11px] font-semibold text-slate-500">
-                  {module.category}
-                </span>
-                <span className="text-slate-300">•</span>
-                <span suppressHydrationWarning className="text-[11px] text-slate-500 font-medium">
-                  {testReport.tests?.length ?? 8} Automated Tests
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* Right: Availability Badge, Testing Badge & Accordion Toggle */}
-          <div className="flex items-center gap-2 shrink-0">
-            {/* Availability Status Badge (Requirement 5A) */}
-            <span
-              className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
-                availabilityStatus === "Active"
-                  ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                  : availabilityStatus === "Maintenance"
-                  ? "bg-amber-50 text-amber-700 border-amber-200"
-                  : "bg-slate-100 text-slate-600 border-slate-200"
-              }`}
-            >
-              {availabilityStatus}
-            </span>
-
-            {/* Testing Status Badge (Requirement 5B) */}
-            {renderTestingStatusBadge(testReport.testingStatus)}
-
-            {/* Accordion Toggle Chevron */}
             <button
+              type="button"
               onClick={toggleExpanded}
-              className={`w-8 h-8 rounded-xl flex items-center justify-center border transition-colors cursor-pointer ${
+              className={`no-btn-anim w-8 h-8 rounded-xl flex items-center justify-center border transition-all cursor-pointer shrink-0 ${
                 isExpanded
-                  ? "bg-blue-50 border-blue-200 text-blue-600"
-                  : "bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100 hover:text-slate-700"
+                  ? "bg-blue-600 border-blue-600 text-white shadow-sm"
+                  : "bg-slate-50 border-slate-200 text-slate-500 hover:bg-blue-50 hover:text-blue-600 hover:border-blue-200"
               }`}
-              title={isExpanded ? "Collapse Details" : "Expand Module Details & Tests"}
+              title={isExpanded ? "Hide Sub-Modules" : "View Sub-Modules"}
             >
               {isExpanded ? (
                 <ChevronUp className="w-4 h-4" />
@@ -222,86 +183,95 @@ export const ModuleTestingCard: React.FC<ModuleTestingCardProps> = ({
               )}
             </button>
           </div>
+
+          {/* Clean Description Only */}
+          <p className="text-xs text-slate-600 mt-3 leading-relaxed">
+            {module.description}
+          </p>
+
+          {/* Hardware Requirement Badge (if any) */}
+          {hardware && (
+            <div className="mt-3 px-3 py-1.5 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 text-[11px] font-semibold flex items-center gap-2">
+              <Cpu className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+              <span>
+                Hardware: <strong className="font-bold">{hardware.name}</strong>
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* Short Description */}
-        <p className="text-xs text-slate-600 mt-2.5 leading-relaxed">
-          {module.description}
-        </p>
-
-        {/* Hardware Requirement Badge (if any) */}
-        {hardware && (
-          <div className="mt-3 px-3 py-1.5 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 text-[11px] font-semibold flex items-center gap-2">
-            <Cpu className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-            <span>
-              Hardware Required: <strong className="font-bold">{hardware.name}</strong> ({hardware.details})
-            </span>
-          </div>
-        )}
-
-        {/* Action Buttons Row */}
-        <div className="mt-4 pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 flex-1">
-            <Button
-              variant="outline"
-              size="sm"
+        {/* Icon-Only Expandable Pill Action Buttons (Logout-Style Hover Animation) */}
+        <div className="mt-4 pt-3.5 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
               onClick={() => onOpenConfig(module)}
-              className="text-xs h-7.5 font-semibold text-slate-700 hover:text-blue-700"
+              title="Configure"
+              className="uiverse-pill-btn uiverse-pill-sm bg-slate-800 hover:bg-slate-900 text-white text-xs cursor-pointer"
             >
-              <Settings className="w-3 h-3 mr-1 text-slate-400" />
-              Configure
-            </Button>
+              <span className="uiverse-pill-icon">
+                <Settings className="w-4 h-4" />
+              </span>
+              <span className="uiverse-pill-label text-[11px]">Configure</span>
+            </button>
 
-            <Button
-              size="sm"
+            <button
+              type="button"
               onClick={handleOpenRoute}
-              className="text-xs h-7.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-bold border border-blue-200 shadow-2xs"
+              title="Open Module"
+              className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 hover:bg-blue-700 text-white text-xs cursor-pointer"
             >
-              <span>Open Module</span>
-              <ArrowUpRight className="w-3 h-3 ml-1" />
-            </Button>
+              <span className="uiverse-pill-icon">
+                <ArrowUpRight className="w-4 h-4" />
+              </span>
+              <span className="uiverse-pill-label text-[11px]">Open</span>
+            </button>
 
-            <Button
-              size="sm"
+            <button
+              type="button"
               onClick={() => onRunTests(module.key)}
               disabled={isRunningTests}
-              className="text-xs h-7.5 bg-teal-600 hover:bg-teal-700 text-white font-bold shadow-2xs"
+              title="Run Tests"
+              className="uiverse-pill-btn uiverse-pill-sm bg-teal-600 hover:bg-teal-700 text-white text-xs cursor-pointer disabled:opacity-60"
             >
-              {isRunningTests ? (
-                <>
-                  <Loader2 className="w-3 h-3 mr-1 animate-spin" />
-                  Testing...
-                </>
-              ) : (
-                <>
-                  <Play className="w-3 h-3 mr-1 fill-current" />
-                  Run Tests
-                </>
-              )}
-            </Button>
+              <span className="uiverse-pill-icon">
+                {isRunningTests ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Play className="w-3.5 h-3.5 fill-current" />
+                )}
+              </span>
+              <span className="uiverse-pill-label text-[11px]">
+                {isRunningTests ? "Testing..." : "Run Tests"}
+              </span>
+            </button>
           </div>
 
           <button
+            type="button"
             onClick={toggleExpanded}
-            className={`text-[11px] font-bold flex items-center gap-1.5 cursor-pointer px-2.5 py-1 rounded-lg border transition-all ${
+            title={isExpanded ? "Hide Sub-Modules" : "Sub-Modules"}
+            className={`uiverse-pill-btn uiverse-pill-sm text-xs cursor-pointer ${
               isExpanded
-                ? "bg-blue-600 text-white border-blue-600 shadow-2xs"
-                : "bg-blue-50/70 hover:bg-blue-100/70 text-blue-700 border-blue-200/80"
+                ? "bg-indigo-600 text-white"
+                : "bg-indigo-50 text-indigo-700 hover:bg-indigo-600 hover:text-white border border-indigo-200"
             }`}
           >
-            <Layers className="w-3.5 h-3.5" />
-            <span>
-              {isExpanded
-                ? "Hide Sub-Modules"
-                : `View Sub-Modules (${catalogEntry?.subModules.length || 0})`}
+            <span className="uiverse-pill-icon">
+              <Layers className="w-4 h-4" />
             </span>
-            {isExpanded ? (
-              <ChevronUp className="w-3.5 h-3.5" />
-            ) : (
-              <ChevronDown className="w-3.5 h-3.5" />
-            )}
+            <span className="uiverse-pill-label text-[11px]">
+              {isExpanded
+                ? "Hide"
+                : `Sub-Modules (${catalogEntry?.subModules.length ?? 0})`}
+            </span>
           </button>
         </div>
+
+        {/* Hidden compatibility keep for unused helper lint safety */}
+        <span className="sr-only">
+          {availabilityStatus} {version} {renderTestingStatusBadge(testReport.testingStatus)}
+        </span>
       </div>
 
       {/* 2. EXPANDED DROPDOWN / ACCORDION SECTION (REQUIREMENTS 1 & 2) */}

@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   User,
   Lock,
@@ -17,12 +18,20 @@ import {
   Mail,
   Globe,
   Smartphone,
+  Search,
+  ArrowRight,
+  ArrowLeft,
+  Check,
+  MapPin,
+  GraduationCap,
 } from "lucide-react";
+import { resolveMediaSrc } from "@/lib/studentMappers";
 import { setActiveAuthSession } from "@/services/masterAdminStore";
 import { AuthSession, ModuleKey, SchoolTenant } from "@/types/masterAdmin";
 import { DynamicTabBranding } from "@/components/layout/DynamicTabBranding";
 import { DownloadAppModal } from "@/components/layout/DownloadAppModal";
 import { RoboticsBackdrop } from "./RoboticsBackdrop";
+import { LoginMascot3D, type LoginMascotMood } from "./LoginMascot3D";
 import { SpeederAuthLoader } from "@/components/ui/SpeederAuthLoader";
 
 const RESERVED_PLATFORM_SUBDOMAINS = new Set([
@@ -66,6 +75,19 @@ interface PublicTenantBranding {
   academicSession?: string;
 }
 
+interface PublicSchoolDirectoryItem {
+  id: string;
+  schoolCode: string;
+  subdomain?: string | null;
+  name: string;
+  logoUrl?: string | null;
+  crestUrl?: string | null;
+  affiliationBoard?: string | null;
+  city?: string | null;
+  state?: string | null;
+  tagline?: string | null;
+}
+
 interface SchoolLoginViewProps {
   initialSchoolCode?: string;
 }
@@ -73,6 +95,7 @@ interface SchoolLoginViewProps {
 export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
   initialSchoolCode,
 }) => {
+  const router = useRouter();
   const [showMobileHelp, setShowMobileHelp] = useState(false);
   const [showDownloadAppModal, setShowDownloadAppModal] = useState(false);
   const [legalModal, setLegalModal] = useState<"terms" | "privacy" | null>(null);
@@ -111,6 +134,36 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [focusedField, setFocusedField] = useState<"email" | "password" | null>(null);
+
+  // School Finder Mode (when landing on `/` without a pre-selected school portal)
+  const [isPortalMode, setIsPortalMode] = useState<boolean>(() =>
+    Boolean(initialSchoolCode?.trim())
+  );
+  const [publicSchools, setPublicSchools] = useState<PublicSchoolDirectoryItem[]>([]);
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const [loadingSchools, setLoadingSchools] = useState(false);
+  const [selectedFinderSchool, setSelectedFinderSchool] =
+    useState<PublicSchoolDirectoryItem | null>(null);
+  const [isFlippingToPortal, setIsFlippingToPortal] = useState(false);
+
+  const mascotMood: LoginMascotMood = isFlippingToPortal
+    ? "flipping"
+    : isLoading
+      ? "loading"
+      : errorMsg
+        ? "error"
+        : successMsg
+          ? "success"
+          : focusedField === "password"
+            ? "password"
+            : focusedField === "email"
+              ? "typing"
+              : selectedFinderSchool && !isPortalMode && !tenantBranding
+                ? "selected"
+                : schoolSearch.trim() && !isPortalMode && !tenantBranding
+                  ? "searching"
+                  : "idle";
 
   const fetchBranding = async (codeOrHost: string, showMissingNotice = false) => {
     const clean = codeOrHost.trim();
@@ -129,7 +182,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
         setSchoolCode("");
         if (showMissingNotice) {
           setBrandingNotice(
-            `No active customized school portal found for "${clean.toUpperCase()}". Showing ANVAYROBO SchoolIQ default portal.`
+            `No active customized school portal found for "${clean.toUpperCase()}". Showing AnvayRobo IT Solutions Private Limited default portal.`
           );
         }
         return;
@@ -137,6 +190,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
       const data = await res.json();
       if (data?.success && data.tenant) {
         setTenantBranding(data.tenant as PublicTenantBranding);
+        setIsPortalMode(true);
         setBrandingNotice("");
         setSchoolCode(data.tenant.schoolCode);
       } else {
@@ -144,7 +198,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
         setSchoolCode("");
         if (showMissingNotice) {
           setBrandingNotice(
-            `No active customized school portal found for "${clean.toUpperCase()}". Showing ANVAYROBO SchoolIQ default portal.`
+            `No active customized school portal found for "${clean.toUpperCase()}". Showing AnvayRobo IT Solutions Private Limited default portal.`
           );
         }
       }
@@ -160,6 +214,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
     if (initialSchoolCode && initialSchoolCode.trim()) {
       const cleanInit = initialSchoolCode.trim().toUpperCase();
       const t = setTimeout(() => {
+        setIsPortalMode(true);
         setSchoolCode(cleanInit);
         void fetchBranding(cleanInit, true);
       }, 0);
@@ -171,6 +226,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
     if (querySchool && querySchool.trim()) {
       const cleanQuery = querySchool.trim().toUpperCase();
       const t = setTimeout(() => {
+        setIsPortalMode(true);
         setSchoolCode(cleanQuery);
         void fetchBranding(cleanQuery, true);
       }, 0);
@@ -187,12 +243,14 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
       const sub = host.split(".")[0];
       if (!RESERVED_PLATFORM_SUBDOMAINS.has(host) && host !== sub) {
         const t = setTimeout(() => {
+          setIsPortalMode(true);
           void fetchBranding(host, false);
         }, 0);
         return () => clearTimeout(t);
       }
       if (sub && !RESERVED_PLATFORM_SUBDOMAINS.has(sub)) {
         const t = setTimeout(() => {
+          setIsPortalMode(true);
           void fetchBranding(sub, false);
         }, 0);
         return () => clearTimeout(t);
@@ -204,11 +262,59 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
     ).trim();
     if (defaultEnvSchool) {
       const t = setTimeout(() => {
+        setIsPortalMode(true);
         void fetchBranding(defaultEnvSchool, false);
       }, 0);
       return () => clearTimeout(t);
     }
   }, [initialSchoolCode]);
+
+  // Load registered public schools ONLY when the user types a search query
+  useEffect(() => {
+    if (isPortalMode || tenantBranding) return;
+    const q = schoolSearch.trim();
+    if (!q) {
+      const clearTimer = setTimeout(() => {
+        setPublicSchools([]);
+        setLoadingSchools(false);
+      }, 0);
+      return () => clearTimeout(clearTimer);
+    }
+
+    let active = true;
+    const timer = setTimeout(() => {
+      setLoadingSchools(true);
+      fetch(`/api/auth/public-schools?search=${encodeURIComponent(q)}`, {
+        cache: "no-store",
+      })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (!active) return;
+          if (json?.success && Array.isArray(json.schools)) {
+            setPublicSchools(json.schools);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (active) setLoadingSchools(false);
+        });
+    }, 150);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isPortalMode, tenantBranding, schoolSearch]);
+
+  const handleOpenSelectedSchool = () => {
+    if (!selectedFinderSchool || isFlippingToPortal) return;
+    playFlipSound();
+    setIsFlippingToPortal(true);
+    const targetCode = selectedFinderSchool.schoolCode;
+    setTimeout(() => {
+      router.push(`/portal/${encodeURIComponent(targetCode)}`);
+    }, 700);
+  };
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -319,11 +425,13 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
     }
   };
 
-  const displaySchoolName = tenantBranding?.name || "ANVAYROBO SchoolIQ";
+  const displaySchoolName =
+    tenantBranding?.name || "AnvayRobo IT Solutions Private Limited";
   const displaySession = tenantBranding?.academicSession
     ? tenantBranding.academicSession.replace(/\s*[–-]\s*/g, "-")
     : "2026-2027";
-  const schoolInitials = tenantBranding?.schoolCode || "ANVAYROBO";
+  const schoolInitials = tenantBranding?.schoolCode || "SCHOOLIQ";
+  const showSchoolFinderCard = !isPortalMode && !tenantBranding;
 
   return (
     <div className="min-h-screen w-full bg-gradient-to-br from-[#F0F7FF] via-[#FFFFFF] to-[#ECFDFB] relative flex items-center justify-center p-4 sm:p-8 lg:p-12 overflow-hidden font-sans select-none">
@@ -484,25 +592,31 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
             <div className="absolute -left-16 bottom-6 w-56 h-56 rounded-full border-[22px] border-white/[0.05] pointer-events-none" />
             <div className="absolute right-8 -bottom-16 w-48 h-48 rounded-full border-[18px] border-white/[0.05] pointer-events-none" />
 
-            {/* Center Need Help Block */}
-            <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center pt-6 pb-4">
-              <div className="inline-flex items-center justify-center px-6 py-1.5 rounded-full bg-white text-[#044982] text-xs font-extrabold shadow-md mb-5">
-                Need Help?
+            {/* Center Need Help + Interactive 3D SchoolIQ Buddy */}
+            <div className="relative z-10 flex-1 flex flex-col lg:flex-row items-center justify-center gap-3 lg:gap-5 pt-5 pb-3 lg:pr-8">
+              <div className="hidden lg:flex items-center justify-center shrink-0">
+                <LoginMascot3D mood={mascotMood} className="w-[180px] h-[215px]" />
               </div>
 
-              <div className="space-y-2.5 text-xs text-white/95 font-medium">
-                <p className="flex items-center justify-center gap-2">
-                  <Phone className="w-3.5 h-3.5 text-[#00CFE8]" />
-                  <span>ANVAYROBO 24/7 Campus &amp; CRM Support Desk</span>
-                </p>
-                <p className="flex items-center justify-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-[#00CFE8]" />
-                  <span>schooliqcrm.anvayrobo.com</span>
-                </p>
-                <p className="flex items-center justify-center gap-2">
-                  <Mail className="w-3.5 h-3.5 text-[#00CFE8]" />
-                  <span className="font-mono">support@anvayrobo.com</span>
-                </p>
+              <div className="flex flex-col items-center lg:items-start text-center lg:text-left">
+                <div className="inline-flex items-center justify-center px-6 py-1.5 rounded-full bg-white text-[#044982] text-xs font-extrabold shadow-md mb-4">
+                  Need Help?
+                </div>
+
+                <div className="space-y-2.5 text-xs text-white/95 font-medium">
+                  <p className="flex items-center justify-center lg:justify-start gap-2">
+                    <Phone className="w-3.5 h-3.5 text-[#00CFE8] shrink-0" />
+                    <span>AnvayRobo IT Solutions 24/7 Campus Support</span>
+                  </p>
+                  <p className="flex items-center justify-center lg:justify-start gap-2">
+                    <Globe className="w-3.5 h-3.5 text-[#00CFE8] shrink-0" />
+                    <span>schooliqcrm.anvayrobo.com</span>
+                  </p>
+                  <p className="flex items-center justify-center lg:justify-start gap-2">
+                    <Mail className="w-3.5 h-3.5 text-[#00CFE8] shrink-0" />
+                    <span className="font-mono">support@anvayrobo.com</span>
+                  </p>
+                </div>
               </div>
             </div>
 
@@ -522,21 +636,264 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
 
             {/* Footer Copyright */}
             <div className="relative z-10 text-center text-[11px] text-white/75 font-medium pt-2">
-              Powered by <strong className="text-white">SchoolIQ</strong> &bull; Copyright &copy; {new Date().getFullYear()} ANVAYROBO Technologies Pvt. Ltd.
+              Powered by <strong className="text-white">SchoolIQ</strong> &bull; Copyright &copy; {new Date().getFullYear()} AnvayRobo IT Solutions Private Limited.
             </div>
           </div>
         </div>
 
         {/* ========================================================= */}
-        {/* RIGHT OVERLAPPING WHITE CREDENTIALS CARD (COMPANY LOGO)   */}
+        {/* RIGHT OVERLAPPING WHITE CARD (SCHOOL FINDER OR LOGIN)     */}
         {/* ========================================================= */}
         <div
-          className={`col-start-1 row-start-1 mx-auto w-full max-w-[440px] lg:w-[46%] lg:-ml-12 lg:mt-0 relative [backface-visibility:hidden] transition-all duration-700 ease-in-out lg:transition-none ${
+          className={`col-start-1 row-start-1 mx-auto w-full max-w-[440px] lg:w-[46%] lg:-ml-12 lg:mt-0 relative [perspective:1400px] [backface-visibility:hidden] transition-all duration-700 ease-in-out lg:transition-none ${
             showMobileHelp
               ? "z-10 opacity-0 pointer-events-none [transform:rotateY(180deg)] lg:opacity-100 lg:pointer-events-auto lg:z-20 lg:[transform:none]"
               : "z-20 opacity-100 pointer-events-auto [transform:rotateY(0deg)] lg:[transform:none]"
           }`}
         >
+          {showSchoolFinderCard ? (
+            <div
+              className={`relative transition-transform duration-700 ease-in-out [transform-style:preserve-3d] ${
+                isFlippingToPortal ? "[transform:rotateY(180deg)]" : ""
+              }`}
+            >
+              {/* FRONT FACE: SEARCH & SELECT SCHOOL -> OPEN SCHOOLIQ */}
+              <div className="relative bg-white rounded-[20px] shadow-[0_20px_50px_rgba(15,23,42,0.16)] border border-slate-200/90 px-6 sm:px-8 pt-12 pb-6 [backface-visibility:hidden]">
+                <div className="absolute -top-10 left-1/2 -translate-x-1/2">
+                  <div className="w-20 h-20 rounded-full bg-white shadow-[0_10px_25px_rgba(4,91,158,0.2)] border-2 border-sky-200 flex items-center justify-center p-2 overflow-hidden">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src="/schooliq-icon.png"
+                      alt="SchoolIQ Icon"
+                      className="max-w-full max-h-full object-contain"
+                    />
+                  </div>
+                </div>
+
+                <div className="text-center mb-4">
+                  <h2 className="text-base sm:text-lg font-extrabold text-[#064579] tracking-tight">
+                    Find Your School Campus
+                  </h2>
+                  <p className="text-[11.5px] font-medium text-slate-500 mt-0.5">
+                    Search, select your school &amp; click Open SchoolIQ
+                  </p>
+                </div>
+
+                {/* Search Box */}
+                <div className="relative mb-3">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={schoolSearch}
+                    onChange={(e) => setSchoolSearch(e.target.value)}
+                    placeholder="Search school name, code, or city..."
+                    className="w-full pl-10 pr-3.5 py-2.5 text-xs font-semibold text-slate-900 border border-slate-200 rounded-xl bg-slate-50/70 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0264A5] focus:border-transparent transition-all placeholder:text-slate-400"
+                  />
+                </div>
+
+                {/* Matching Schools List (Shown ONLY when searching; never pre-suggested) */}
+                {schoolSearch.trim().length > 0 ? (
+                  <div className="max-h-[215px] overflow-y-auto space-y-2 pr-1 mb-4">
+                    {loadingSchools ? (
+                      <div className="py-8 text-center text-xs text-slate-400">
+                        <Loader2 className="w-5 h-5 animate-spin mx-auto mb-1.5 text-[#0264A5]" />
+                        Searching schools...
+                      </div>
+                    ) : publicSchools.length === 0 ? (
+                      <div className="py-7 text-center rounded-xl border border-dashed border-slate-200 text-xs text-slate-400">
+                        No matching active schools found for &ldquo;{schoolSearch.trim()}&rdquo;.
+                      </div>
+                    ) : (
+                      publicSchools.map((sch) => {
+                        const isSel = selectedFinderSchool?.id === sch.id;
+                        const thumb = resolveMediaSrc(sch.logoUrl || sch.crestUrl);
+                        return (
+                          <button
+                            key={sch.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedFinderSchool(sch);
+                              playFlipSound();
+                            }}
+                            className={`w-full flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                              isSel
+                                ? "border-[#0264A5] bg-sky-50/80 ring-2 ring-[#0264A5]/20 shadow-xs"
+                                : "border-slate-200 bg-white hover:border-sky-300 hover:bg-slate-50/60"
+                            }`}
+                          >
+                            <div className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 bg-white p-1 flex items-center justify-center overflow-hidden">
+                              {thumb ? (
+                                /* eslint-disable-next-line @next/next/no-img-element */
+                                <img
+                                  src={thumb}
+                                  alt={sch.name}
+                                  className="max-h-full max-w-full object-contain"
+                                />
+                              ) : (
+                                <GraduationCap className="h-5 w-5 text-[#0264A5]" />
+                              )}
+                            </div>
+                            <div className="min-w-0 flex-1">
+                              <p className="text-xs font-extrabold text-slate-900 truncate">
+                                {sch.name}
+                              </p>
+                              <div className="flex items-center gap-1.5 text-[10.5px] font-semibold text-slate-500 mt-0.5">
+                                <span className="font-mono text-[#0264A5] font-bold">
+                                  {sch.schoolCode}
+                                </span>
+                                {sch.city && (
+                                  <>
+                                    <span>•</span>
+                                    <span className="inline-flex items-center gap-0.5 truncate">
+                                      <MapPin className="w-2.5 h-2.5 shrink-0" />
+                                      {sch.city}
+                                    </span>
+                                  </>
+                                )}
+                              </div>
+                            </div>
+                            <span
+                              className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition-colors ${
+                                isSel
+                                  ? "border-[#0264A5] bg-[#0264A5] text-white"
+                                  : "border-slate-300 bg-white text-transparent"
+                              }`}
+                            >
+                              <Check className="w-3 h-3" />
+                            </span>
+                          </button>
+                        );
+                      })
+                    )}
+                  </div>
+                ) : selectedFinderSchool ? (
+                  <div className="mb-4 flex items-center justify-between gap-2.5 rounded-xl border border-[#0264A5] bg-sky-50/80 p-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-9 w-9 shrink-0 rounded-lg border border-slate-200 bg-white p-1 flex items-center justify-center overflow-hidden">
+                        {resolveMediaSrc(
+                          selectedFinderSchool.logoUrl ||
+                            selectedFinderSchool.crestUrl
+                        ) ? (
+                          /* eslint-disable-next-line @next/next/no-img-element */
+                          <img
+                            src={
+                              resolveMediaSrc(
+                                selectedFinderSchool.logoUrl ||
+                                  selectedFinderSchool.crestUrl
+                              ) || undefined
+                            }
+                            alt={selectedFinderSchool.name}
+                            className="max-h-full max-w-full object-contain"
+                          />
+                        ) : (
+                          <GraduationCap className="h-4 w-4 text-[#0264A5]" />
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-extrabold text-slate-900 truncate">
+                          {selectedFinderSchool.name}
+                        </p>
+                        <p className="text-[10.5px] font-mono font-bold text-[#0264A5]">
+                          {selectedFinderSchool.schoolCode}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedFinderSchool(null)}
+                      className="text-[10.5px] font-bold text-slate-500 hover:text-slate-800 px-2 py-1 rounded-lg hover:bg-white cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mb-4 rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 py-5 text-center text-[11.5px] text-slate-500">
+                    Type your school name, code, or city above to find your campus.
+                  </div>
+                )}
+
+                {/* OPEN SCHOOLIQ Action Button */}
+                <button
+                  type="button"
+                  disabled={!selectedFinderSchool || isFlippingToPortal}
+                  onClick={handleOpenSelectedSchool}
+                  className="group relative overflow-hidden w-full py-2.5 px-4 rounded-xl font-extrabold text-xs sm:text-sm tracking-wider uppercase text-white bg-gradient-to-r from-[#0264A5] via-[#0374B8] to-[#00BFA6] hover:from-[#035B99] hover:to-[#0284C7] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_rgba(2,132,199,0.42)] active:translate-y-0 active:scale-[0.98] transition-all duration-300 shadow-md flex items-center justify-center gap-2 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed disabled:hover:translate-y-0"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 left-0 w-1/2 -translate-x-full skew-x-[-20deg] bg-gradient-to-r from-transparent via-white/30 to-transparent transition-transform duration-700 ease-out group-hover:translate-x-[260%]"
+                  />
+                  <span className="relative z-10">Open SchoolIQ</span>
+                  <ArrowRight className="relative z-10 w-4 h-4 transition-transform duration-300 group-hover:translate-x-1" />
+                </button>
+
+                <div className="pt-3 text-center text-[11px] font-semibold text-slate-500 flex items-center justify-center gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setLegalModal("terms")}
+                    className="hover:underline cursor-pointer"
+                  >
+                    Terms of Service
+                  </button>
+                  <span className="text-slate-300">|</span>
+                  <button
+                    type="button"
+                    onClick={() => setLegalModal("privacy")}
+                    className="hover:underline cursor-pointer"
+                  >
+                    Privacy Policy
+                  </button>
+                </div>
+
+                <div className="lg:hidden pt-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      playFlipSound();
+                      setShowMobileHelp(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-4 py-1.5 text-xs font-semibold text-[#045B9E] hover:bg-slate-200 transition-colors cursor-pointer"
+                  >
+                    Need Help? &rarr;
+                  </button>
+                </div>
+              </div>
+
+              {/* BACK FACE: SHOWN SMOOTHLY ON 3D CARD FLIP BEFORE REDIRECT */}
+              <div className="absolute inset-0 bg-gradient-to-br from-[#062863] via-[#045B9E] to-[#0284C7] text-white rounded-[20px] shadow-[0_20px_50px_rgba(15,23,42,0.22)] border border-sky-300/30 px-6 sm:px-8 py-10 flex flex-col items-center justify-center text-center [backface-visibility:hidden] [transform:rotateY(180deg)]">
+                <div className="w-24 h-24 rounded-2xl bg-white p-2.5 shadow-xl flex items-center justify-center mb-4 overflow-hidden">
+                  {selectedFinderSchool &&
+                  resolveMediaSrc(
+                    selectedFinderSchool.logoUrl || selectedFinderSchool.crestUrl
+                  ) ? (
+                    /* eslint-disable-next-line @next/next/no-img-element */
+                    <img
+                      src={
+                        resolveMediaSrc(
+                          selectedFinderSchool.logoUrl ||
+                            selectedFinderSchool.crestUrl
+                        ) || undefined
+                      }
+                      alt={selectedFinderSchool.name}
+                      className="max-h-full max-w-full object-contain"
+                    />
+                  ) : (
+                    <GraduationCap className="h-10 w-10 text-[#045B9E]" />
+                  )}
+                </div>
+                <span className="rounded-full bg-white/15 border border-white/25 px-3 py-0.5 text-[10px] font-bold tracking-wider uppercase text-cyan-200 mb-2">
+                  {selectedFinderSchool?.schoolCode || "SCHOOL PORTAL"}
+                </span>
+                <h3 className="text-base sm:text-lg font-extrabold leading-snug mb-2">
+                  {selectedFinderSchool?.name || "SchoolIQ Campus"}
+                </h3>
+                <p className="text-xs text-blue-100 flex items-center gap-2 font-medium">
+                  <Loader2 className="w-4 h-4 animate-spin text-cyan-300" />
+                  Opening dedicated SchoolIQ login portal...
+                </p>
+              </div>
+            </div>
+          ) : (
           <div className="relative bg-white rounded-[20px] shadow-[0_20px_50px_rgba(15,23,42,0.16)] border border-slate-200/90 px-6 sm:px-8 pt-12 pb-7">
 
             {/* Floating Top Circular Badge: School Logo on Mobile, Company Logo on Desktop */}
@@ -612,6 +969,8 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
                     required
                     autoComplete="email"
                     value={email}
+                    onFocus={() => setFocusedField("email")}
+                    onBlur={() => setFocusedField((f) => (f === "email" ? null : f))}
                     onChange={(e) => {
                       setEmail(e.target.value);
                       setErrorMsg("");
@@ -634,6 +993,8 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
                     required
                     autoComplete="current-password"
                     value={password}
+                    onFocus={() => setFocusedField("password")}
+                    onBlur={() => setFocusedField((f) => (f === "password" ? null : f))}
                     onChange={(e) => {
                       setPassword(e.target.value);
                       setErrorMsg("");
@@ -715,7 +1076,14 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
                 </button>
               </div>
 
-              <div className="pt-1 text-center text-[11px] font-semibold text-[#0264A5] flex items-center justify-center gap-2">
+              <div className="pt-1 text-center text-[11px] font-semibold text-[#0264A5] flex flex-wrap items-center justify-center gap-2">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1 text-slate-600 hover:text-[#0264A5] hover:underline"
+                >
+                  <ArrowLeft className="w-3 h-3" /> Switch School
+                </Link>
+                <span className="text-slate-300">|</span>
                 <button
                   type="button"
                   onClick={() => setLegalModal("terms")}
@@ -756,6 +1124,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
               </div>
             </form>
           </div>
+          )}
         </div>
       </div>
       {legalModal && (
@@ -785,7 +1154,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
               {legalModal === "terms" ? (
                 <>
                   <p>
-                    <strong>1. Authorized School Use:</strong> SchoolIQ (powered by ANVAYROBO Technologies Pvt. Ltd.) is provided exclusively for authorized school administrators, faculty, and exam invigilators.
+                    <strong>1. Authorized School Use:</strong> SchoolIQ (powered by AnvayRobo IT Solutions Private Limited) is provided exclusively for authorized school administrators, faculty, and exam invigilators.
                   </p>
                   <p>
                     <strong>2. Account &amp; OMR Integrity:</strong> Users are responsible for keeping their login credentials confidential. OMR sheet scans, answer keys, and student evaluations are logged for audit integrity.
@@ -803,7 +1172,7 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
                     <strong>2. Security &amp; Encryption:</strong> Passwords are hashed, sessions use HTTP-only cookies, and uploaded media/OMR sheets are served via authenticated, tenant-scoped storage.
                   </p>
                   <p>
-                    <strong>3. Zero Third-Party Sale:</strong> ANVAYROBO Technologies Pvt. Ltd. never sells or shares school, parent, or student data with third-party advertisers.
+                    <strong>3. Zero Third-Party Sale:</strong> AnvayRobo IT Solutions Private Limited never sells or shares school, parent, or student data with third-party advertisers.
                   </p>
                 </>
               )}

@@ -8,7 +8,6 @@ import {
   Printer,
   Search,
   Loader2,
-  QrCode,
   CheckSquare,
   Square,
   Pencil,
@@ -22,6 +21,14 @@ import { Modal } from "@/components/ui/Modal";
 import { StudentsNav } from "@/components/students/StudentsNav";
 import { useToast } from "@/components/ui/Toast";
 import { resolveMediaSrc, resolveStudentPhotoSrc } from "@/lib/studentMappers";
+import {
+  DEFAULT_ID_CARD_FIELDS,
+  ID_CARD_TEMPLATES,
+  resolveSchoolIdCardConfig,
+  type IdCardFieldToggles,
+  type IdCardTemplateSpec,
+} from "@/data/idCardCatalog";
+import { UniversalIdCardRenderer } from "@/components/idcard/UniversalIdCardRenderer";
 
 interface BackendStudent {
   id: string;
@@ -43,8 +50,15 @@ interface SchoolProfile {
   name?: string;
   logoUrl?: string;
   address?: string;
+  campusAddress?: string;
+  city?: string;
+  state?: string;
   phone?: string;
+  contactPhone?: string;
   website?: string;
+  schoolWebsite?: string;
+  affiliationBoard?: string;
+  systemSettings?: Record<string, unknown> | null;
 }
 
 interface CardDesignConfig {
@@ -80,6 +94,11 @@ export const StudentBulkIdCardsView: React.FC<{
   const { toast } = useToast();
   const [students, setStudents] = useState<BackendStudent[]>([]);
   const [school, setSchool] = useState<SchoolProfile>({});
+  const [studioTemplate, setStudioTemplate] = useState<IdCardTemplateSpec>(ID_CARD_TEMPLATES[0]);
+  const [allowedTemplates, setAllowedTemplates] = useState<IdCardTemplateSpec[]>([
+    ID_CARD_TEMPLATES[0],
+  ]);
+  const [studioFields, setStudioFields] = useState<IdCardFieldToggles>(DEFAULT_ID_CARD_FIELDS);
   const [qrMap, setQrMap] = useState<Record<string, string>>({});
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
@@ -186,8 +205,22 @@ export const StudentBulkIdCardsView: React.FC<{
         if (resolvedSchool) {
           setSchool({
             ...resolvedSchool,
+            address:
+              resolvedSchool.address ||
+              [resolvedSchool.campusAddress, resolvedSchool.city, resolvedSchool.state]
+                .filter(Boolean)
+                .join(", "),
+            phone: resolvedSchool.phone || resolvedSchool.contactPhone,
+            website: resolvedSchool.website || resolvedSchool.schoolWebsite,
             logoUrl: resolveMediaSrc(resolvedSchool.logoUrl) || resolvedSchool.logoUrl,
           });
+          const resolvedCfg = resolveSchoolIdCardConfig(
+            resolvedSchool.systemSettings,
+            "student"
+          );
+          setStudioTemplate(resolvedCfg.template);
+          setAllowedTemplates(resolvedCfg.allowedTemplates);
+          setStudioFields(resolvedCfg.fields);
         }
         const qrEntries: Record<string, string> = {};
         for (const s of list) {
@@ -349,21 +382,108 @@ export const StudentBulkIdCardsView: React.FC<{
                 className="w-full rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 pl-9 pr-3 py-2 text-xs"
               />
             </div>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() =>
-                setSelectedIds(
-                  selectedIds.size === filtered.length
-                    ? new Set()
-                    : new Set(filtered.map((s) => s.id))
-                )
-              }
-            >
-              {selectedIds.size === filtered.length ? "Deselect All" : "Select All"}
-            </Button>
+            <div className="flex flex-wrap items-center gap-2">
+              {allowedTemplates.length === 1 ? (
+                <span className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 dark:border-blue-800 bg-blue-50/70 dark:bg-blue-950/40 px-3 py-1.5 text-xs font-bold text-blue-900 dark:text-blue-200">
+                  <Palette className="h-3.5 w-3.5 text-blue-600 shrink-0" />
+                  <span>{studioTemplate.name}</span>
+                  <span className="text-[10px] font-semibold uppercase opacity-75">
+                    ({studioTemplate.orientation})
+                  </span>
+                </span>
+              ) : null}
+
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() =>
+                  setSelectedIds(
+                    selectedIds.size === filtered.length
+                      ? new Set()
+                      : new Set(filtered.map((s) => s.id))
+                  )
+                }
+              >
+                {selectedIds.size === filtered.length ? "Deselect All" : "Select All"}
+              </Button>
+            </div>
           </div>
         ) : null}
+
+        {/* Visual Assigned Design Picker (ONLY Master Admin allowed templates) */}
+        {allowedTemplates.length > 1 && (
+          <div className="rounded-2xl border border-blue-200/80 dark:border-blue-900 bg-blue-50/40 dark:bg-slate-900/60 p-3 space-y-2 print:hidden">
+            <div className="flex items-center justify-between text-xs">
+              <span className="inline-flex items-center gap-1.5 font-bold text-blue-900 dark:text-blue-200">
+                <Palette className="h-3.5 w-3.5 text-blue-600" />
+                Assigned ID Card Designs ({allowedTemplates.length})
+              </span>
+              <span className="text-[11px] font-semibold text-slate-500">
+                Active: <strong className="text-blue-700">{studioTemplate.name}</strong>
+              </span>
+            </div>
+            <div className="flex items-stretch gap-3 overflow-x-auto pb-1">
+              {allowedTemplates.map((tpl) => {
+                const isActive = tpl.id === studioTemplate.id;
+                return (
+                  <button
+                    key={tpl.id}
+                    type="button"
+                    onClick={() => {
+                      setStudioTemplate(tpl);
+                      toast({ title: `Switched to ${tpl.name}`, variant: "success" });
+                    }}
+                    className={`no-btn-anim shrink-0 w-[160px] rounded-xl border-2 p-2 bg-white dark:bg-slate-950 text-left transition ${
+                      isActive
+                        ? "border-blue-600 ring-2 ring-blue-500/20 shadow-sm"
+                        : "border-slate-200 dark:border-slate-800 hover:border-blue-300"
+                    }`}
+                  >
+                    <div className="w-full h-[96px] rounded-lg bg-slate-50 dark:bg-slate-900 flex items-center justify-center overflow-hidden">
+                      <div
+                        style={{
+                          transform: tpl.orientation === "landscape" ? "scale(0.38)" : "scale(0.24)",
+                          transformOrigin: "center center",
+                        }}
+                      >
+                        <UniversalIdCardRenderer
+                          template={tpl}
+                          school={{
+                            name: effectiveSchoolName,
+                            logoUrl: effectiveLogo || null,
+                          }}
+                          person={{
+                            kind: "student",
+                            idCode: filtered[0]?.admissionNo || "2026-001",
+                            fullName: filtered[0]?.name || "Student",
+                            subtitle: filtered[0]?.className || "Class",
+                            qrValue: "PREVIEW",
+                            roleBadge: design.badgeText || "STUDENT",
+                          }}
+                          fields={studioFields}
+                          mode="front"
+                          compact
+                        />
+                      </div>
+                    </div>
+                    <div className="mt-1.5 flex items-center justify-between gap-1">
+                      <span className="text-[10px] font-extrabold text-slate-900 dark:text-white truncate">
+                        {tpl.name}
+                      </span>
+                      <span
+                        className="h-2.5 w-2.5 rounded-full shrink-0 border border-white"
+                        style={{ backgroundColor: tpl.primary }}
+                      />
+                    </div>
+                    <div className="text-[9px] font-semibold text-slate-500 uppercase">
+                      {tpl.orientation}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
       </div>
 
       {isLoading ? (
@@ -422,166 +542,36 @@ export const StudentBulkIdCardsView: React.FC<{
                   </div>
                 </div>
 
-                {/* Front & Back Cards Side-by-Side */}
-                <div className="flex flex-wrap items-center justify-center gap-4">
-                  {/* FRONT */}
-                  <div
-                    style={{ backgroundColor: "#ffffff", color: design.navyColor }}
-                    className="relative w-[200px] h-[325px] rounded-xl overflow-hidden border border-slate-200 shadow-md flex flex-col"
-                  >
-                    <div
-                      style={{ backgroundColor: design.accentColor }}
-                      className="px-2.5 py-2 flex items-center gap-2"
-                    >
-                      {effectiveLogo ? (
-                        <img
-                          src={effectiveLogo}
-                          alt="Logo"
-                          className="h-7 w-7 rounded bg-white p-0.5 object-contain"
-                        />
-                      ) : (
-                        <div
-                          style={{ backgroundColor: design.navyColor }}
-                          className="h-7 w-7 rounded text-white flex items-center justify-center text-[10px] font-bold"
-                        >
-                          S
-                        </div>
-                      )}
-                      <span
-                        style={{ color: design.navyColor }}
-                        className="text-[9px] font-extrabold leading-tight uppercase"
-                      >
-                        {effectiveSchoolName}
-                      </span>
-                    </div>
-
-                    <div className="flex-1 flex">
-                      <div
-                        style={{ backgroundColor: design.navyColor }}
-                        className="w-6 flex items-center justify-center"
-                      >
-                        <span className="-rotate-90 text-[8px] font-bold tracking-widest text-white uppercase whitespace-nowrap">
-                          {design.badgeText}
-                        </span>
-                      </div>
-                      <div className="flex-1 p-2.5 flex flex-col items-center text-center">
-                        <div
-                          style={{ borderColor: design.accentColor }}
-                          className="w-24 h-24 rounded-xl overflow-hidden border-2 bg-slate-100 mt-1"
-                        >
-                          {stu.photoUrl ? (
-                            <img
-                              src={stu.photoUrl}
-                              alt={stu.name}
-                              className="w-full h-full object-cover"
-                            />
-                          ) : (
-                            <div
-                              style={{ color: design.navyColor }}
-                              className="w-full h-full flex items-center justify-center text-xl font-bold"
-                            >
-                              {stu.name.slice(0, 1).toUpperCase()}
-                            </div>
-                          )}
-                        </div>
-                        <p
-                          style={{ color: design.navyColor }}
-                          className="mt-2 text-xs font-extrabold uppercase leading-tight"
-                        >
-                          {stu.name}
-                        </p>
-                        <div
-                          style={{ backgroundColor: design.accentColor }}
-                          className="w-8 h-0.5 my-1"
-                        />
-                        <p style={{ color: design.navyColor }} className="text-[10px] font-bold">
-                          {stu.className} - {stu.sectionName}
-                        </p>
-                        <div
-                          style={{ color: design.navyColor }}
-                          className="mt-2 w-full space-y-1 text-left text-[9px]"
-                        >
-                          <p>
-                            <strong>ID:</strong> {stu.admissionNo}
-                          </p>
-                          <p>
-                            <strong>DOB:</strong>{" "}
-                            {stu.dateOfBirth ? String(stu.dateOfBirth).slice(0, 10) : "—"}
-                          </p>
-                          <p>
-                            <strong>Phone:</strong> {stu.guardianMobile || stu.guardianPhone || "—"}
-                          </p>
-                          <p className="truncate">
-                            <strong>Addr:</strong> {stu.address || stu.residentialAddress || "On File"}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* BACK */}
-                  <div
-                    style={{ backgroundColor: "#ffffff", color: design.navyColor }}
-                    className="relative w-[200px] h-[325px] rounded-xl overflow-hidden border border-slate-200 shadow-md flex flex-col justify-between"
-                  >
-                    <div
-                      style={{ backgroundColor: design.accentColor }}
-                      className="px-2.5 py-2 text-center"
-                    >
-                      <p
-                        style={{ color: design.navyColor }}
-                        className="text-[9px] font-extrabold uppercase"
-                      >
-                        {effectiveSchoolName}
-                      </p>
-                    </div>
-
-                    <div className="px-3 py-2 flex flex-col items-center text-center">
-                      {qrMap[stu.id] ? (
-                        <img src={qrMap[stu.id]} alt="QR" className="w-24 h-24" />
-                      ) : (
-                        <QrCode className="w-20 h-20 text-slate-400" />
-                      )}
-                      <p
-                        style={{ color: design.navyColor }}
-                        className="text-[9px] font-bold uppercase mt-1"
-                      >
-                        Instructions
-                      </p>
-                      <ul
-                        style={{ color: "#334155" }}
-                        className="text-[8px] text-left space-y-0.5 mt-1 list-disc pl-3"
-                      >
-                        {instructionLines.map((line, idx) => (
-                          <li key={idx}>{line}</li>
-                        ))}
-                      </ul>
-                    </div>
-
-                    <div
-                      style={{ color: design.navyColor }}
-                      className="px-3 pb-2 text-[8px] border-t border-slate-100 pt-1.5 space-y-0.5"
-                    >
-                      <p className="truncate">
-                        <strong>Web:</strong> {effectiveWebsite}
-                      </p>
-                      <p>
-                        <strong>Ph:</strong> {effectivePhone}
-                      </p>
-                    </div>
-
-                    <div
-                      style={{ backgroundColor: design.navyColor }}
-                      className="px-2.5 py-1.5 text-center"
-                    >
-                      <p
-                        style={{ color: design.accentColor }}
-                        className="text-[7px] font-bold tracking-wider uppercase"
-                      >
-                        {design.slogan}
-                      </p>
-                    </div>
-                  </div>
+                {/* Front & Back Cards using Assigned Master Admin Studio Template */}
+                <div className="flex items-center justify-center py-1 overflow-x-auto">
+                  <UniversalIdCardRenderer
+                    template={studioTemplate}
+                    school={{
+                      name: effectiveSchoolName,
+                      logoUrl: effectiveLogo || null,
+                      address: school.address || "",
+                      phone: effectivePhone,
+                      website: effectiveWebsite,
+                      board: school.affiliationBoard || "",
+                    }}
+                    person={{
+                      kind: "student",
+                      idCode: stu.admissionNo || stu.id,
+                      fullName: stu.name,
+                      subtitle: `${stu.className}${stu.sectionName ? ` - ${stu.sectionName}` : ""}`,
+                      fatherName: stu.fatherName || undefined,
+                      dob: stu.dateOfBirth ? String(stu.dateOfBirth).slice(0, 10) : undefined,
+                      phone: stu.guardianMobile || stu.guardianPhone || undefined,
+                      address: stu.residentialAddress || stu.address || undefined,
+                      photoUrl: stu.photoUrl || null,
+                      qrValue: `sqiqstudent.${stu.id}`,
+                      roleBadge: design.badgeText || "STUDENT",
+                    }}
+                    fields={studioFields}
+                    mode="both"
+                    scale={studioTemplate.orientation === "landscape" ? 0.78 : 0.92}
+                    precomputedQrDataUrl={qrMap[stu.id]}
+                  />
                 </div>
               </div>
             );

@@ -599,6 +599,7 @@ export class MasterAdminService {
       role?: string;
       designation?: string;
       tenantId?: string | null;
+      allowedMasterModules?: string[];
     }
   ) {
     const cleanName = (body?.name || '').trim();
@@ -684,12 +685,20 @@ export class MasterAdminService {
             },
           });
 
+      const allowedMasterModules =
+        isInternal && Array.isArray(body?.allowedMasterModules)
+          ? body.allowedMasterModules.map((m) => String(m).trim()).filter(Boolean)
+          : [];
+
       const membership = await tx.tenantMembership.create({
         data: {
           userId: user.id,
           tenantId: targetTenantId || null,
           role: normalizedRole as RoleScope,
-          designation: body?.designation?.trim() || normalizedRole,
+          designation: body?.designation?.trim() || (isInternal ? 'Platform Employee' : normalizedRole),
+          ...(isInternal && allowedMasterModules.length > 0
+            ? { assignedScope: { allowedMasterModules } }
+            : {}),
           isActive: true,
         },
         include: {

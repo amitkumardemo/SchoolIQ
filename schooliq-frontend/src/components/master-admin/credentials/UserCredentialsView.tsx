@@ -14,13 +14,15 @@ import {
   RefreshCw,
   AlertCircle,
   CheckCircle2,
+  Eye,
+  EyeOff,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Modal } from "@/components/ui/Modal";
 import { getAppBaseUrl } from "@/lib/utils";
-import { SchoolTenant } from "@/types/masterAdmin";
-import { syncSchoolsFromDb } from "@/services/masterAdminStore";
+import { MASTER_ADMIN_NAVIGATION } from "@/data/navigation";
 
 interface MasterDirectoryUser {
   membershipId: string;
@@ -38,20 +40,52 @@ interface MasterDirectoryUser {
   createdAt: string;
 }
 
-const ASSIGNABLE_ROLES = [
-  { value: "PLATFORM_SUPER_ADMIN", label: "Platform Super Admin (Internal)" },
-  { value: "PRINCIPAL", label: "Principal & School Admin" },
-  { value: "VICE_PRINCIPAL", label: "Vice Principal" },
-  { value: "TEACHER", label: "Faculty / Teacher" },
-  { value: "FEE_ACCOUNTANT", label: "Fee Accountant" },
-  { value: "TRANSPORT_MANAGER", label: "Transport Manager" },
-  { value: "LIBRARIAN", label: "Librarian" },
-  { value: "GATE_OPERATOR", label: "Gate Security Operator" },
+interface RolePreset {
+  name: string;
+  modules: string[];
+  builtIn?: boolean;
+}
+
+const ROLE_PRESETS_STORAGE_KEY = "schooliq_master_role_presets_v1";
+
+const DEFAULT_ROLE_PRESETS: RolePreset[] = [
+  {
+    name: "Super Admin",
+    modules: MASTER_ADMIN_NAVIGATION.map((m) => m.id),
+    builtIn: true,
+  },
+  {
+    name: "Support Lead",
+    modules: ["dashboard", "schools", "support"],
+    builtIn: true,
+  },
+  {
+    name: "Onboarding Executive",
+    modules: ["dashboard", "schools", "allocation", "templates"],
+    builtIn: true,
+  },
+  {
+    name: "Sales Manager",
+    modules: ["dashboard", "schools", "plans", "analytics"],
+    builtIn: true,
+  },
 ];
+
+function loadSavedRolePresets(): RolePreset[] {
+  if (typeof window === "undefined") return DEFAULT_ROLE_PRESETS;
+  try {
+    const raw = window.localStorage.getItem(ROLE_PRESETS_STORAGE_KEY);
+    if (!raw) return DEFAULT_ROLE_PRESETS;
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed) || parsed.length === 0) return DEFAULT_ROLE_PRESETS;
+    return parsed;
+  } catch {
+    return DEFAULT_ROLE_PRESETS;
+  }
+}
 
 export const UserCredentialsView: React.FC = () => {
   const [users, setUsers] = useState<MasterDirectoryUser[]>([]);
-  const [schools, setSchools] = useState<SchoolTenant[]>([]);
   const [summary, setSummary] = useState({
     totalUsers: 0,
     internalCount: 0,
@@ -62,21 +96,25 @@ export const UserCredentialsView: React.FC = () => {
   const [totalPages, setTotalPages] = useState(1);
 
   const [searchQuery, setSearchQuery] = useState("");
-  const [scopeFilter, setScopeFilter] = useState<
-    "ALL" | "INTERNAL_ORG" | "SCHOOL_ROLE"
-  >("ALL");
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [statusBanner, setStatusBanner] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
-  // Create User Modal State
+  // Inline Create Employee State (Internal Master Admin Team ONLY)
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [newName, setNewName] = useState("");
   const [newEmail, setNewEmail] = useState("");
-  const [newRole, setNewRole] = useState("PRINCIPAL");
-  const [newTenantId, setNewTenantId] = useState("");
+  const [rolePresets, setRolePresets] = useState<RolePreset[]>(DEFAULT_ROLE_PRESETS);
+  const [newDesignation, setNewDesignation] = useState("Support Lead");
+  const [newAllowedMasterModules, setNewAllowedMasterModules] = useState<string[]>([
+    "dashboard",
+    "schools",
+    "support",
+  ]);
   const [newPassword, setNewPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [customRoleName, setCustomRoleName] = useState("");
   const [creating, setCreating] = useState(false);
   const [createError, setCreateError] = useState("");
 
@@ -85,7 +123,26 @@ export const UserCredentialsView: React.FC = () => {
     null
   );
   const [resetPwdValue, setResetPwdValue] = useState("");
+  const [showResetPwd, setShowResetPwd] = useState(false);
   const [resetting, setResetting] = useState(false);
+
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      setRolePresets(loadSavedRolePresets());
+    });
+    return () => cancelAnimationFrame(id);
+  }, []);
+
+  const persistRolePresets = (next: RolePreset[]) => {
+    setRolePresets(next);
+    if (typeof window !== "undefined") {
+      try {
+        window.localStorage.setItem(ROLE_PRESETS_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // ignore storage quota errors
+      }
+    }
+  };
 
   const loadDirectory = useCallback(async () => {
     setErrorMsg(null);
@@ -93,16 +150,15 @@ export const UserCredentialsView: React.FC = () => {
       const params = new URLSearchParams({
         page: String(page),
         limit: "25",
-        scope: scopeFilter,
+        scope: "INTERNAL_ORG",
       });
       if (searchQuery.trim()) {
         params.set("search", searchQuery.trim());
       }
 
-      const [usersRes, schoolList] = await Promise.all([
-        fetch(`/api/master/users?${params.toString()}`, { cache: "no-store" }),
-        syncSchoolsFromDb(),
-      ]);
+      const usersRes = await fetch(`/api/master/users?${params.toString()}`, {
+        cache: "no-store",
+      });
 
       const data = await usersRes.json().catch(() => null);
       if (!usersRes.ok || !data?.success) {
@@ -118,10 +174,6 @@ export const UserCredentialsView: React.FC = () => {
       setTotal(Number(data.total || 0));
       setTotalPages(Math.max(1, Number(data.totalPages || 1)));
       if (data.summary) setSummary(data.summary);
-      setSchools(schoolList);
-      if (schoolList.length > 0 && !newTenantId) {
-        setNewTenantId(schoolList[0].id);
-      }
     } catch (err: unknown) {
       setErrorMsg(
         err instanceof Error
@@ -131,7 +183,7 @@ export const UserCredentialsView: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [page, scopeFilter, searchQuery, newTenantId]);
+  }, [page, searchQuery]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
@@ -154,7 +206,6 @@ export const UserCredentialsView: React.FC = () => {
   const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreateError("");
-    const isInternal = newRole === "PLATFORM_SUPER_ADMIN";
 
     if (!newName.trim() || !newEmail.trim() || newPassword.trim().length < 8) {
       setCreateError(
@@ -162,8 +213,8 @@ export const UserCredentialsView: React.FC = () => {
       );
       return;
     }
-    if (!isInternal && !newTenantId) {
-      setCreateError("Please select a registered school tenant.");
+    if (newAllowedMasterModules.length === 0) {
+      setCreateError("Please assign at least one Master Admin module.");
       return;
     }
 
@@ -176,14 +227,16 @@ export const UserCredentialsView: React.FC = () => {
           name: newName.trim(),
           email: newEmail.trim().toLowerCase(),
           password: newPassword.trim(),
-          role: newRole,
-          tenantId: isInternal ? null : newTenantId,
+          role: "PLATFORM_SUPER_ADMIN",
+          designation: newDesignation.trim() || "Platform Employee",
+          tenantId: null,
+          allowedMasterModules: newAllowedMasterModules,
         }),
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) {
         setCreateError(
-          data?.message || data?.error || "Failed to create user account."
+          data?.message || data?.error || "Failed to create employee account."
         );
         return;
       }
@@ -193,11 +246,11 @@ export const UserCredentialsView: React.FC = () => {
       setNewEmail("");
       setNewPassword("");
       setStatusBanner(
-        `User "${data.user.email}" persisted in PostgreSQL (${data.user.role}).`
+        `Employee "${data.user.email}" created with role "${newDesignation.trim() || "Platform Employee"}".`
       );
       await loadDirectory();
     } catch {
-      setCreateError("Network error while creating user account.");
+      setCreateError("Network error while creating employee account.");
     } finally {
       setCreating(false);
     }
@@ -311,10 +364,10 @@ export const UserCredentialsView: React.FC = () => {
         <Card className="p-4 border border-slate-200/80 bg-white flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold text-slate-400 uppercase">
-              School Role Memberships
+              Platform Roles
             </div>
             <div className="text-xl font-bold text-slate-900 mt-0.5">
-              {summary.schoolMembershipsCount}
+              {rolePresets.length}
             </div>
           </div>
           <Building2 className="w-5 h-5 text-teal-600" />
@@ -349,13 +402,271 @@ export const UserCredentialsView: React.FC = () => {
         </div>
       )}
 
-      {/* Search & Scope Filters */}
+      {/* Inline Create Employee Card (No Popup Modal) */}
+      {isCreateModalOpen && (
+        <Card className="border border-blue-200 bg-white dark:bg-[#0F172A] rounded-2xl p-5 shadow-sm animate-in fade-in">
+          <div className="flex items-center justify-between pb-3 mb-4 border-b border-slate-100 dark:border-slate-800">
+            <h3 className="text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-2">
+              <Plus className="w-4 h-4 text-blue-600" /> Add Platform Employee / Create Role
+            </h3>
+            <button
+              type="button"
+              onClick={() => setIsCreateModalOpen(false)}
+              className="no-btn-anim rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+              aria-label="Close form"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <form onSubmit={handleCreateUser} className="space-y-4">
+            {createError && (
+              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                {createError}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Full Name <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newName}
+                  onChange={(e) => setNewName(e.target.value)}
+                  placeholder="Employee full name"
+                  className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl dark:bg-[#0B1120] dark:border-slate-700"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Login Email <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="employee@anvayrobo.com"
+                  className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl dark:bg-[#0B1120] dark:border-slate-700"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Password (min 8 chars) <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    required
+                    minLength={8}
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    placeholder="Enter password"
+                    className="w-full pl-3 pr-9 py-2 text-xs font-semibold border border-slate-200 rounded-xl dark:bg-[#0B1120] dark:border-slate-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((p) => !p)}
+                    className="no-btn-anim absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-blue-600"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                  Platform Role
+                </label>
+                <select
+                  value={newDesignation}
+                  onChange={(e) => {
+                    const selectedName = e.target.value;
+                    setNewDesignation(selectedName);
+                    const matched = rolePresets.find((r) => r.name === selectedName);
+                    if (matched) {
+                      setNewAllowedMasterModules([...matched.modules]);
+                    }
+                  }}
+                  className="w-full px-3 py-2 text-xs font-semibold border border-slate-200 rounded-xl bg-white dark:bg-[#0B1120] dark:border-slate-700"
+                >
+                  {rolePresets.map((r) => (
+                    <option key={r.name} value={r.name}>
+                      {r.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-3 rounded-xl border border-indigo-200 bg-indigo-50/40 dark:bg-indigo-500/10 dark:border-indigo-500/30 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                    Roles:
+                  </span>
+                  {rolePresets.map((rp) => (
+                    <div
+                      key={rp.name}
+                      className={`inline-flex items-center gap-1 rounded-full text-[11px] font-bold border transition ${
+                        newDesignation === rp.name
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-white text-slate-700 border-slate-200 hover:border-blue-300"
+                      }`}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setNewDesignation(rp.name);
+                          setNewAllowedMasterModules([...rp.modules]);
+                        }}
+                        className="no-btn-anim px-2.5 py-1"
+                      >
+                        {rp.name}
+                      </button>
+                      {!rp.builtIn && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const updated = rolePresets.filter((x) => x.name !== rp.name);
+                            persistRolePresets(updated);
+                            if (newDesignation === rp.name && updated[0]) {
+                              setNewDesignation(updated[0].name);
+                              setNewAllowedMasterModules([...updated[0].modules]);
+                            }
+                          }}
+                          className="no-btn-anim pr-2 opacity-75 hover:opacity-100"
+                          aria-label={`Delete ${rp.name} role`}
+                        >
+                          <X className="w-3 h-3" />
+                        </button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={customRoleName}
+                    onChange={(e) => setCustomRoleName(e.target.value)}
+                    placeholder="New role name..."
+                    className="px-2.5 py-1 text-xs border border-slate-200 rounded-lg bg-white dark:bg-[#0B1120] dark:border-slate-700"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const name = customRoleName.trim();
+                      if (!name) return;
+                      const next = rolePresets.some(
+                        (x) => x.name.toLowerCase() === name.toLowerCase()
+                      )
+                        ? rolePresets.map((x) =>
+                            x.name.toLowerCase() === name.toLowerCase()
+                              ? { ...x, name, modules: [...newAllowedMasterModules] }
+                              : x
+                          )
+                        : [...rolePresets, { name, modules: [...newAllowedMasterModules] }];
+                      persistRolePresets(next);
+                      setNewDesignation(name);
+                      setCustomRoleName("");
+                    }}
+                    className="no-btn-anim px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-bold hover:bg-emerald-700"
+                  >
+                    + Create Role
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                    Allowed Modules ({newAllowedMasterModules.length}/{MASTER_ADMIN_NAVIGATION.length})
+                  </label>
+                  <div className="flex gap-2 text-[10px] font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setNewAllowedMasterModules(MASTER_ADMIN_NAVIGATION.map((m) => m.id))}
+                      className="text-blue-600 hover:underline"
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setNewAllowedMasterModules([])}
+                      className="text-rose-500 hover:underline"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2">
+                  {MASTER_ADMIN_NAVIGATION.map((mod) => {
+                    const checked = newAllowedMasterModules.includes(mod.id);
+                    return (
+                      <label
+                        key={mod.id}
+                        className={`flex items-center gap-2 px-2.5 py-2 rounded-xl border text-[11px] font-semibold cursor-pointer ${
+                          checked
+                            ? "bg-white border-blue-400 text-blue-900 shadow-2xs"
+                            : "bg-white/60 border-slate-200 text-slate-600"
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() =>
+                            setNewAllowedMasterModules((prev) =>
+                              prev.includes(mod.id)
+                                ? prev.filter((id) => id !== mod.id)
+                                : [...prev, mod.id]
+                            )
+                          }
+                          className="h-3.5 w-3.5 accent-blue-600 shrink-0"
+                        />
+                        <span className="truncate">{mod.label}</span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-1">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsCreateModalOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={creating}
+                className="bg-blue-600 text-white font-bold"
+              >
+                {creating ? "Creating..." : "Create Employee"}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {/* Search */}
       <Card className="p-3 border border-slate-200/80 bg-white flex flex-col sm:flex-row gap-3 items-center justify-between">
         <div className="relative flex-1 w-full">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Search by user name, email, school code..."
+            placeholder="Search platform team by name or email..."
             value={searchQuery}
             onChange={(e) => {
               setPage(1);
@@ -364,19 +675,9 @@ export const UserCredentialsView: React.FC = () => {
             className="w-full pl-9 pr-4 py-1.5 text-xs border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 font-medium"
           />
         </div>
-
-        <select
-          value={scopeFilter}
-          onChange={(e) => {
-            setPage(1);
-            setScopeFilter(e.target.value as "ALL" | "INTERNAL_ORG" | "SCHOOL_ROLE");
-          }}
-          className="text-xs border border-slate-200 rounded-lg px-3 py-1.5 font-medium bg-white"
-        >
-          <option value="ALL">All Scopes</option>
-          <option value="INTERNAL_ORG">Internal Platform Admins</option>
-          <option value="SCHOOL_ROLE">School Portal Users</option>
-        </select>
+        <span className="text-[11px] font-bold text-indigo-700 bg-indigo-50 border border-indigo-200 px-3 py-1.5 rounded-lg whitespace-nowrap">
+          Master Admin Team Only
+        </span>
       </Card>
 
       {/* Users Table */}
@@ -429,7 +730,7 @@ export const UserCredentialsView: React.FC = () => {
 
                     <td className="py-3.5 px-4">
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-200">
-                        {u.role}
+                        {u.designation || u.role}
                       </span>
                     </td>
 
@@ -509,115 +810,6 @@ export const UserCredentialsView: React.FC = () => {
         </div>
       </div>
 
-      {/* Create User Modal */}
-      <Modal
-        isOpen={isCreateModalOpen}
-        onClose={() => setIsCreateModalOpen(false)}
-        title="Create PostgreSQL User & Role Membership"
-        size="md"
-      >
-        <form onSubmit={handleCreateUser} className="p-6 space-y-4">
-          {createError && (
-            <div className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
-              {createError}
-            </div>
-          )}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Full Name <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="text"
-              required
-              value={newName}
-              onChange={(e) => setNewName(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Login Email <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="email"
-              required
-              value={newEmail}
-              onChange={(e) => setNewEmail(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-          </div>
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Role Scope
-            </label>
-            <select
-              value={newRole}
-              onChange={(e) => setNewRole(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-            >
-              {ASSIGNABLE_ROLES.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          {newRole !== "PLATFORM_SUPER_ADMIN" && (
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                School Tenant <span className="text-rose-500">*</span>
-              </label>
-              <select
-                value={newTenantId}
-                onChange={(e) => setNewTenantId(e.target.value)}
-                className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg bg-white"
-              >
-                {schools.length === 0 ? (
-                  <option value="">No schools registered yet</option>
-                ) : (
-                  schools.map((s) => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.schoolCode})
-                    </option>
-                  ))
-                )}
-              </select>
-            </div>
-          )}
-          <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Password (min 8 characters) <span className="text-rose-500">*</span>
-            </label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-            />
-          </div>
-          <div className="pt-2 flex justify-end gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsCreateModalOpen(false)}
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              size="sm"
-              disabled={creating}
-              className="bg-blue-600 text-white font-bold"
-            >
-              {creating ? "Creating..." : "Create User"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
       {/* Reset Password Modal */}
       <Modal
         isOpen={!!resetTarget}
@@ -629,15 +821,25 @@ export const UserCredentialsView: React.FC = () => {
           <p className="text-xs text-slate-500">
             Enter a new password (min 8 characters). It will be bcrypt-hashed in PostgreSQL and logged in the Audit Stream.
           </p>
-          <input
-            type="password"
-            required
-            minLength={8}
-            placeholder="New temporary password"
-            value={resetPwdValue}
-            onChange={(e) => setResetPwdValue(e.target.value)}
-            className="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg"
-          />
+          <div className="relative">
+            <input
+              type={showResetPwd ? "text" : "password"}
+              required
+              minLength={8}
+              placeholder="New temporary password"
+              value={resetPwdValue}
+              onChange={(e) => setResetPwdValue(e.target.value)}
+              className="w-full pl-3 pr-9 py-2 text-sm border border-slate-200 rounded-lg"
+            />
+            <button
+              type="button"
+              onClick={() => setShowResetPwd((p) => !p)}
+              className="no-btn-anim absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-blue-600"
+              aria-label={showResetPwd ? "Hide password" : "Show password"}
+            >
+              {showResetPwd ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+            </button>
+          </div>
           <div className="flex justify-end gap-2">
             <Button
               type="button"

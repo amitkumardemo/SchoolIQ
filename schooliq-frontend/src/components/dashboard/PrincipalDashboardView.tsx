@@ -376,9 +376,9 @@ export const PrincipalDashboardView: React.FC = () => {
               </div>
             </section>
 
-            {/* Row 1: Charts & Daily Live Shortcuts */}
+            {/* Row 1: Charts & Actions */}
             <section
-              aria-label="Overview Charts and Daily Shortcuts"
+              aria-label="Overview Charts and Actions"
               className="grid grid-cols-1 lg:grid-cols-12 gap-4"
             >
               {canShowAdmissions && (

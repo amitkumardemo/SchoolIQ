@@ -8,6 +8,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { AuthService } from './auth.service.js';
 import { JwtAuthGuard } from './guards/jwt-auth.guard.js';
 import { CurrentUser } from './decorators/current-user.decorator.js';
@@ -18,6 +19,7 @@ export class AuthController {
   constructor(private readonly authService: AuthService) {}
 
   @Post('login')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   @HttpCode(HttpStatus.OK)
   async login(@Body() body: any) {
     return this.authService.login(body);
@@ -39,5 +41,10 @@ export class AuthController {
   @Get('tenant-branding')
   async getTenantBranding(@Query('code') code?: string) {
     return this.authService.getTenantBranding(code || '');
+  }
+
+  @Get('public-schools')
+  async listPublicSchools(@Query('search') search?: string) {
+    return this.authService.listPublicSchools(search);
   }
 }

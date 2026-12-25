@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Copy,
+  Loader2,
   Save,
   RotateCcw,
 } from "lucide-react";
@@ -12,6 +13,7 @@ import { BirthdayAllocationPanel } from "@/components/master-admin/BirthdayAlloc
 import { ALL_BIRTHDAY_SUBMODULE_KEYS } from "@/lib/rbac";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
+import { useToast } from "@/components/ui/Toast";
 import {
   PLATFORM_MODULES,
   ModuleKey,
@@ -40,22 +42,43 @@ export const ManageSchoolModal: React.FC<ManageSchoolModalProps> = ({
   if (!school) return null;
 
   return (
-    <ManageSchoolModalContent
-      key={school.id}
-      school={school}
+    <Modal
       isOpen={isOpen}
       onClose={onClose}
-      onUpdated={onUpdated}
-    />
+      title={`Manage Tenant: ${school.name}`}
+      size="lg"
+    >
+      <ManageSchoolModalContent
+        key={school.id}
+        school={school}
+        onClose={onClose}
+        onUpdated={onUpdated}
+        isPage={false}
+      />
+    </Modal>
   );
 };
 
+export const ManageSchoolPanel: React.FC<{
+  school: SchoolTenant;
+  onUpdated: () => void;
+}> = ({ school, onUpdated }) => (
+  <ManageSchoolModalContent
+    key={school.id}
+    school={school}
+    onClose={() => {}}
+    onUpdated={onUpdated}
+    isPage
+  />
+);
+
 const ManageSchoolModalContent: React.FC<{
   school: SchoolTenant;
-  isOpen: boolean;
   onClose: () => void;
   onUpdated: () => void;
-}> = ({ school, isOpen, onClose, onUpdated }) => {
+  isPage?: boolean;
+}> = ({ school, onClose, onUpdated, isPage = false }) => {
+  const { toast } = useToast();
   const [activeTab, setActiveTab] = useState<
     "modules" | "branding" | "credentials" | "status"
   >("modules");
@@ -140,8 +163,9 @@ const ManageSchoolModalContent: React.FC<{
     }
     setSavingRemote(false);
     setFeedbackMsg("Module, Submodule & Birthday Template permissions persisted in Neon DB!");
+    toast({ title: "Module access saved!", variant: "success" });
     onUpdated();
-    setTimeout(() => setFeedbackMsg(""), 2500);
+    setTimeout(() => setFeedbackMsg(""), 3000);
   };
 
   const handleSaveBranding = async () => {
@@ -158,12 +182,15 @@ const ManageSchoolModalContent: React.FC<{
     });
     setSavingRemote(false);
     if (!res.success) {
-      setErrorMsg(res.error || "Failed to save customization in database.");
+      const msg = res.error || "Failed to save customization in database.";
+      setErrorMsg(msg);
+      toast({ title: msg, variant: "danger" });
       return;
     }
     setFeedbackMsg("School branding & customization saved to Neon DB!");
+    toast({ title: "Branding & customization saved!", variant: "success" });
     onUpdated();
-    setTimeout(() => setFeedbackMsg(""), 2500);
+    setTimeout(() => setFeedbackMsg(""), 3000);
   };
 
   const handleSaveStatus = async () => {
@@ -172,12 +199,15 @@ const ManageSchoolModalContent: React.FC<{
     const res = await updateSchoolProfileRemote(school.id, { status });
     setSavingRemote(false);
     if (!res.success) {
-      setErrorMsg(res.error || "Failed to update school status.");
+      const msg = res.error || "Failed to update school status.";
+      setErrorMsg(msg);
+      toast({ title: msg, variant: "danger" });
       return;
     }
     setFeedbackMsg(`Tenant status updated to ${status} in Neon DB!`);
+    toast({ title: `Status updated to ${status}!`, variant: "success" });
     onUpdated();
-    setTimeout(() => setFeedbackMsg(""), 2500);
+    setTimeout(() => setFeedbackMsg(""), 3000);
   };
 
   const handleResetPassword = async () => {
@@ -228,13 +258,7 @@ const ManageSchoolModalContent: React.FC<{
   };
 
   return (
-    <Modal
-      isOpen={isOpen}
-      onClose={onClose}
-      title={`Manage Tenant: ${school.name}`}
-      size="lg"
-    >
-      <div className="p-6 space-y-6">
+    <div className={isPage ? "bg-white dark:bg-[#0F172A] border border-slate-200/90 dark:border-[#1E2B45] rounded-2xl p-6 space-y-6 shadow-xs" : "p-6 space-y-6"}>
         {/* Header summary banner */}
         <div className="bg-slate-50 dark:bg-[#131F38] border border-slate-200/90 dark:border-[#253456] rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-3">
@@ -343,9 +367,19 @@ const ManageSchoolModalContent: React.FC<{
                   Toggle on/off modules for this school. Disabled modules will not appear in their menu.
                 </p>
               </div>
-              <Button size="sm" onClick={handleSaveModules} className="text-xs">
-                <Save className="w-3.5 h-3.5 mr-1.5" />
-                Save Module Access
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSaveModules}
+                disabled={savingRemote}
+                className="text-xs"
+              >
+                {savingRemote ? (
+                  <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5 mr-1.5" />
+                )}
+                {savingRemote ? "Saving..." : "Save Module Access"}
               </Button>
             </div>
 
@@ -657,20 +691,31 @@ const ManageSchoolModalContent: React.FC<{
             </div>
 
             <div className="flex justify-end pt-2">
-              <Button size="sm" onClick={handleSaveStatus} className="text-xs">
-                <Save className="w-3.5 h-3.5 mr-1.5" />
-                Update Status
+              <Button
+                type="button"
+                size="sm"
+                onClick={handleSaveStatus}
+                disabled={savingRemote}
+                className="text-xs"
+              >
+                {savingRemote ? (
+                  <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
+                ) : (
+                  <Save className="w-3.5 h-3.5 mr-1.5" />
+                )}
+                {savingRemote ? "Updating..." : "Update Status"}
               </Button>
             </div>
           </div>
         )}
 
-        <div className="flex justify-end pt-4 border-t border-slate-200">
-          <Button variant="ghost" onClick={onClose}>
-            Close
-          </Button>
-        </div>
-      </div>
-    </Modal>
+        {!isPage && (
+          <div className="flex justify-end pt-4 border-t border-slate-200">
+            <Button variant="ghost" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        )}
+    </div>
   );
 };

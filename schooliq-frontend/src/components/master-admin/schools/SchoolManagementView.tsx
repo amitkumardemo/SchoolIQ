@@ -18,7 +18,6 @@ import {
   syncSchoolsFromDb,
   updateSchoolProfileRemote,
 } from "@/services/masterAdminStore";
-import { ManageSchoolModal } from "../ManageSchoolModal";
 import { SchoolLogoAvatar } from "@/components/common/SchoolLogoAvatar";
 import { getAppBaseUrl } from "@/lib/utils";
 
@@ -30,8 +29,6 @@ export const SchoolManagementView: React.FC = () => {
   const [statusFilter, setStatusFilter] = useState<string>("All");
   const [boardFilter, setBoardFilter] = useState<string>("All");
   const [planFilter, setPlanFilter] = useState<string>("All");
-  const [selectedSchoolForManage, setSelectedSchoolForManage] =
-    useState<SchoolTenant | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   const loadData = useCallback(() => {
@@ -77,6 +74,10 @@ export const SchoolManagementView: React.FC = () => {
 
   const handleStatusToggle = async (school: SchoolTenant) => {
     const nextStatus = school.status === "Active" ? "Suspended" : "Active";
+    const ok = window.confirm(
+      `${nextStatus === "Suspended" ? "Suspend" : "Activate"} "${school.name}" (${school.schoolCode})?`
+    );
+    if (!ok) return;
     const res = await updateSchoolProfileRemote(school.id, { status: nextStatus });
     if (!res.success) {
       alert(res.error || "Failed to update school status.");
@@ -196,14 +197,17 @@ export const SchoolManagementView: React.FC = () => {
                 return (
                   <tr key={school.id} className="hover:bg-slate-50/70 transition-colors">
                     <td className="py-3.5 px-4">
-                      <div className="flex items-center gap-2.5">
+                      <Link
+                        href={`/master-admin/schools/${encodeURIComponent(school.id)}`}
+                        className="flex items-center gap-2.5 group"
+                      >
                         <SchoolLogoAvatar
                           logoUrl={school.branding?.logoUrl}
                           name={school.name}
                           sizeClass="w-9 h-9"
                         />
                         <div>
-                          <div className="font-bold text-slate-900 text-xs">
+                          <div className="font-bold text-slate-900 text-xs group-hover:text-blue-600 transition-colors">
                             {school.name}
                           </div>
                           <div className="flex items-center gap-1.5 mt-0.5">
@@ -217,7 +221,7 @@ export const SchoolManagementView: React.FC = () => {
                             )}
                           </div>
                         </div>
-                      </div>
+                      </Link>
                     </td>
 
                     <td className="py-3.5 px-4 text-slate-600">
@@ -291,14 +295,15 @@ export const SchoolManagementView: React.FC = () => {
 
                     <td className="py-3.5 px-4 text-right">
                       <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setSelectedSchoolForManage(school)}
-                          className="h-7 text-xs font-semibold text-slate-600 hover:text-blue-700"
-                        >
-                          Manage
-                        </Button>
+                        <Link href={`/master-admin/schools/${encodeURIComponent(school.id)}`}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className="h-7 text-xs font-semibold text-slate-600 hover:text-blue-700"
+                          >
+                            Manage
+                          </Button>
+                        </Link>
                         <button
                           onClick={() => handleStatusToggle(school)}
                           title={school.status === "Active" ? "Suspend Tenant" : "Activate Tenant"}
@@ -315,16 +320,6 @@ export const SchoolManagementView: React.FC = () => {
           </table>
         </div>
       </div>
-
-      {/* Manage School Modal */}
-      {selectedSchoolForManage && (
-        <ManageSchoolModal
-          isOpen={!!selectedSchoolForManage}
-          onClose={() => setSelectedSchoolForManage(null)}
-          school={selectedSchoolForManage}
-          onUpdated={loadData}
-        />
-      )}
     </div>
   );
 };

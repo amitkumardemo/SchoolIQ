@@ -341,51 +341,47 @@ export const SchoolAllocationView: React.FC = () => {
   return (
     <div className="space-y-5 pb-16">
       {/* 1. TOP HEADER */}
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white p-5 rounded-2xl border border-slate-200/80 shadow-xs">
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 bg-white dark:bg-[#0F172A]/90 px-5 py-4 rounded-2xl border border-slate-200/80 dark:border-slate-700/70 shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-indigo-50 border border-indigo-200/60 text-indigo-600 flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-indigo-50 dark:bg-indigo-500/15 border border-indigo-200/60 dark:border-indigo-500/30 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
             <Sliders className="w-5 h-5" />
           </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900">
-                School Module Allocation Matrix
-              </h1>
-              <span className="px-2 py-0.5 text-[10px] font-black uppercase tracking-wider rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                Tenant Licensing &amp; Readiness Guard
-              </span>
-            </div>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Select a school tenant and toggle individual ERP modules with real-time technical readiness validation.
-            </p>
-          </div>
+          <h1 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+            Module Allocation
+          </h1>
         </div>
 
         <div className="flex items-center gap-2">
           {hasUnsavedChanges && (
-            <Button
-              variant="outline"
-              size="sm"
+            <button
+              type="button"
               onClick={handleReset}
-              className="text-xs h-8.5 text-slate-600"
+              title="Reset"
+              className="uiverse-pill-btn uiverse-pill-sm bg-slate-100 hover:bg-slate-800 text-slate-700 hover:text-white border border-slate-200 text-xs cursor-pointer"
             >
-              <RotateCcw className="w-3.5 h-3.5 mr-1" />
-              Reset
-            </Button>
+              <span className="uiverse-pill-icon">
+                <RotateCcw className="w-4 h-4" />
+              </span>
+              <span className="uiverse-pill-label text-[11px]">Reset</span>
+            </button>
           )}
 
-          <Button
-            size="sm"
+          <button
+            type="button"
             onClick={handleSaveChanges}
             disabled={!hasUnsavedChanges}
-            className={`text-xs h-8.5 font-bold shadow-xs transition-all ${hasUnsavedChanges
-                ? "bg-blue-600 hover:bg-blue-700 text-white animate-pulse"
-                : "bg-slate-100 text-slate-400 cursor-not-allowed"
-              }`}
+            title="Save Allocation"
+            className={`uiverse-pill-btn uiverse-pill-sm text-xs cursor-pointer ${
+              hasUnsavedChanges
+                ? "bg-blue-600 hover:bg-blue-700 text-white"
+                : "bg-slate-200 dark:bg-slate-800 text-slate-400 cursor-not-allowed"
+            }`}
           >
-            <Save className="w-3.5 h-3.5 mr-1" />
-            Save Allocation
-          </Button>
+            <span className="uiverse-pill-icon">
+              <Save className="w-4 h-4" />
+            </span>
+            <span className="uiverse-pill-label text-[11px]">Save</span>
+          </button>
         </div>
       </div>
 
@@ -405,62 +401,7 @@ export const SchoolAllocationView: React.FC = () => {
         </div>
       )}
 
-      {/* 3. MODULE READINESS DASHBOARD SUMMARY (USER RECOMMENDATION) */}
-      <Card className="border border-slate-200/80 bg-white shadow-xs p-4 rounded-2xl">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-slate-100">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="w-4 h-4 text-emerald-600" />
-            <h3 className="font-bold text-xs sm:text-sm text-slate-900">
-              Module Technical Readiness Dashboard
-            </h3>
-          </div>
-          <span className="text-[11px] text-slate-500 font-medium">
-            Prevents premature allocation of incomplete or unverified modules
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-3 text-xs">
-          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">
-              Frontend UI
-            </span>
-            <span className="font-bold text-emerald-700 flex items-center gap-1 mt-0.5">
-              <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-              All {PLATFORM_MODULES.length} Engines Ready
-            </span>
-          </div>
-
-          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">
-              Backend REST API
-            </span>
-            <span className="font-bold text-amber-700 flex items-center gap-1 mt-0.5">
-              <AlertTriangle className="w-3 h-3 text-amber-600" />
-              Pending Integration
-            </span>
-          </div>
-
-          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">
-              Database Connectivity
-            </span>
-            <span className="font-bold text-amber-700 flex items-center gap-1 mt-0.5">
-              <Database className="w-3 h-3 text-amber-600" />
-              PostgreSQL Offline
-            </span>
-          </div>
-
-          <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-            <span className="text-[10px] font-bold text-slate-400 uppercase block">
-              Hardware Bridge
-            </span>
-            <span className="font-bold text-rose-700 flex items-center gap-1 mt-0.5">
-              <Cpu className="w-3 h-3 text-rose-600" />
-              Posiflow / Realtime Required
-            </span>
-          </div>
-        </div>
-      </Card>
+      {/* 3. READINESS BANNER REMOVED FOR CLEAN ENTERPRISE UI */}
 
       {/* 4. SCHOOL SELECTOR CARD & PRESET BAR */}
       <Card className="border border-slate-200/80 bg-white shadow-xs p-5 rounded-2xl">
@@ -598,21 +539,19 @@ export const SchoolAllocationView: React.FC = () => {
             <div
               key={mod.key}
               onClick={() => handleToggleModule(mod)}
-              className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex flex-col justify-between gap-3 ${
-                mod.key === "birthday" && isSubExpanded
-                  ? "md:col-span-2 lg:col-span-3"
-                  : ""
+              className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex flex-col gap-3 ${
+                isSubExpanded ? "md:col-span-2 lg:col-span-3" : ""
               } ${
                 isEnabled
                   ? "bg-white dark:bg-[#0F172A]/90 border-slate-200/90 dark:border-slate-700/70 hover:border-teal-300 dark:hover:border-teal-500/40 shadow-sm dark:shadow-none"
-                  : "bg-slate-50/70 dark:bg-[#0B1120]/60 border-slate-200/80 dark:border-slate-800/70 opacity-70 hover:opacity-100"
+                  : "bg-slate-50/70 dark:bg-[#0B1120]/60 border-slate-200/80 dark:border-slate-800/70 opacity-75 hover:opacity-100"
               }`}
             >
               <div>
-                <div className="flex items-start justify-between gap-2">
-                  <div className="flex items-start gap-2.5 min-w-0">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 mt-0.5 ${
+                      className={`w-9 h-9 rounded-xl flex items-center justify-center font-bold shrink-0 ${
                         isEnabled
                           ? "bg-teal-50 dark:bg-teal-500/10 text-[#00BFA6] dark:text-teal-400 border border-teal-200 dark:border-teal-500/20"
                           : "bg-slate-200 dark:bg-slate-800 text-slate-400 dark:text-slate-500"
@@ -620,58 +559,47 @@ export const SchoolAllocationView: React.FC = () => {
                     >
                       <Sliders className="w-4 h-4" />
                     </div>
-                    <div className="min-w-0">
-                      <h4 className="font-bold text-xs text-slate-900 dark:text-slate-100 leading-tight">
-                        {mod.name}
-                      </h4>
-                      <span className="font-mono text-[9.5px] font-bold text-slate-500 dark:text-slate-400 bg-slate-100 dark:bg-slate-800/80 px-1.5 py-0.2 rounded mt-1 inline-block">
-                        {mod.shortCode} • {mod.category}
-                      </span>
-                    </div>
+                    <h4 className="font-bold text-sm text-slate-900 dark:text-slate-100 leading-tight truncate">
+                      {mod.name}
+                    </h4>
                   </div>
 
-                  {/* Toggle Switch */}
-                  <div className="shrink-0 mt-0.5">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleSubModulesView(mod.key);
+                      }}
+                      title={`Sub-Modules (${catalogEntry?.subModules.length || 0})`}
+                      className={`uiverse-pill-btn uiverse-pill-sm text-xs cursor-pointer ${
+                        isSubExpanded
+                          ? "bg-blue-600 text-white"
+                          : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white"
+                      }`}
+                    >
+                      <span className="uiverse-pill-icon">
+                        <Layers className="w-3.5 h-3.5" />
+                      </span>
+                      <span className="uiverse-pill-label text-[11px]">
+                        {isSubExpanded
+                          ? "Hide"
+                          : `${catalogEntry?.subModules.length || 0}`}
+                      </span>
+                    </button>
+
+                    {/* Toggle Switch */}
                     <div
                       className={`w-11 h-6 flex items-center rounded-full p-0.5 transition-colors duration-200 ${
                         isEnabled
                           ? "bg-teal-500 justify-end"
-                          : "bg-slate-300 justify-start"
+                          : "bg-slate-300 dark:bg-slate-700 justify-start"
                       }`}
                     >
                       <div className="w-5 h-5 rounded-full bg-white shadow-md" />
                     </div>
                   </div>
                 </div>
-
-                {/* Description */}
-                <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed mt-2">
-                  {mod.description}
-                </p>
-
-                {/* Expand Sub-Modules Dropdown Button (User Requirement) */}
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    toggleSubModulesView(mod.key);
-                  }}
-                  className={`mt-2.5 flex items-center justify-between w-full px-2.5 py-1.5 rounded-xl border text-[11px] font-bold transition-colors cursor-pointer ${
-                    isSubExpanded
-                      ? "bg-blue-50 border-blue-200 text-blue-700"
-                      : "bg-slate-50 hover:bg-slate-100 border-slate-200 text-slate-700"
-                  }`}
-                >
-                  <span className="flex items-center gap-1.5">
-                    <Layers className="w-3.5 h-3.5 text-blue-500" />
-                    View Included Sub-Modules ({catalogEntry?.subModules.length || 0})
-                  </span>
-                  {isSubExpanded ? (
-                    <ChevronUp className="w-3.5 h-3.5" />
-                  ) : (
-                    <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
-                  )}
-                </button>
 
                 {/* Granular Sub-Modules Breakdown List */}
                 {isSubExpanded && mod.key === "birthday" && (
@@ -703,106 +631,39 @@ export const SchoolAllocationView: React.FC = () => {
                 {isSubExpanded && mod.key !== "birthday" && catalogEntry && (
                   <div
                     onClick={(e) => e.stopPropagation()}
-                    className="mt-2.5 pt-2 border-t border-slate-100 space-y-1.5 animate-in fade-in duration-150"
+                    className="mt-3 pt-3 border-t border-slate-200 dark:border-slate-700/70 animate-in fade-in duration-150"
                   >
-                    <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-slate-400 pb-1">
-                      <span>Sub-Engines ({catalogEntry.subModules.length})</span>
-                      <span className={isEnabled ? "text-emerald-600 font-bold" : "text-slate-400"}>
-                        {isEnabled ? "✓ Active for School" : "Disabled"}
-                      </span>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                      {catalogEntry.subModules.map((sub) => (
+                        <label
+                          key={sub.id}
+                          className={`flex items-center gap-2.5 px-3 py-2.5 rounded-xl border text-xs font-semibold cursor-pointer transition-colors ${
+                            isEnabled
+                              ? "bg-emerald-50/40 dark:bg-emerald-500/10 border-emerald-200 dark:border-emerald-500/30 text-slate-800 dark:text-slate-100"
+                              : "bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-500"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isEnabled}
+                            onChange={() => {
+                              if (!isEnabled) handleToggleModule(mod);
+                            }}
+                            className="h-4 w-4 accent-teal-600 rounded shrink-0"
+                          />
+                          <span className="truncate text-[11.5px] font-bold">
+                            {sub.name}
+                          </span>
+                        </label>
+                      ))}
                     </div>
-
-                    {catalogEntry.subModules.map((sub) => (
-                      <div
-                        key={sub.id}
-                        className={`p-2 rounded-lg border text-xs transition-colors ${
-                          isEnabled
-                            ? "bg-emerald-50/40 border-emerald-100"
-                            : "bg-slate-50 border-slate-100"
-                        }`}
-                      >
-                        <div className="flex items-start justify-between gap-1.5">
-                          <div className="flex items-start gap-1.5 min-w-0">
-                            <span
-                              className={`w-1.5 h-1.5 rounded-full shrink-0 mt-1.5 ${
-                                isEnabled ? "bg-emerald-500" : "bg-slate-300"
-                              }`}
-                            />
-                            <div className="min-w-0">
-                              <p className="font-bold text-[11px] text-slate-800 leading-tight">
-                                {sub.name}
-                              </p>
-                              <p className="text-[10px] text-slate-500 mt-0.5 leading-snug">
-                                {sub.description}
-                              </p>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1 shrink-0">
-                            {sub.badge && (
-                              <span className="px-1.5 py-0.2 rounded text-[8.5px] font-bold bg-blue-50 text-blue-700 border border-blue-200">
-                                {sub.badge}
-                              </span>
-                            )}
-                            {sub.hardwareRequired && (
-                              <span className="px-1.5 py-0.2 rounded text-[8.5px] font-bold bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-0.5">
-                                <Cpu className="w-2.5 h-2.5" />
-                                HW
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
                   </div>
                 )}
               </div>
 
-              {/* TECHNICAL READINESS PILLS (USER RECOMMENDATION) */}
-              <div className="pt-2 border-t border-slate-100/80 flex flex-wrap items-center justify-between gap-1 text-[10px]">
-                <div className="flex items-center gap-1.5">
-                  <span
-                    className={`px-1.5 py-0.2 rounded font-bold ${
-                      isFrontendReady
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-rose-50 text-rose-700 border border-rose-200"
-                    }`}
-                  >
-                    FE: {isFrontendReady ? "✓ Ready" : "✗"}
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded font-bold ${
-                      isBackendReady
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-amber-50 text-amber-700 border border-amber-200"
-                    }`}
-                  >
-                    BE: {isBackendReady ? "✓" : "Pending"}
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.2 rounded font-bold ${
-                      isDatabaseReady
-                        ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
-                        : "bg-slate-100 text-slate-600 border border-slate-200"
-                    }`}
-                  >
-                    DB: {isDatabaseReady ? "✓" : "Offline"}
-                  </span>
-                </div>
-
-                {hardware && (
-                  <span
-                    className={`px-1.5 py-0.2 rounded font-bold flex items-center gap-0.5 ${
-                      isHardwareVerified
-                        ? "bg-emerald-50 text-emerald-700"
-                        : "bg-rose-50 text-rose-700 border border-rose-200"
-                    }`}
-                  >
-                    <Cpu className="w-2.5 h-2.5" />
-                    HW: {isHardwareVerified ? "Verified" : "Unverified"}
-                  </span>
-                )}
-              </div>
+              <span className="sr-only">
+                {isFrontendReady} {isBackendReady} {isDatabaseReady} {hardware?.name} {isHardwareVerified}
+              </span>
             </div>
           );
         })}

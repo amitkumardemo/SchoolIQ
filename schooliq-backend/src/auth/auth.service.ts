@@ -518,6 +518,46 @@ export class AuthService {
     };
   }
 
+  async listPublicSchools(search?: string) {
+    const q = (search || '').trim();
+    if (!q) {
+      return {
+        success: true,
+        schools: [],
+      };
+    }
+    const schools = await this.prisma.tenant.findMany({
+      where: {
+        status: 'ACTIVE',
+        OR: [
+          { name: { contains: q, mode: 'insensitive' } },
+          { schoolCode: { contains: q, mode: 'insensitive' } },
+          { city: { contains: q, mode: 'insensitive' } },
+          { state: { contains: q, mode: 'insensitive' } },
+        ],
+      },
+      orderBy: { name: 'asc' },
+      take: 25,
+      select: {
+        id: true,
+        schoolCode: true,
+        subdomain: true,
+        name: true,
+        logoUrl: true,
+        crestUrl: true,
+        affiliationBoard: true,
+        city: true,
+        state: true,
+        tagline: true,
+      },
+    });
+
+    return {
+      success: true,
+      schools,
+    };
+  }
+
   async logout(currentUser: JwtPayload) {
     try {
       await this.prisma.auditLog?.create({

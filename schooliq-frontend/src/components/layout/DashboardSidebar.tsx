@@ -127,14 +127,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     return () => clearTimeout(t);
   }, [activeRouteGroupId]);
 
-  // Manage open/closed state for Master Admin dropdown items (Module Management default open)
+  // Manage open/closed state for Master Admin dropdown items (all closed by default)
   const [openMasterSubItems, setOpenMasterSubItems] = useState<
     Record<string, boolean>
-  >({
-    modules: true,
-    schools: false,
-    users: false,
-  });
+  >({});
 
   const [activeSession, setActiveSession] = useState<ReturnType<typeof getActiveAuthSession> | null>(null);
   const [openTicketsBadge, setOpenTicketsBadge] = useState<number>(0);
@@ -217,11 +213,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     [activeRole, activeSession?.userType, schoolEnabledModules, hiddenSidebarGroups, customAllowedModules]
   );
 
-  const toggleMasterSubItem = (id: string) => {
-    setOpenMasterSubItems((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+  const toggleMasterSubItem = (id: string, currentlyOpen?: boolean) => {
+    setOpenMasterSubItems((prev) => {
+      const isOpenNow =
+        currentlyOpen !== undefined ? currentlyOpen : Boolean(prev[id]);
+      return isOpenNow ? {} : { [id]: true };
+    });
   };
 
   // Toggle group open/close (single-accordion: opening one closes all others)
@@ -305,14 +302,26 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     }).filter((group) => group.items.length > 0);
   }, [searchQuery, activeRole, activeSession?.userType, schoolEnabledModules, customAllowedModules]);
 
-  // Master Admin filtered navigation items
+  // Master Admin filtered navigation items (respects per-employee allowedMasterModules)
   const filteredMasterItems = useMemo(() => {
-    if (!searchQuery.trim()) return MASTER_ADMIN_NAVIGATION;
+    const scopeObj = activeSession?.user?.assignedScope as
+      | { allowedMasterModules?: string[] }
+      | null
+      | undefined;
+    const allowedIds = Array.isArray(scopeObj?.allowedMasterModules) && scopeObj.allowedMasterModules.length > 0
+      ? scopeObj.allowedMasterModules
+      : null;
+
+    const base = allowedIds
+      ? MASTER_ADMIN_NAVIGATION.filter((item) => allowedIds.includes(item.id))
+      : MASTER_ADMIN_NAVIGATION;
+
+    if (!searchQuery.trim()) return base;
     const query = searchQuery.toLowerCase();
-    return MASTER_ADMIN_NAVIGATION.filter((item) =>
+    return base.filter((item) =>
       item.label.toLowerCase().includes(query)
     );
-  }, [searchQuery]);
+  }, [searchQuery, activeSession?.user?.assignedScope]);
 
   const handleLinkClick = () => {
     if (onCloseMobile) {
@@ -478,16 +487,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <div className="space-y-1">
                 {filteredMasterItems.map((item) => {
                   const hasSubItems = !!(item.subItems && item.subItems.length > 0);
-                  const isSubOpen =
-                    (openMasterSubItems[item.id] ?? false) ||
-                    (item.id === "schools" &&
-                      (pathname.startsWith("/master-admin/schools") ||
-                        pathname === "/master-admin/register")) ||
-                    (item.id === "users" &&
-                      (pathname.startsWith("/master-admin/users") ||
-                        pathname === "/master-admin/credentials")) ||
-                    (item.id === "modules" &&
-                      pathname.startsWith("/master-admin/modules"));
+                  const isSubOpen = Boolean(openMasterSubItems[item.id]);
                   const isActive =
                     item.href === "/master-admin"
                       ? pathname === "/master-admin"
@@ -514,7 +514,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       <div
                         onClick={() => {
                           if (hasSubItems) {
-                            toggleMasterSubItem(item.id);
+                            toggleMasterSubItem(item.id, isSubOpen);
                           }
                         }}
                         className={cn(
@@ -532,8 +532,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                           onClick={(e) => {
                             if (hasSubItems) {
                               e.stopPropagation();
-                              toggleMasterSubItem(item.id);
+                              toggleMasterSubItem(item.id, isSubOpen);
                             } else {
+                              setOpenMasterSubItems({});
                               handleLinkClick();
                             }
                           }}
@@ -554,7 +555,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                toggleMasterSubItem(item.id);
+                                toggleMasterSubItem(item.id, isSubOpen);
                               }}
                               className="p-0.5 hover:text-white text-slate-400 transition-colors"
                             >
@@ -599,18 +600,44 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                                   handleLinkClick();
                                 }}
                                 className={cn(
-                                  "flex items-center gap-2 pl-3 py-1.5 text-[11.5px] transition-all select-none",
+                                  "flex items-center gap-2.5 pl-3 py-1.5 text-[11.5px] transition-all select-none",
                                   isSubActive
                                     ? "sidebar-active-cutout pr-4 my-1.5"
                                     : "mr-3.5 pr-2.5 rounded-lg font-medium text-slate-300/85 hover:text-white hover:bg-white/[0.06]"
                                 )}
                               >
-                                <span
-                                  className={cn(
-                                    "w-1.5 h-1.5 rounded-full shrink-0",
-                                    isSubActive ? "bg-[#083B7E]" : "bg-current opacity-70"
-                                  )}
-                                />
+                                {renderIcon(
+                                  sub.label.includes("Catalog")
+                                    ? "LayoutGrid"
+                                    : sub.label.includes("Admissions")
+                                      ? "UserPlus"
+                                      : sub.label.includes("Academics")
+                                        ? "BookOpen"
+                                        : sub.label.includes("Staff")
+                                          ? "Briefcase"
+                                          : sub.label.includes("Examination")
+                                            ? "FileCheck2"
+                                            : sub.label.includes("Finance")
+                                              ? "IndianRupee"
+                                              : sub.label.includes("Transport")
+                                                ? "Bus"
+                                                : sub.label.includes("Communication")
+                                                  ? "MessageSquare"
+                                                  : sub.label.includes("AI")
+                                                    ? "Wand2"
+                                                    : sub.label.includes("Gate")
+                                                      ? "Ticket"
+                                                      : sub.label.includes("Reports")
+                                                        ? "BarChart3"
+                                                        : sub.label.includes("Settings")
+                                                          ? "Settings"
+                                                          : sub.label.includes("Register")
+                                                            ? "PlusCircle"
+                                                            : sub.label.includes("Directory")
+                                                              ? "Building2"
+                                                              : "Layers",
+                                  isSubActive
+                                )}
                                 <span className="truncate">{sub.label}</span>
                               </Link>
                             );

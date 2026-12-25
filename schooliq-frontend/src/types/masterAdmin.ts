@@ -14,7 +14,8 @@ export type ModuleKey =
   | "timetable"
   | "attendance"
   | "library"
-  | "birthday";
+  | "birthday"
+  | "report-card";
 
 export interface ModuleDefinition {
   key: ModuleKey;
@@ -129,6 +130,15 @@ export const PLATFORM_MODULES: ModuleDefinition[] = [
     description: "Multi-tenant Birthday Card Studio, placeholder template allocation, submodule licensing & 06:00 AM IST auto-delivery.",
     category: "Communication",
     iconName: "Cake",
+    isPopular: true,
+  },
+  {
+    key: "report-card",
+    name: "Report Card & Academic Intelligence",
+    shortCode: "RCARD",
+    description: "Dynamic exams, admit cards, fee clearance gate, Razorpay links, marks entry, approvals, QR verify & AI insights.",
+    category: "Core Academic",
+    iconName: "GraduationCap",
     isPopular: true,
   },
 ];

@@ -21,7 +21,9 @@ function isPublicEnquiryPath(pathname: string): boolean {
     pathname === "/enquiry" ||
     pathname.startsWith("/enquiry/") ||
     pathname === "/admission" ||
-    pathname.startsWith("/admission/")
+    pathname.startsWith("/admission/") ||
+    pathname === "/verify" ||
+    pathname.startsWith("/verify/")
   );
 }
 
@@ -33,7 +35,7 @@ function isStaticAsset(pathname: string): boolean {
     pathname === "/manifest.webmanifest" ||
     pathname === "/robots.txt" ||
     pathname === "/sitemap.xml" ||
-    /\.(png|jpg|jpeg|gif|svg|webp|ico|css|js|woff|woff2)$/i.test(pathname)
+    /\.(png|jpg|jpeg|gif|svg|webp|ico|css|js|woff|woff2|glb|gltf)$/i.test(pathname)
   );
 }
 
