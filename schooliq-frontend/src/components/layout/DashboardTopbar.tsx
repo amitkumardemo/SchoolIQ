@@ -32,10 +32,13 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
   const [activeSession, setActiveSession] = useState<AuthSession | null>(null);
 
   useEffect(() => {
-    setSoundOn(isSoundEnabled());
+    const raf = requestAnimationFrame(() => setSoundOn(isSoundEnabled()));
     const onToggle = () => setSoundOn(isSoundEnabled());
     window.addEventListener("schooliq_sound_toggled", onToggle);
-    return () => window.removeEventListener("schooliq_sound_toggled", onToggle);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("schooliq_sound_toggled", onToggle);
+    };
   }, []);
 
   const isMasterAdminRoute = pathname.startsWith("/master-admin");
@@ -44,11 +47,12 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
     const loadSession = () => {
       setActiveSession(getActiveAuthSession());
     };
-    loadSession();
+    const raf = requestAnimationFrame(loadSession);
 
     window.addEventListener("schooliq_session_updated", loadSession);
     window.addEventListener("schooliq_tenants_updated", loadSession);
     return () => {
+      cancelAnimationFrame(raf);
       window.removeEventListener("schooliq_session_updated", loadSession);
       window.removeEventListener("schooliq_tenants_updated", loadSession);
     };
@@ -157,10 +161,14 @@ export const DashboardTopbar: React.FC<DashboardTopbarProps> = ({
               onClick={() => setShowDownloadAppModal(true)}
               aria-label="Download School App"
               title="Download App"
-              className="flex h-8.5 items-center gap-1.5 rounded-xl border border-blue-200/80 dark:border-sky-500/30 bg-blue-50/70 dark:bg-sky-500/15 px-2 sm:px-2.5 text-xs font-bold text-blue-700 dark:text-sky-300 hover:bg-blue-100 dark:hover:bg-sky-500/25 transition-colors cursor-pointer shrink-0"
+              className="uiverse-pill-btn uiverse-pill-sm shrink-0 bg-transparent shadow-none! text-blue-600 dark:text-sky-400 hover:bg-blue-600 dark:hover:bg-blue-600 hover:text-white dark:hover:text-white hover:shadow-xs! cursor-pointer"
             >
-              <Smartphone className="h-4 w-4 shrink-0" />
-              <span className="hidden xl:inline">Download App</span>
+              <span className="uiverse-pill-icon">
+                <Smartphone className="h-4.5 w-4.5 shrink-0" />
+              </span>
+              <span className="uiverse-pill-label text-xs font-bold">
+                Download App
+              </span>
             </button>
           ) : null}
 

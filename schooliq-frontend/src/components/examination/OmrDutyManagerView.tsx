@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Check, CheckCircle2, Clock, Copy, Eye, EyeOff, KeyRound, Loader2, Mail, Pencil, Power, ScanLine, Send, ShieldCheck, UserPlus } from "lucide-react";
+import { Check, CheckCircle2, Clock, Copy, Eye, EyeOff, KeyRound, Loader2, Mail, Pencil, Power, Save, ScanLine, Send, ShieldCheck, UserPlus, X } from "lucide-react";
 
 interface DutyRow {
   id: string;
@@ -244,16 +244,22 @@ export default function OmrDutyManagerView() {
             </span>
             <button
               type="button"
+              title="Copy Login Details"
+              aria-label="Copy Login Details"
               onClick={async () => {
                 const txt = `*SchoolIQ OMR Duty Login*\nTeacher: ${createdCreds.teacherName}\nExam: ${createdCreds.examTitle}\nClass: ${createdCreds.classes}\nPortal: ${createdCreds.loginUrl}\nEmail: ${createdCreds.email}\nPassword: ${createdCreds.password}`;
                 await navigator.clipboard.writeText(txt).catch(() => undefined);
                 setCopiedCreds(true);
                 setTimeout(() => setCopiedCreds(false), 1800);
               }}
-              className="inline-flex items-center gap-1 rounded-lg bg-blue-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-blue-700 cursor-pointer"
+              className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 text-white hover:bg-blue-700"
             >
-              {copiedCreds ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-              {copiedCreds ? "Copied for WhatsApp" : "Copy Login Details"}
+              <span className="uiverse-pill-icon">
+                {copiedCreds ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+              </span>
+              <span className="uiverse-pill-label">
+                {copiedCreds ? "Copied!" : "Copy Login Details"}
+              </span>
             </button>
           </div>
           <div className="grid grid-cols-1 gap-1 text-slate-700 dark:text-slate-300 sm:grid-cols-3">
@@ -310,12 +316,16 @@ export default function OmrDutyManagerView() {
               />
               <button
                 type="button"
+                title={otpSent ? "Resend OTP" : "Send OTP"}
+                aria-label={otpSent ? "Resend OTP" : "Send OTP"}
                 disabled={sendingOtp || !email}
                 onClick={handleSendOtp}
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-[#182542] px-3.5 py-2 text-xs font-semibold text-white hover:bg-slate-800 dark:hover:bg-[#22345B] disabled:opacity-50"
+                className="uiverse-pill-btn uiverse-pill-sm shrink-0 bg-slate-900 dark:bg-[#182542] text-white hover:bg-slate-800 dark:hover:bg-[#22345B]"
               >
-                {sendingOtp ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
-                {otpSent ? "Resend" : "Send OTP"}
+                <span className="uiverse-pill-icon">
+                  {sendingOtp ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Mail className="h-3.5 w-3.5" />}
+                </span>
+                <span className="uiverse-pill-label">{otpSent ? "Resend OTP" : "Send OTP"}</span>
               </button>
             </div>
             <div className="relative md:col-span-3">
@@ -361,19 +371,23 @@ export default function OmrDutyManagerView() {
               />
               <button
                 type="button"
+                title={otpVerified ? "OTP Verified" : "Verify OTP"}
+                aria-label={otpVerified ? "OTP Verified" : "Verify OTP"}
                 disabled={otp.length < 6 || otpVerified || verifyingOtp}
                 onClick={handleVerifyOtp}
-                className={`inline-flex items-center gap-1.5 rounded-lg px-4 py-2 text-xs font-semibold transition ${otpVerified
-                    ? "bg-emerald-600 text-white"
-                    : "bg-blue-600 text-white hover:bg-blue-700 disabled:opacity-50"
+                className={`uiverse-pill-btn uiverse-pill-sm text-white ${otpVerified
+                    ? "bg-emerald-600"
+                    : "bg-blue-600 hover:bg-blue-700"
                   }`}
               >
-                {verifyingOtp ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                ) : (
-                  <CheckCircle2 className="h-4 w-4" />
-                )}
-                {otpVerified ? "Verified 🎉" : "Verify OTP"}
+                <span className="uiverse-pill-icon">
+                  {verifyingOtp ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-4 w-4" />
+                  )}
+                </span>
+                <span className="uiverse-pill-label">{otpVerified ? "Verified" : "Verify OTP"}</span>
               </button>
             </div>
           </div>
@@ -425,11 +439,17 @@ export default function OmrDutyManagerView() {
         <div className="flex justify-end border-t border-slate-100 dark:border-[#253456] pt-4">
           <button
             type="submit"
+            title={otpVerified ? "Assign Class & Send Login Mail" : "Assign Class Directly"}
+            aria-label={otpVerified ? "Assign Class & Send Login Mail" : "Assign Class Directly"}
             disabled={saving || !teacherName.trim() || !email.trim() || !password.trim() || selectedClassIds.length === 0}
-            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-blue-600 px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+            className="uiverse-pill-btn bg-blue-600 text-white shadow-sm hover:bg-blue-700"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-            {otpVerified ? "Assign Class & Send Login Mail" : "Assign Class Directly"}
+            <span className="uiverse-pill-icon">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+            </span>
+            <span className="uiverse-pill-label">
+              {otpVerified ? "Assign & Send Mail" : "Assign Class"}
+            </span>
           </button>
         </div>
       </form>
@@ -486,6 +506,8 @@ export default function OmrDutyManagerView() {
                           </select>
                           <button
                             type="button"
+                            title="Save Class"
+                            aria-label="Save Class"
                             onClick={async () => {
                               const cls = classes.find((c) => c.id === editClassId);
                               if (!cls) return;
@@ -498,9 +520,10 @@ export default function OmrDutyManagerView() {
                               setMsg(`Updated class to ${cls.name}`);
                               await loadData();
                             }}
-                            className="rounded bg-blue-600 px-2 py-1 text-xs font-semibold text-white"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 text-white hover:bg-blue-700"
                           >
-                            Save
+                            <span className="uiverse-pill-icon"><Save className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Save</span>
                           </button>
                         </div>
                       ) : (
@@ -563,27 +586,33 @@ export default function OmrDutyManagerView() {
                       </button>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-2">
+                      <div className="inline-flex items-center gap-1.5">
                         <button
                           type="button"
+                          title="Edit Assigned Class"
+                          aria-label="Edit Assigned Class"
                           onClick={() => {
                             setEditingDutyId(d.id);
                             setEditClassId(d.classId);
                           }}
-                          className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                         >
-                          <Pencil className="h-3 w-3" /> Edit
+                          <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Edit</span>
                         </button>
                         <button
                           type="button"
+                          title="Reset Password"
+                          aria-label="Reset Password"
                           onClick={() => {
                             setPasswordModalTeacher({ id: d.teacherId, name: d.teacherName });
                             setNewTeacherPassword("");
                             setShowNewPassword(false);
                           }}
-                          className="inline-flex items-center gap-1 rounded border border-slate-200 px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                          className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                         >
-                          <KeyRound className="h-3 w-3" /> Password
+                          <span className="uiverse-pill-icon"><KeyRound className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Password</span>
                         </button>
                       </div>
                     </td>
@@ -626,13 +655,18 @@ export default function OmrDutyManagerView() {
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                title="Cancel"
+                aria-label="Cancel"
                 onClick={() => setPasswordModalTeacher(null)}
-                className="rounded-lg border border-slate-200 px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 text-slate-700 hover:bg-slate-50"
               >
-                Cancel
+                <span className="uiverse-pill-icon"><X className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Cancel</span>
               </button>
               <button
                 type="button"
+                title="Update Password"
+                aria-label="Update Password"
                 disabled={updatingPassword || newTeacherPassword.length < 4}
                 onClick={async () => {
                   setUpdatingPassword(true);

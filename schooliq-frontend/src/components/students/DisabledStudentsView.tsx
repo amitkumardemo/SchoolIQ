@@ -121,21 +121,29 @@ export const DisabledStudentsView: React.FC<{ inSettings?: boolean }> = ({
                       {s.className} - {s.sectionName}
                     </td>
                     <td className="py-3 px-4 text-rose-600 font-bold">{s.status}</td>
-                    <td className="py-3 px-4 text-right space-x-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleRestore(s.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 font-bold"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" /> Enable / Restore
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handlePermanentDelete(s.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-rose-50 text-rose-700 font-bold"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" /> Delete
-                      </button>
+                    <td className="py-3 px-4 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          title="Enable / Restore Student"
+                          aria-label="Enable / Restore Student"
+                          onClick={() => void handleRestore(s.id)}
+                          className="uiverse-pill-btn uiverse-pill-sm bg-emerald-50 text-emerald-700 hover:bg-emerald-100"
+                        >
+                          <span className="uiverse-pill-icon"><RotateCcw className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Restore</span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Delete Permanently"
+                          aria-label="Delete Permanently"
+                          onClick={() => void handlePermanentDelete(s.id)}
+                          className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-700 hover:bg-rose-100"
+                        >
+                          <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Delete</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

@@ -191,7 +191,7 @@ export function generateOnboardingHtmlEmail(data: OnboardingEmailPayload): strin
           <tr>
             <td style="background-color: #051336; padding: 22px 30px; text-align: center; border-top: 1px solid rgba(255, 255, 255, 0.08);">
               <p style="font-size: 11px; color: #94A3B8; margin: 0 0 4px 0;">
-                &copy; ${new Date().getFullYear()} ANVAYROBO Systems Private Limited. All rights reserved.
+                &copy; ${new Date().getFullYear()} AnvayRobo IT Solutions Private Limited. All rights reserved.
               </p>
               <p style="font-size: 10px; color: #64748B; margin: 0;">
                 This is an automated institutional onboarding notification. Please do not reply directly to this email.

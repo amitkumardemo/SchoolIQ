@@ -334,10 +334,13 @@ export const OperationsLibraryView: React.FC<{ defaultTab?: "library" | "invento
                         </div>
                         <button
                           type="button"
+                          title="Delete Book"
+                          aria-label="Delete Book"
                           onClick={() => void handleDeleteBook(b.id)}
-                          className="cursor-pointer p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                          className="uiverse-pill-btn uiverse-pill-sm text-rose-600 hover:bg-rose-50"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Delete</span>
                         </button>
                       </div>
                     ))}
@@ -367,10 +370,13 @@ export const OperationsLibraryView: React.FC<{ defaultTab?: "library" | "invento
                         {i.status === "Issued" ? (
                           <button
                             type="button"
+                            title="Return Book"
+                            aria-label="Return Book"
                             onClick={() => void handleReturnBook(i.id)}
-                            className="cursor-pointer px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 font-bold flex items-center gap-1"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-indigo-50 text-indigo-700 hover:bg-indigo-100"
                           >
-                            <RotateCcw className="h-3 w-3" /> Return
+                            <span className="uiverse-pill-icon"><RotateCcw className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Return</span>
                           </button>
                         ) : (
                           <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 font-bold text-[10px]">
@@ -448,10 +454,13 @@ export const OperationsLibraryView: React.FC<{ defaultTab?: "library" | "invento
                       </div>
                       <button
                         type="button"
+                        title="Delete Item"
+                        aria-label="Delete Item"
                         onClick={() => void handleDeleteInventory(item.id)}
-                        className="cursor-pointer p-1.5 rounded-lg text-rose-600 hover:bg-rose-50"
+                        className="uiverse-pill-btn uiverse-pill-sm text-rose-600 hover:bg-rose-50"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                        <span className="uiverse-pill-label">Delete</span>
                       </button>
                     </div>
                   ))}

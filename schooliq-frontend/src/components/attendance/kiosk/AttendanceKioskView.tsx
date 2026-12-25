@@ -399,30 +399,44 @@ export const AttendanceKioskView: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2 pt-1">
             <button
               type="button"
+              title={lockFocus ? "Unlock Scanner Focus" : "Lock Scanner Focus"}
+              aria-label={lockFocus ? "Unlock Scanner Focus" : "Lock Scanner Focus"}
               onClick={() => setLockFocus((v) => !v)}
-              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer ${
+              className={`uiverse-pill-btn uiverse-pill-sm border ${
                 lockFocus
                   ? "bg-teal-500/20 border-teal-400/40 text-teal-200"
                   : "bg-white/10 border-white/15 text-slate-300"
               }`}
             >
-              {lockFocus ? <Lock className="w-3 h-3" /> : <Unlock className="w-3 h-3" />}
-              <span>{lockFocus ? "Scanner Focus Locked" : "Focus Unlocked"}</span>
+              <span className="uiverse-pill-icon">
+                {lockFocus ? <Lock className="w-3.5 h-3.5" /> : <Unlock className="w-3.5 h-3.5" />}
+              </span>
+              <span className="uiverse-pill-label">
+                {lockFocus ? "Scanner Focus Locked" : "Focus Unlocked"}
+              </span>
             </button>
             <button
               type="button"
+              title={muted ? "Turn Sound On" : "Mute Sound"}
+              aria-label={muted ? "Turn Sound On" : "Mute Sound"}
               onClick={() => setMuted((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/10 border border-white/15 text-slate-200 hover:bg-white/15 cursor-pointer"
+              className="uiverse-pill-btn uiverse-pill-sm bg-white/10 border border-white/15 text-slate-200 hover:bg-white/15"
             >
-              {muted ? <VolumeX className="w-3 h-3" /> : <Volume2 className="w-3 h-3 text-teal-300" />}
-              <span>{muted ? "Sound Off" : "Beep Sound On"}</span>
+              <span className="uiverse-pill-icon">
+                {muted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5 text-teal-300" />}
+              </span>
+              <span className="uiverse-pill-label">
+                {muted ? "Sound Off" : "Beep Sound On"}
+              </span>
             </button>
             <Link
               href="/attendance/settings"
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-white/10 border border-white/15 text-slate-200 hover:bg-white/15"
+              title="Timing Rules"
+              aria-label="Timing Rules"
+              className="uiverse-pill-btn uiverse-pill-sm bg-white/10 border border-white/15 text-slate-200 hover:bg-white/15"
             >
-              <Settings className="w-3 h-3" />
-              <span>Timing Rules</span>
+              <span className="uiverse-pill-icon"><Settings className="w-3.5 h-3.5" /></span>
+              <span className="uiverse-pill-label">Timing Rules</span>
             </Link>
           </div>
         </div>

@@ -8,6 +8,10 @@ const tracingRoot = hasWorkspaceRootNodeModules ? monorepoRoot : path.resolve(__
 
 const nextConfig: NextConfig = {
   devIndicators: false,
+  compress: true,
+  images: {
+    formats: ["image/avif", "image/webp"],
+  },
   outputFileTracingRoot: tracingRoot,
   productionBrowserSourceMaps: false,
   enablePrerenderSourceMaps: false,

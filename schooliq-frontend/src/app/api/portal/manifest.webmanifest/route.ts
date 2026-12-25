@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 function resolvePublicIconUrl(rawLogo: string | null | undefined, origin: string): string {
   const val = (rawLogo || "").trim();
-  if (!val) return `${origin}/icons-anv.png`;
+  if (!val) return `${origin}/schooliq-icon.png`;
   if (val.startsWith("http://") || val.startsWith("https://")) return val;
   if (val.startsWith("/")) return `${origin}${val}`;
   return `${origin}/api/media?key=${encodeURIComponent(val)}`;
@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
   const appName = (
     tenant?.mobileApp?.appName ||
     tenant?.name ||
-    "SchoolIQ — ANVAYROBO"
+    "SchoolIQ — AnvayRobo IT Solutions Private Limited"
   ).trim();
   const shortName = appName.length > 24 ? `${appName.slice(0, 21)}...` : appName;
   const themeColor = tenant?.primaryColor || "#081B4B";

@@ -68,6 +68,17 @@ interface DriverOption {
   label: string;
 }
 
+const getSchoolDateStr = (d = new Date()): string =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(d);
+
+const getSchoolTimeStr = (d = new Date()): string =>
+  new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+
 export const NewGatePassWizardView: React.FC = () => {
   const { toast } = useToast();
 
@@ -98,8 +109,8 @@ export const NewGatePassWizardView: React.FC = () => {
 
   // Form Fields
   const [purpose, setPurpose] = useState("Medical Visit");
-  const [requestDate, setRequestDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [requestTime, setRequestTime] = useState(() => new Date().toTimeString().slice(0, 5));
+  const [requestDate, setRequestDate] = useState(() => getSchoolDateStr());
+  const [requestTime, setRequestTime] = useState(() => getSchoolTimeStr());
   const [busId, setBusId] = useState("");
   const [approvalPolicy, setApprovalPolicy] = useState<"DIRECT" | "ADMIN" | "PRINCIPAL" | "EMERGENCY">("DIRECT");
   const [reason, setReason] = useState("");
@@ -216,6 +227,8 @@ export const NewGatePassWizardView: React.FC = () => {
     setGeneratedPass(null);
     setPreviewFormat("A4");
     setProviderWarning("");
+    setRequestDate(getSchoolDateStr());
+    setRequestTime(getSchoolTimeStr());
   };
 
   const handleSelectStudent = (s: LookupStudent) => {
@@ -466,14 +479,20 @@ export const NewGatePassWizardView: React.FC = () => {
           <div className="flex items-center gap-2">
             <Link
               href="/gatepass"
-              className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-t-xl bg-white border border-[#D5E2F5] text-[#06345C] font-extrabold shadow-xs hover:bg-[#EAF2FF]"
+              title="View Gate Pass"
+              aria-label="View Gate Pass"
+              className="uiverse-pill-btn bg-white border border-[#D5E2F5] text-[#06345C] shadow-xs hover:bg-[#EAF2FF]"
             >
-              <Eye className="h-4 w-4 text-[#0878D1]" />
-              <span>View Gate Pass</span>
+              <span className="uiverse-pill-icon"><Eye className="h-4 w-4 text-[#0878D1]" /></span>
+              <span className="uiverse-pill-label">View Gate Pass</span>
             </Link>
-            <span className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-t-xl bg-gradient-to-r from-[#087E91] to-[#06345C] text-white font-extrabold shadow-xs">
-              <Plus className="h-4 w-4" />
-              <span>Make Pass</span>
+            <span
+              title="Make Pass"
+              aria-label="Make Pass"
+              className="uiverse-pill-btn bg-gradient-to-r from-[#087E91] to-[#06345C] text-white shadow-xs"
+            >
+              <span className="uiverse-pill-icon"><Plus className="h-4 w-4" /></span>
+              <span className="uiverse-pill-label">Make Pass</span>
             </span>
           </div>
 
@@ -679,9 +698,14 @@ export const NewGatePassWizardView: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => void loadLookup(category, search)}
-                      className="cursor-pointer px-4 h-9 rounded-lg bg-[#087E91] text-white font-bold"
+                      title="Find"
+                      aria-label="Find"
+                      className="uiverse-pill-btn uiverse-pill-sm cursor-pointer bg-[#087E91] hover:bg-[#06345C] text-white text-xs"
                     >
-                      Find
+                      <span className="uiverse-pill-icon">
+                        <Search className="h-4 w-4" />
+                      </span>
+                      <span className="uiverse-pill-label">Find</span>
                     </button>
                   </div>
 
@@ -814,24 +838,26 @@ export const NewGatePassWizardView: React.FC = () => {
                     </div>
                   </div>
 
-                  <div>
-                    <label className="block font-bold text-[#101B36] mb-1">
-                      <Bus className="h-3.5 w-3.5 inline mr-1 text-[#087E91]" />
-                      MyBus Driver
-                    </label>
-                    <select
-                      value={busId}
-                      onChange={(e) => setBusId(e.target.value)}
-                      className="w-full h-9 px-2.5 rounded-lg border border-[#D5E2F5] bg-white"
-                    >
-                      <option value="">No Bus / Parent Pickup</option>
-                      {drivers.map((d) => (
-                        <option key={d.busId} value={d.busId}>
-                          {d.label}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
+                  {category === "STUDENT" && (
+                    <div>
+                      <label className="block font-bold text-[#101B36] mb-1">
+                        <Bus className="h-3.5 w-3.5 inline mr-1 text-[#087E91]" />
+                        MyBus Driver
+                      </label>
+                      <select
+                        value={busId}
+                        onChange={(e) => setBusId(e.target.value)}
+                        className="w-full h-9 px-2.5 rounded-lg border border-[#D5E2F5] bg-white"
+                      >
+                        <option value="">No Bus / Parent Pickup</option>
+                        {drivers.map((d) => (
+                          <option key={d.busId} value={d.busId}>
+                            {d.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   <div>
                     <label className="block font-bold text-[#101B36] mb-1">Approval Policy</label>
@@ -884,10 +910,14 @@ export const NewGatePassWizardView: React.FC = () => {
                       type="button"
                       disabled={sendingOtp || cooldown > 0 || withoutOtp}
                       onClick={() => void handleSendOtp()}
-                      className="cursor-pointer inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#0878D1] hover:bg-[#06345C] disabled:opacity-50 text-white font-bold"
+                      title={sendingOtp ? "Sending..." : cooldown > 0 ? `Resend (${cooldown}s)` : "Send OTP"}
+                      aria-label="Send OTP"
+                      className="uiverse-pill-btn cursor-pointer bg-gradient-to-r from-[#2563EB] to-[#0878D1] hover:from-[#1D4ED8] hover:to-[#06345C] disabled:opacity-50 text-white text-xs"
                     >
-                      <Send className="h-3.5 w-3.5" />
-                      <span>
+                      <span className="uiverse-pill-icon">
+                        <Send className="h-4 w-4" />
+                      </span>
+                      <span className="uiverse-pill-label">
                         {sendingOtp ? "Sending..." : cooldown > 0 ? `Resend (${cooldown}s)` : "Send OTP"}
                       </span>
                     </button>
@@ -922,11 +952,35 @@ export const NewGatePassWizardView: React.FC = () => {
                       type="button"
                       disabled={verifyingOtp || otpVerified || withoutOtp || otpInput.length !== 6}
                       onClick={() => void handleVerifyOtp()}
-                      className="cursor-pointer inline-flex items-center gap-1.5 px-4 h-9 rounded-lg bg-[#087E91] hover:bg-[#06345C] disabled:opacity-50 text-white font-bold"
+                      title={otpVerified ? "OTP Verified" : verifyingOtp ? "Checking..." : "Verify OTP"}
+                      aria-label="Verify OTP"
+                      className="uiverse-pill-btn uiverse-pill-sm cursor-pointer bg-gradient-to-r from-[#087E91] to-[#0D9488] hover:from-[#065F6E] hover:to-[#0F766E] disabled:opacity-45 text-white text-xs"
                     >
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>{otpVerified ? "OTP Verified" : verifyingOtp ? "Checking..." : "Verify OTP"}</span>
+                      <span className="uiverse-pill-icon">
+                        <CheckCircle2 className="h-4 w-4" />
+                      </span>
+                      <span className="uiverse-pill-label">
+                        {otpVerified ? "OTP Verified" : verifyingOtp ? "Checking..." : "Verify OTP"}
+                      </span>
                     </button>
+
+                    {!generatedPass && (
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        onClick={() => void handleGeneratePass()}
+                        title="Generate Gate Pass"
+                        aria-label="Generate Gate Pass"
+                        className="uiverse-pill-btn uiverse-pill-sm cursor-pointer bg-gradient-to-r from-[#16A34A] to-[#059669] hover:from-[#15803D] hover:to-[#047857] disabled:opacity-50 text-white text-xs"
+                      >
+                        <span className="uiverse-pill-icon">
+                          <ShieldCheck className="h-4 w-4" />
+                        </span>
+                        <span className="uiverse-pill-label">
+                          {submitting ? "Generating..." : "Generate Pass"}
+                        </span>
+                      </button>
+                    )}
 
                     <label className="flex items-center gap-1.5 ml-auto text-[10.5px] font-semibold text-[#52627A] cursor-pointer">
                       <input
@@ -941,8 +995,8 @@ export const NewGatePassWizardView: React.FC = () => {
                   {otpError && <div className="text-[11px] font-bold text-[#DC2626]">{otpError}</div>}
                 </div>
 
-                {/* Green Success Banner or Generate Action */}
-                {generatedPass ? (
+                {/* Green Success Banner */}
+                {generatedPass && (
                   <div className="rounded-xl bg-[#E8F9EE] border border-[#13A34A]/40 p-3 flex items-center gap-2.5 text-[#13A34A]">
                     <CheckCircle2 className="h-5 w-5 shrink-0" />
                     <div>
@@ -950,16 +1004,6 @@ export const NewGatePassWizardView: React.FC = () => {
                       <div className="text-[11px]">Pass ID: {generatedPass.passNo}</div>
                     </div>
                   </div>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => void handleGeneratePass()}
-                    className="cursor-pointer w-full py-2.5 rounded-xl bg-[#13A34A] hover:bg-emerald-700 disabled:opacity-50 text-white font-extrabold shadow-sm flex items-center justify-center gap-2"
-                  >
-                    <ShieldCheck className="h-4 w-4" />
-                    <span>{submitting ? "Generating..." : "Generate Gate Pass"}</span>
-                  </button>
                 )}
               </div>
             </div>
@@ -1014,24 +1058,35 @@ export const NewGatePassWizardView: React.FC = () => {
                 </div>
               </div>
 
-              <div className="flex items-center justify-between gap-2 print:hidden">
-                <button
-                  type="button"
-                  disabled={!generatedPass}
-                  onClick={() => window.print()}
-                  className="cursor-pointer flex-1 py-2.5 rounded-xl bg-[#13A34A] hover:bg-emerald-700 disabled:opacity-40 text-white font-extrabold flex items-center justify-center gap-1.5 shadow-sm"
-                >
-                  <Printer className="h-4 w-4" />
-                  <span>Print Gate Pass</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={resetForm}
-                  className="cursor-pointer px-4 py-2.5 rounded-xl bg-white border border-[#D5E2F5] text-[#101B36] font-bold flex items-center gap-1.5"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  <span>Reset</span>
-                </button>
+              <div className="rounded-xl bg-white border border-[#D5E2F5] px-4 py-2.5 flex items-center justify-between gap-2 print:hidden">
+                <span className="text-xs font-bold text-[#52627A]">Pass Actions</span>
+                <div className="flex items-center gap-2.5">
+                  <button
+                    type="button"
+                    disabled={!generatedPass}
+                    onClick={() => window.print()}
+                    title="Print Gate Pass"
+                    aria-label="Print Gate Pass"
+                    className="uiverse-pill-btn cursor-pointer bg-[#13A34A] hover:bg-emerald-700 disabled:opacity-40 text-white text-xs"
+                  >
+                    <span className="uiverse-pill-icon">
+                      <Printer className="h-4 w-4" />
+                    </span>
+                    <span className="uiverse-pill-label">Print Gate Pass</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={resetForm}
+                    title="Reset Form"
+                    aria-label="Reset Form"
+                    className="uiverse-pill-btn cursor-pointer bg-rose-500 hover:bg-rose-600 text-white text-xs"
+                  >
+                    <span className="uiverse-pill-icon">
+                      <RotateCcw className="h-4 w-4" />
+                    </span>
+                    <span className="uiverse-pill-label">Reset</span>
+                  </button>
+                </div>
               </div>
             </div>
           </div>

@@ -19,13 +19,14 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "SchoolIQ | ANVAYROBO – AI-Native School Operating System",
-  description: "Next-generation School Operating System & Principal Intelligence Dashboard by ANVAYROBO",
+  title: "SchoolIQ | AnvayRobo IT Solutions Private Limited",
+  description:
+    "Next-generation School Operating System & Principal Intelligence Dashboard by AnvayRobo IT Solutions Private Limited",
   manifest: "/api/portal/manifest.webmanifest",
   icons: {
-    icon: "/icons-anv.png",
-    shortcut: "/icons-anv.png",
-    apple: "/icons-anv.png",
+    icon: "/schooliq-icon.png",
+    shortcut: "/schooliq-icon.png",
+    apple: "/schooliq-icon.png",
   },
   appleWebApp: {
     capable: true,

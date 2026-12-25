@@ -328,14 +328,16 @@ export const NotificationSettingsPanel: React.FC<Props> = ({ mode }) => {
         <div className="flex items-center gap-2">
           <button
             type="button"
+            title="Refresh Settings"
+            aria-label="Refresh Settings"
             onClick={() => {
               void fetchPreferences();
               void fetchLogs();
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+            className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
-            Refresh
+            <span className="uiverse-pill-icon"><RefreshCw className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Refresh</span>
           </button>
         </div>
       </div>
@@ -422,11 +424,15 @@ export const NotificationSettingsPanel: React.FC<Props> = ({ mode }) => {
           />
           <button
             type="submit"
+            title="Send Test Email"
+            aria-label="Send Test Email"
             disabled={sendingTest}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#051336] px-4 py-2 text-xs font-bold text-white hover:bg-[#0A2A6E] disabled:opacity-60"
+            className="uiverse-pill-btn uiverse-pill-sm shrink-0 bg-[#051336] text-white hover:bg-[#0A2A6E]"
           >
-            <Send className="h-3.5 w-3.5" />
-            {sendingTest ? "Sending..." : "Send Test Email"}
+            <span className="uiverse-pill-icon"><Send className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">
+              {sendingTest ? "Sending..." : "Send Test Email"}
+            </span>
           </button>
         </div>
       </form>
@@ -539,12 +545,16 @@ export const NotificationSettingsPanel: React.FC<Props> = ({ mode }) => {
               <div className="flex justify-end">
                 <button
                   type="button"
+                  title="Save Notification Preferences"
+                  aria-label="Save Notification Preferences"
                   disabled={savingPrefs}
                   onClick={handleSavePreferences}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#051336] px-5 py-2.5 text-sm font-bold text-white hover:bg-[#0A2A6E] disabled:opacity-60"
+                  className="uiverse-pill-btn bg-[#051336] text-white hover:bg-[#0A2A6E]"
                 >
-                  <Save className="h-4 w-4" />
-                  {savingPrefs ? "Saving..." : "Save Notification Preferences"}
+                  <span className="uiverse-pill-icon"><Save className="h-4 w-4" /></span>
+                  <span className="uiverse-pill-label">
+                    {savingPrefs ? "Saving..." : "Save Preferences"}
+                  </span>
                 </button>
               </div>
             </>

@@ -1,5 +1,5 @@
 {
-  "name": "SchoolIQ — ANVAYROBO",
+  "name": "SchoolIQ — AnvayRobo IT Solutions Private Limited",
   "short_name": "SchoolIQ",
   "description": "School CRM, Examinations & OMR Operating System",
   "start_url": "/",
@@ -9,7 +9,7 @@
   "theme_color": "#081B4B",
   "icons": [
     {
-      "src": "/icons-anv.png",
+      "src": "/schooliq-icon.png",
       "sizes": "512x512",
       "type": "image/png"
     }

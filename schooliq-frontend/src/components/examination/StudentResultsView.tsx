@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Award, Calendar, CheckCircle2, Download, FileText, RefreshCw, X } from "lucide-react";
+import { Award, Calendar, CheckCircle2, Download, Eye, FileText, RefreshCw, X } from "lucide-react";
 import { ExaminationNav } from "./ExaminationNav";
 import { AnimatedDownloadButton } from "@/components/ui/AnimatedDownloadButton";
 import {
@@ -64,11 +64,15 @@ export const StudentResultsView: React.FC = () => {
           <button
             type="button"
             title="Refresh Results"
+            aria-label="Refresh Results"
             onClick={loadResults}
             disabled={loading}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182542] cursor-pointer"
+            className="uiverse-pill-btn uiverse-pill-sm border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182542]"
           >
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            <span className="uiverse-pill-icon">
+              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            </span>
+            <span className="uiverse-pill-label">Refresh</span>
           </button>
         </div>
 
@@ -174,10 +178,13 @@ export const StudentResultsView: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
+                      title="View Details"
+                      aria-label="View Details"
                       onClick={() => handleOpenDetail(r.id)}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                      className="uiverse-pill-btn uiverse-pill-sm border border-slate-300 text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200"
                     >
-                      View Details
+                      <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">View Details</span>
                     </button>
                     <AnimatedDownloadButton
                       label="Marksheet"

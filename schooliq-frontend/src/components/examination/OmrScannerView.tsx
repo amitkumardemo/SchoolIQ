@@ -1527,11 +1527,15 @@ export const OmrScannerView: React.FC = () => {
                 )}
                 <button
                   type="button"
+                  title={showCalibration ? "Hide Calibration" : "Calibration Settings"}
+                  aria-label={showCalibration ? "Hide Calibration" : "Calibration Settings"}
                   onClick={() => setShowCalibration((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-xl border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] px-3 py-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182542]"
+                  className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182542]"
                 >
-                  <Sliders className="h-3.5 w-3.5" />
-                  {showCalibration ? "Hide Calibration" : "Calibration"}
+                  <span className="uiverse-pill-icon"><Sliders className="h-3.5 w-3.5" /></span>
+                  <span className="uiverse-pill-label">
+                    {showCalibration ? "Hide Calibration" : "Calibration"}
+                  </span>
                 </button>
               </div>
             </div>
@@ -1694,6 +1698,7 @@ export const OmrScannerView: React.FC = () => {
                               <button
                                 type="button"
                                 title="Delete scan job"
+                                aria-label="Delete scan job"
                                 onClick={async (e) => {
                                   e.stopPropagation();
                                   try {
@@ -1711,9 +1716,10 @@ export const OmrScannerView: React.FC = () => {
                                     toast.error("Could not delete scan job");
                                   }
                                 }}
-                                className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 transition-colors"
+                                className="uiverse-pill-btn uiverse-pill-sm text-rose-500 hover:bg-rose-50 hover:text-rose-600"
                               >
-                                <Trash2 className="h-3.5 w-3.5" />
+                                <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                                <span className="uiverse-pill-label">Delete</span>
                               </button>
                             </div>
                           </div>
@@ -1885,13 +1891,16 @@ export const OmrScannerView: React.FC = () => {
                                 </p>
                                 <button
                                   type="button"
+                                  title="Retry Loading Image"
+                                  aria-label="Retry Loading Image"
                                   onClick={() => {
                                     setFailedImageSrc(null);
                                     setImageRetryNonce((n) => n + 1);
                                   }}
-                                  className="mt-3 rounded-lg border border-slate-200 dark:border-[#253456] bg-slate-50 dark:bg-[#182542] px-3 py-1.5 text-[11px] font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2E4E] cursor-pointer"
+                                  className="uiverse-pill-btn uiverse-pill-sm mt-3 border border-slate-200 dark:border-[#253456] bg-slate-50 dark:bg-[#182542] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#1E2E4E]"
                                 >
-                                  Retry Loading Image
+                                  <span className="uiverse-pill-icon"><RefreshCw className="h-3.5 w-3.5" /></span>
+                                  <span className="uiverse-pill-label">Retry Image</span>
                                 </button>
                               </div>
                             );
@@ -1974,10 +1983,15 @@ export const OmrScannerView: React.FC = () => {
 
                           <button
                             type="button"
+                            title={showTechDebug ? "Hide Ratios" : "Tech Debug"}
+                            aria-label={showTechDebug ? "Hide Ratios" : "Tech Debug"}
                             onClick={() => setShowTechDebug((v) => !v)}
-                            className="rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] px-2 py-1 text-[11px] font-semibold text-slate-600 dark:text-slate-300"
+                            className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-600 dark:text-slate-300"
                           >
-                            {showTechDebug ? "Hide Ratios" : "Tech Debug"}
+                            <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">
+                              {showTechDebug ? "Hide Ratios" : "Tech Debug"}
+                            </span>
                           </button>
 
                           {batchResult && batchResult.students.length > 0 ? (

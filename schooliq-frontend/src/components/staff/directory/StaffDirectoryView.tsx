@@ -547,27 +547,42 @@ export const StaffDirectoryView: React.FC = () => {
             <div className="flex items-center gap-2">
               <Link
                 href={`/staff/id-cards?ids=${encodeURIComponent(selectedEmployees.join(","))}`}
-                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium rounded-md bg-white border border-blue-200 text-blue-700 hover:bg-blue-100/50"
+                title="Print Selected ID Cards"
+                aria-label="Print Selected ID Cards"
+                className="uiverse-pill-btn uiverse-pill-sm bg-white border border-blue-200 text-blue-700 hover:bg-blue-100/50"
               >
-                <IdCard className="h-3.5 w-3.5" /> Print Selected ID Cards
+                <span className="uiverse-pill-icon"><IdCard className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">ID Cards</span>
               </Link>
               <button
+                type="button"
+                title="Export Selected"
+                aria-label="Export Selected"
                 onClick={handleExportCsv}
-                className="px-2.5 py-1 text-xs font-medium rounded-md bg-white border border-blue-200 text-blue-700 hover:bg-blue-100/50"
+                className="uiverse-pill-btn uiverse-pill-sm bg-white border border-blue-200 text-blue-700 hover:bg-blue-100/50"
               >
-                Export Selected
+                <span className="uiverse-pill-icon"><Download className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Export</span>
               </button>
               <button
+                type="button"
+                title="Send Staff Notice"
+                aria-label="Send Staff Notice"
                 onClick={() => alert(`Broadcast SMS initiated to ${selectedEmployees.length} selected employees.`)}
-                className="px-2.5 py-1 text-xs font-medium rounded-md bg-blue-600 text-white hover:bg-blue-700"
+                className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 text-white hover:bg-blue-700"
               >
-                Send Staff Notice
+                <span className="uiverse-pill-icon"><Mail className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Send Notice</span>
               </button>
               <button
+                type="button"
+                title="Deselect All"
+                aria-label="Deselect All"
                 onClick={() => setSelectedEmployees([])}
-                className="px-2 py-1 text-xs font-medium text-slate-500 hover:text-slate-800"
+                className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
               >
-                Deselect
+                <span className="uiverse-pill-icon"><RotateCcw className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Deselect</span>
               </button>
             </div>
           </div>
@@ -794,58 +809,72 @@ export const StaffDirectoryView: React.FC = () => {
                           <Link
                             href={`/staff/${emp.id}`}
                             title="View Full Profile"
-                            className="p-1.5 rounded-lg bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/25 transition-colors"
+                            aria-label="View Full Profile"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 dark:bg-blue-500/15 text-blue-600 dark:text-blue-400 hover:bg-blue-100 dark:hover:bg-blue-500/25"
                           >
-                            <Eye className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Profile</span>
                           </Link>
                           <button
                             type="button"
                             onClick={() => openEditModal(emp)}
                             title="Edit Profile"
-                            className="p-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/25 transition-colors"
+                            aria-label="Edit Profile"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-500/25"
                           >
-                            <Pencil className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Edit</span>
                           </button>
                           <Link
                             href={`/staff/${emp.id}/id-card`}
                             title="Staff ID Card"
-                            className="p-1.5 rounded-lg bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 hover:bg-teal-100 dark:hover:bg-teal-500/25 transition-colors"
+                            aria-label="Staff ID Card"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-teal-50 dark:bg-teal-500/15 text-teal-600 dark:text-teal-400 hover:bg-teal-100 dark:hover:bg-teal-500/25"
                           >
-                            <IdCard className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><IdCard className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">ID Card</span>
                           </Link>
                           <Link
                             href={`/staff/timetable?teacher=${emp.id}`}
                             title="View Timetable"
-                            className="p-1.5 rounded-lg bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-500/25 transition-colors"
+                            aria-label="View Timetable"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-sky-50 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-500/25"
                           >
-                            <Calendar className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><Calendar className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Timetable</span>
                           </Link>
                           {emp.isActive ? (
                             <button
                               type="button"
                               onClick={() => setEmpToDisable(emp)}
                               title="Disable Account"
-                              className="p-1.5 rounded-lg bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-500/25 transition-colors"
+                              aria-label="Disable Account"
+                              className="uiverse-pill-btn uiverse-pill-sm bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 hover:bg-amber-100 dark:hover:bg-amber-500/25"
                             >
-                              <UserX className="h-3.5 w-3.5" />
+                              <span className="uiverse-pill-icon"><UserX className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">Disable</span>
                             </button>
                           ) : (
                             <button
                               type="button"
                               onClick={() => void handleToggleActive(emp, true)}
                               title="Enable Account"
-                              className="p-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/25 transition-colors"
+                              aria-label="Enable Account"
+                              className="uiverse-pill-btn uiverse-pill-sm bg-emerald-50 dark:bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-500/25"
                             >
-                              <RotateCcw className="h-3.5 w-3.5" />
+                              <span className="uiverse-pill-icon"><RotateCcw className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">Enable</span>
                             </button>
                           )}
                           <button
                             type="button"
                             onClick={() => setEmpToDelete(emp)}
                             title="Delete Permanently"
-                            className="p-1.5 rounded-lg bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25 transition-colors"
+                            aria-label="Delete Permanently"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-500/25"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
                           </button>
                         </div>
                       </td>

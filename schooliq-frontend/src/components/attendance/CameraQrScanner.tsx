@@ -1,18 +1,24 @@
 "use client";
 
 import React, { useEffect, useId, useRef, useState } from "react";
-import { Camera, CameraOff, RefreshCw } from "lucide-react";
+import { Camera, CameraOff, RefreshCw, X } from "lucide-react";
 
 interface CameraQrScannerProps {
   onScan: (decodedText: string) => void;
   cooldownMs?: number;
   label?: string;
+  autoStart?: boolean;
+  compactPhoneFrame?: boolean;
+  onClose?: () => void;
 }
 
 export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
   onScan,
   cooldownMs = 15000,
   label = "Camera QR Scanner",
+  autoStart = false,
+  compactPhoneFrame = false,
+  onClose,
 }) => {
   const rawId = useId().replace(/:/g, "");
   const containerId = `qr-cam-${rawId}`;
@@ -53,7 +59,7 @@ export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
 
       await scanner.start(
         { facingMode: mode },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
+        { fps: 10, qrbox: compactPhoneFrame ? { width: 170, height: 170 } : { width: 220, height: 220 } },
         (decodedText: string) => {
           const clean = decodedText.trim();
           if (!clean) return;
@@ -82,10 +88,25 @@ export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
   };
 
   useEffect(() => {
+    let active = true;
+    if (autoStart) {
+      const timer = setTimeout(() => {
+        if (active) {
+          void startScanner("environment");
+        }
+      }, 60);
+      return () => {
+        active = false;
+        clearTimeout(timer);
+        void stopScanner();
+      };
+    }
     return () => {
+      active = false;
       void stopScanner();
     };
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoStart]);
 
   const handleToggleCamera = () => {
     if (isRunning) {
@@ -103,6 +124,83 @@ export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
     }
   };
 
+  if (compactPhoneFrame) {
+    return (
+      <div className="relative mx-auto w-full max-w-[248px] rounded-[26px] border-[3px] border-[#06345C] bg-[#04182D] p-2 shadow-xl">
+        {/* Top Phone Speaker Notch & Live Badge */}
+        <div className="mb-1.5 flex items-center justify-between px-1.5">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-300">
+            <span className={`h-2 w-2 rounded-full ${isRunning ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
+            {isRunning ? "LIVE CAM" : errorMsg ? "CAM ERROR" : "STARTING..."}
+          </span>
+          <span className="h-1.5 w-10 rounded-full bg-slate-700" />
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={handleSwitchFacing}
+              title="Switch Front / Back Camera"
+              aria-label="Switch Camera"
+              className="uiverse-pill-btn uiverse-pill-sm bg-white/15 hover:bg-white/25 text-white"
+            >
+              <span className="uiverse-pill-icon"><RefreshCw className="h-3 w-3" /></span>
+              <span className="uiverse-pill-label">{facingMode === "environment" ? "Back" : "Front"}</span>
+            </button>
+            {onClose && (
+              <button
+                type="button"
+                onClick={() => {
+                  void stopScanner();
+                  onClose();
+                }}
+                title="Close Camera"
+                aria-label="Close Camera"
+                className="uiverse-pill-btn uiverse-pill-sm bg-rose-500/85 hover:bg-rose-600 text-white"
+              >
+                <span className="uiverse-pill-icon"><X className="h-3 w-3" /></span>
+                <span className="uiverse-pill-label">Close</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Phone Screen Viewport */}
+        <div className="relative h-[212px] w-full overflow-hidden rounded-[16px] bg-slate-950">
+          <div id={containerId} className="compact-qr-viewport h-full w-full" />
+
+          {/* Aiming Brackets & Laser Sweep Overlay */}
+          {isRunning && !errorMsg && (
+            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
+              <div className="relative h-36 w-36">
+                <span className="absolute top-0 left-0 h-5 w-5 border-t-[3px] border-l-[3px] border-emerald-400 rounded-tl-md" />
+                <span className="absolute top-0 right-0 h-5 w-5 border-t-[3px] border-r-[3px] border-emerald-400 rounded-tr-md" />
+                <span className="absolute bottom-0 left-0 h-5 w-5 border-b-[3px] border-l-[3px] border-emerald-400 rounded-bl-md" />
+                <span className="absolute bottom-0 right-0 h-5 w-5 border-b-[3px] border-r-[3px] border-emerald-400 rounded-br-md" />
+                <div className="qr-laser-line absolute left-1 right-1 h-0.5 bg-gradient-to-r from-transparent via-emerald-400 to-transparent shadow-[0_0_8px_#34d399]" />
+              </div>
+            </div>
+          )}
+
+          {errorMsg && (
+            <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-slate-950/95 p-3 text-center">
+              <CameraOff className="h-7 w-7 text-rose-400" />
+              <p className="text-[11px] font-semibold text-rose-200 leading-snug">{errorMsg}</p>
+              <button
+                type="button"
+                onClick={() => void startScanner(facingMode)}
+                title="Retry Camera"
+                aria-label="Retry Camera"
+                className="uiverse-pill-btn uiverse-pill-sm bg-teal-600 text-white"
+              >
+                <span className="uiverse-pill-icon"><RefreshCw className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Retry Cam</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 p-3 space-y-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -117,31 +215,27 @@ export const CameraQrScanner: React.FC<CameraQrScannerProps> = ({
             type="button"
             onClick={handleSwitchFacing}
             title="Switch Front / Back Camera"
-            className="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-[11px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+            aria-label="Switch Front / Back Camera"
+            className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100"
           >
-            <RefreshCw className="h-3 w-3" />
-            <span>{facingMode === "environment" ? "Back Cam" : "Front Cam"}</span>
+            <span className="uiverse-pill-icon"><RefreshCw className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">{facingMode === "environment" ? "Back Cam" : "Front Cam"}</span>
           </button>
           <button
             type="button"
             onClick={handleToggleCamera}
-            className={`cursor-pointer inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-[11px] font-bold text-white ${
+            title={isRunning ? "Stop Camera" : "Start Camera"}
+            aria-label={isRunning ? "Stop Camera" : "Start Camera"}
+            className={`uiverse-pill-btn uiverse-pill-sm text-white ${
               isRunning
                 ? "bg-rose-600 hover:bg-rose-700"
                 : "bg-teal-600 hover:bg-teal-700"
             }`}
           >
-            {isRunning ? (
-              <>
-                <CameraOff className="h-3.5 w-3.5" />
-                <span>Stop Camera</span>
-              </>
-            ) : (
-              <>
-                <Camera className="h-3.5 w-3.5" />
-                <span>Start Camera</span>
-              </>
-            )}
+            <span className="uiverse-pill-icon">
+              {isRunning ? <CameraOff className="h-3.5 w-3.5" /> : <Camera className="h-3.5 w-3.5" />}
+            </span>
+            <span className="uiverse-pill-label">{isRunning ? "Stop Camera" : "Start Camera"}</span>
           </button>
         </div>
       </div>

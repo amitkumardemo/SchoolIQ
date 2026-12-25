@@ -47,12 +47,21 @@ export interface SchoolStudentDto {
   name: string;
   gender: string;
   dateOfBirth: string;
+  admissionDate?: string | null;
   bloodGroup?: string | null;
+  aadhaarNo?: string | null;
+  penNo?: string | null;
+  category?: string | null;
+  rteType?: string | null;
   photoUrl?: string | null;
   qrTokenIssued: boolean;
   status: string;
+  sectionId?: string;
   className: string;
+  numericGrade?: number | null;
   sectionName: string;
+  fatherName?: string;
+  motherName?: string;
   guardianName: string;
   guardianPhone: string;
   guardianEmail?: string | null;
@@ -1150,21 +1159,46 @@ export interface BulkImportStudentRowPayload {
   fatherName?: string;
   motherName?: string;
   guardianMobile?: string;
+  fatherPhone?: string;
+  motherPhone?: string;
   guardianEmail?: string;
+  fatherEmail?: string;
+  motherEmail?: string;
   admissionNo?: string;
   rollNo?: string;
   gender?: string;
   dateOfBirth?: string;
+  admissionDate?: string;
+  measurementDate?: string;
   houseName?: string;
   category?: string;
+  caste?: string;
+  religion?: string;
+  bloodGroup?: string;
+  aadhaarNo?: string;
+  penNo?: string;
+  weightKg?: string;
+  heightCm?: string;
+  routeList?: string;
+  pickupPoint?: string;
+  address?: string;
+  discountAmt?: string;
+  rteStatus?: string;
 }
 
 export interface BulkImportStudentsResponse {
   success: boolean;
   importedCount: number;
+  updatedCount?: number;
   skippedCount: number;
   assignedToExamCount: number;
   examTitle: string | null;
+  syncedClasses?: Array<{
+    classId: string;
+    className: string;
+    sectionId: string;
+    sectionName: string;
+  }>;
   importedStudents: Array<{
     id: string;
     admissionNo: string;
@@ -1189,6 +1223,7 @@ export async function apiBulkImportSchoolStudents(payload: {
   defaultExternalSchoolName?: string;
   assignToExamId?: string;
   distributePaperSets?: boolean;
+  updateExisting?: boolean;
   sourceLabel?: string;
 }): Promise<BulkImportStudentsResponse> {
   try {

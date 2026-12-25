@@ -23,6 +23,7 @@ import {
 import { setActiveAuthSession } from "@/services/masterAdminStore";
 import { AuthSession } from "@/types/masterAdmin";
 import { RoboticsBackdrop } from "./RoboticsBackdrop";
+import { LoginMascot3D, type LoginMascotMood } from "./LoginMascot3D";
 import { SpeederAuthLoader } from "@/components/ui/SpeederAuthLoader";
 
 export const MasterAdminLoginView: React.FC = () => {
@@ -35,6 +36,19 @@ export const MasterAdminLoginView: React.FC = () => {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+  const [focusedField, setFocusedField] = useState<"email" | "password" | null>(null);
+
+  const mascotMood: LoginMascotMood = isLoading
+    ? "loading"
+    : errorMsg
+      ? "error"
+      : successMsg
+        ? "success"
+        : focusedField === "password"
+          ? "password"
+          : focusedField === "email"
+            ? "typing"
+            : "idle";
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -113,11 +127,11 @@ export const MasterAdminLoginView: React.FC = () => {
           {/* Top White Curved Header Area */}
           <div className="relative bg-white pt-9 pb-4 px-6 sm:px-10 text-center z-10">
             <div className="flex justify-center mb-3.5">
-              <div className="w-28 h-24 sm:w-32 sm:h-24 flex items-center justify-center">
+              <div className="w-48 h-14 sm:w-56 sm:h-16 flex items-center justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/anvayrobo-logo.png"
-                  alt="ANVAYROBO Logo"
+                  src="/schooliq-logo.png"
+                  alt="SchoolIQ Logo"
                   className="max-h-full max-w-full object-contain"
                 />
               </div>
@@ -129,11 +143,11 @@ export const MasterAdminLoginView: React.FC = () => {
             </div>
 
             <h1 className="text-2xl sm:text-[26px] font-extrabold tracking-tight text-[#064579] leading-snug">
-              ANVAYROBO Super Admin
+              AnvayRobo IT Solutions Private Limited
             </h1>
 
             <p className="mt-1 text-xs font-semibold text-slate-500">
-              Platform Control Plane • School Onboarding &amp; Governance
+              SchoolIQ Super Admin &bull; Platform Control Plane &amp; Governance
             </p>
           </div>
 
@@ -160,35 +174,41 @@ export const MasterAdminLoginView: React.FC = () => {
             <div className="absolute -left-16 bottom-6 w-56 h-56 rounded-full border-[22px] border-white/[0.05] pointer-events-none" />
             <div className="absolute right-8 -bottom-16 w-48 h-48 rounded-full border-[18px] border-white/[0.05] pointer-events-none" />
 
-            {/* Center Control Info Block */}
-            <div className="relative z-10 flex-1 flex flex-col items-center justify-center text-center pt-6 pb-4">
-              <div className="inline-flex items-center justify-center px-6 py-1.5 rounded-full bg-white text-[#044982] text-xs font-extrabold shadow-md mb-5">
-                Platform Command
+            {/* Center Control Info + Interactive 3D SchoolIQ Buddy */}
+            <div className="relative z-10 flex-1 flex flex-col lg:flex-row items-center justify-center gap-3 lg:gap-5 pt-5 pb-3 lg:pr-8">
+              <div className="hidden lg:flex items-center justify-center shrink-0">
+                <LoginMascot3D mood={mascotMood} className="w-[180px] h-[215px]" />
               </div>
 
-              <div className="space-y-2.5 text-xs text-white/95 font-medium">
-                <p className="flex items-center justify-center gap-2">
-                  <Cpu className="w-3.5 h-3.5 text-[#00CFE8]" />
-                  <span>Multi-Tenant Provisioning &amp; RBAC Engine</span>
-                </p>
-                <p className="flex items-center justify-center gap-2">
-                  <Phone className="w-3.5 h-3.5 text-[#00CFE8]" />
-                  <span>24/7 Infrastructure &amp; Security Ops Desk</span>
-                </p>
-                <p className="flex items-center justify-center gap-2">
-                  <Globe className="w-3.5 h-3.5 text-[#00CFE8]" />
-                  <span>schooliqcrm.anvayrobo.com</span>
-                </p>
-                <p className="flex items-center justify-center gap-2">
-                  <Mail className="w-3.5 h-3.5 text-[#00CFE8]" />
-                  <span className="font-mono">support@anvayrobo.com</span>
-                </p>
+              <div className="flex flex-col items-center lg:items-start text-center lg:text-left">
+                <div className="inline-flex items-center justify-center px-6 py-1.5 rounded-full bg-white text-[#044982] text-xs font-extrabold shadow-md mb-4">
+                  Platform Command
+                </div>
+
+                <div className="space-y-2.5 text-xs text-white/95 font-medium">
+                  <p className="flex items-center justify-center lg:justify-start gap-2">
+                    <Cpu className="w-3.5 h-3.5 text-[#00CFE8] shrink-0" />
+                    <span>Multi-Tenant Provisioning &amp; RBAC Engine</span>
+                  </p>
+                  <p className="flex items-center justify-center lg:justify-start gap-2">
+                    <Phone className="w-3.5 h-3.5 text-[#00CFE8] shrink-0" />
+                    <span>24/7 Infrastructure &amp; Security Ops Desk</span>
+                  </p>
+                  <p className="flex items-center justify-center lg:justify-start gap-2">
+                    <Globe className="w-3.5 h-3.5 text-[#00CFE8] shrink-0" />
+                    <span>schooliqcrm.anvayrobo.com</span>
+                  </p>
+                  <p className="flex items-center justify-center lg:justify-start gap-2">
+                    <Mail className="w-3.5 h-3.5 text-[#00CFE8] shrink-0" />
+                    <span className="font-mono">support@anvayrobo.com</span>
+                  </p>
+                </div>
               </div>
             </div>
 
             {/* Footer Copyright */}
             <div className="relative z-10 text-center text-[11px] text-white/75 font-medium pt-2">
-              Powered by <strong className="text-white">SchoolIQ</strong> &bull; Copyright &copy; {new Date().getFullYear()} ANVAYROBO Technologies Pvt. Ltd.
+              Powered by <strong className="text-white">SchoolIQ</strong> &bull; Copyright &copy; {new Date().getFullYear()} AnvayRobo IT Solutions Private Limited.
             </div>
           </div>
         </div>
@@ -201,12 +221,12 @@ export const MasterAdminLoginView: React.FC = () => {
             
             {/* Floating Top Circular Badge with Company Logo */}
             <div className="absolute -top-10 left-1/2 -translate-x-1/2">
-              <div className="w-20 h-20 rounded-full bg-white shadow-[0_10px_25px_rgba(4,91,158,0.2)] border-2 border-sky-200 flex items-center justify-center p-2 overflow-hidden">
+              <div className="w-20 h-20 rounded-full bg-white shadow-[0_10px_25px_rgba(4,91,158,0.2)] border-2 border-sky-200 flex items-center justify-center p-2.5 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/anvayrobo-logo.png"
-                  alt="ANVAYROBO Company Logo"
-                  className="max-w-full max-h-full object-contain scale-110"
+                  src="/schooliq-icon.png"
+                  alt="SchoolIQ Icon"
+                  className="max-w-full max-h-full object-contain"
                 />
               </div>
             </div>
@@ -239,6 +259,8 @@ export const MasterAdminLoginView: React.FC = () => {
                     required
                     autoComplete="email"
                     value={email}
+                    onFocus={() => setFocusedField("email")}
+                    onBlur={() => setFocusedField((f) => (f === "email" ? null : f))}
                     onChange={(e) => {
                       setEmail(e.target.value);
                       setErrorMsg("");
@@ -261,6 +283,8 @@ export const MasterAdminLoginView: React.FC = () => {
                     required
                     autoComplete="current-password"
                     value={password}
+                    onFocus={() => setFocusedField("password")}
+                    onBlur={() => setFocusedField((f) => (f === "password" ? null : f))}
                     onChange={(e) => {
                       setPassword(e.target.value);
                       setErrorMsg("");

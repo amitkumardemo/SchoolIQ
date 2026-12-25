@@ -8,9 +8,16 @@ import { DashboardHeader } from "@/components/dashboard/DashboardHeader";
 import { MetricCard } from "@/components/dashboard/MetricCard";
 import { AdmissionEnquiryChart } from "@/components/dashboard/AdmissionEnquiryChart";
 import { FeeCollectionChart } from "@/components/dashboard/FeeCollectionChart";
-import { QuickActions } from "@/components/dashboard/QuickActions";
+import {
+  SmartShortcutsCard,
+  DashboardGatePassSummary,
+  DashboardAttendancePulse,
+  DashboardPendingApprovals,
+  DashboardExamPulse,
+} from "@/components/dashboard/SmartShortcutsCard";
+import { GatePassMonitorCard } from "@/components/dashboard/GatePassMonitorCard";
+import { AttendancePulseCard } from "@/components/dashboard/AttendancePulseCard";
 import { BusTrackingCard } from "@/components/dashboard/BusTrackingCard";
-import { UpcomingPTMCard } from "@/components/dashboard/UpcomingPTMCard";
 import { RecentActivitiesCard } from "@/components/dashboard/RecentActivitiesCard";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
@@ -18,9 +25,7 @@ import {
   AdmissionDataPoint,
   FeeCollectionDataPoint,
   BusTrackingItem,
-  UpcomingPTMItem,
   RecentActivityItem,
-  QuickActionItem,
 } from "@/types/dashboard";
 import { getActiveAuthSession } from "@/services/masterAdminStore";
 import { getRolePolicy, normalizeRole } from "@/lib/rbac";
@@ -39,51 +44,15 @@ interface SchoolDashboardOverviewResponse {
     pendingDuesInr: number | null;
     hasFinanceLedger: boolean;
   };
+  gatePassSummary?: DashboardGatePassSummary;
+  attendancePulse?: DashboardAttendancePulse;
+  pendingApprovals?: DashboardPendingApprovals;
+  examPulse?: DashboardExamPulse;
   admissionTrend: AdmissionDataPoint[];
   feeCollectionData: FeeCollectionDataPoint[];
   busFleet: BusTrackingItem[];
-  upcomingPtms: UpcomingPTMItem[];
   recentActivities: RecentActivityItem[];
 }
-
-const TENANT_QUICK_ACTIONS: (QuickActionItem & { requiredModule?: string })[] = [
-  {
-    id: "qa-enquiry",
-    title: "New Enquiry",
-    description: "Capture admission enquiry",
-    iconName: "UserPlus",
-    color: "#00BFA6",
-    actionKey: "new-enquiry",
-    requiredModule: "admissions",
-  },
-  {
-    id: "qa-student",
-    title: "Add Student",
-    description: "Register student & enroll",
-    iconName: "GraduationCap",
-    color: "#2563EB",
-    actionKey: "add-student",
-    requiredModule: "sis",
-  },
-  {
-    id: "qa-attendance",
-    title: "Record Attendance",
-    description: "Mark daily class attendance",
-    iconName: "ClipboardCheck",
-    color: "#9333EA",
-    actionKey: "record-attendance",
-    requiredModule: "attendance",
-  },
-  {
-    id: "qa-ptm",
-    title: "Schedule PTM",
-    description: "Configure conference slots",
-    iconName: "Calendar",
-    color: "#D97706",
-    actionKey: "schedule-ptm",
-    requiredModule: "academics",
-  },
-];
 
 export const PrincipalDashboardView: React.FC = () => {
   const [overview, setOverview] =
@@ -268,18 +237,22 @@ export const PrincipalDashboardView: React.FC = () => {
   const visibleKpiCards = kpiCards.filter((c) =>
     rolePolicy.visibleKpiIds.includes(c.id)
   );
-  const visibleActions = TENANT_QUICK_ACTIONS.filter(
-    (a) =>
-      rolePolicy.visibleQuickActions.includes(a.actionKey) &&
-      (!a.requiredModule || enabledModules.includes(a.requiredModule))
-  );
 
   const canShowAdmissions =
     rolePolicy.canViewAdmissions && enabledModules.includes("admissions");
   const canShowFinance =
     rolePolicy.canViewFinance && enabledModules.includes("finance");
   const canShowTransport =
-    rolePolicy.canViewTransport && enabledModules.includes("transport");
+    rolePolicy.canViewTransport &&
+    enabledModules.includes("transport") &&
+    (overview?.busFleet?.length ?? 0) > 0;
+
+  const shortcutColSpan =
+    canShowAdmissions && canShowFinance
+      ? "lg:col-span-3"
+      : canShowAdmissions || canShowFinance
+        ? "lg:col-span-7"
+        : "lg:col-span-12";
 
   return (
     <DashboardLayout>
@@ -403,7 +376,7 @@ export const PrincipalDashboardView: React.FC = () => {
               </div>
             </section>
 
-            {/* Row 1: Charts & Quick Actions */}
+            {/* Row 1: Charts & Actions */}
             <section
               aria-label="Overview Charts and Actions"
               className="grid grid-cols-1 lg:grid-cols-12 gap-4"
@@ -420,26 +393,32 @@ export const PrincipalDashboardView: React.FC = () => {
                 </div>
               )}
 
-              {visibleActions.length > 0 && (
-                <div className="lg:col-span-3 flex flex-col">
-                  <QuickActions actions={visibleActions} />
-                </div>
-              )}
+              <div className={`${shortcutColSpan} flex flex-col`}>
+                <SmartShortcutsCard
+                  gatePassSummary={overview?.gatePassSummary}
+                  attendancePulse={overview?.attendancePulse}
+                  examPulse={overview?.examPulse}
+                  enabledModules={enabledModules}
+                  canViewFinance={rolePolicy.canViewFinance}
+                />
+              </div>
             </section>
 
-            {/* Row 2: Live Operations & Audit Activities */}
+            {/* Row 2: Live Gate Pass Monitor, Attendance Pulse & Activity Feed */}
             <section
-              aria-label="Live Operations, Conferences and Activity Feed"
+              aria-label="Live Gate Pass, Attendance Pulse and Activity Feed"
               className="grid grid-cols-1 lg:grid-cols-12 gap-4"
             >
-              {canShowTransport && (
-                <div className="lg:col-span-5 flex flex-col">
-                  <BusTrackingCard buses={overview?.busFleet || []} />
-                </div>
-              )}
+              <div className="lg:col-span-5 flex flex-col">
+                <GatePassMonitorCard summary={overview?.gatePassSummary} />
+              </div>
 
               <div className="lg:col-span-4 flex flex-col">
-                <UpcomingPTMCard ptms={overview?.upcomingPtms || []} />
+                <AttendancePulseCard
+                  attendancePulse={overview?.attendancePulse}
+                  pendingApprovals={overview?.pendingApprovals}
+                  examPulse={overview?.examPulse}
+                />
               </div>
 
               <div className="lg:col-span-3 flex flex-col">
@@ -448,6 +427,12 @@ export const PrincipalDashboardView: React.FC = () => {
                 />
               </div>
             </section>
+
+            {canShowTransport && (
+              <section aria-label="Live Bus Fleet">
+                <BusTrackingCard buses={overview?.busFleet || []} />
+              </section>
+            )}
           </>
         )}
       </div>

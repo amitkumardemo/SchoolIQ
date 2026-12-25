@@ -260,11 +260,13 @@ export default function ExamBrandingSettingsView() {
               {olympiadLogoUrl && (
                 <button
                   type="button"
+                  title="Remove Olympiad Logo"
+                  aria-label="Remove Olympiad Logo"
                   onClick={() => setOlympiadLogoUrl(null)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
+                  className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 text-red-600 hover:bg-red-50"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Remove
+                  <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                  <span className="uiverse-pill-label">Remove</span>
                 </button>
               )}
             </div>
@@ -319,11 +321,13 @@ export default function ExamBrandingSettingsView() {
               {coordinatorSignatureUrl && (
                 <button
                   type="button"
+                  title="Remove Signature"
+                  aria-label="Remove Signature"
                   onClick={() => setCoordinatorSignatureUrl(null)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
+                  className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 text-red-600 hover:bg-red-50"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
-                  Remove
+                  <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                  <span className="uiverse-pill-label">Remove</span>
                 </button>
               )}
             </div>
@@ -361,11 +365,15 @@ export default function ExamBrandingSettingsView() {
         <div className="flex justify-end">
           <button
             type="submit"
+            title="Save Exam Branding"
+            aria-label="Save Exam Branding"
             disabled={saving}
-            className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-blue-700 disabled:opacity-50"
+            className="uiverse-pill-btn bg-blue-600 text-white shadow-sm hover:bg-blue-700"
           >
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-            Save Exam Branding
+            <span className="uiverse-pill-icon">
+              {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+            </span>
+            <span className="uiverse-pill-label">Save Branding</span>
           </button>
         </div>
       </form>

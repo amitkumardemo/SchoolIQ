@@ -20,7 +20,6 @@ import {
   X,
   WifiOff,
   ChevronRight,
-  ArrowLeft,
   Info,
   Printer,
 } from "lucide-react";
@@ -263,24 +262,50 @@ export const GuardQrScanView: React.FC = () => {
 
         {/* 3-Column Guard Portal */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-          {/* LEFT: Scan QR Code */}
+          {/* LEFT: Scan QR Code (Inline Phone-Frame Viewfinder — No Fullscreen Overlay) */}
           <div className="lg:col-span-4 rounded-2xl bg-white border border-[#D5E2F5] shadow-sm overflow-hidden flex flex-col">
-            <div className="bg-[#06345C] text-white px-4 py-2.5 font-extrabold text-sm flex items-center gap-2">
-              <Camera className="h-4 w-4 text-sky-200" />
-              <span>Scan QR Code</span>
+            <div className="bg-[#06345C] text-white px-4 py-2.5 font-extrabold text-sm flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2">
+                <Camera className="h-4 w-4 text-sky-200" />
+                <span>Scan QR Code</span>
+              </span>
+              <span className="rounded-full bg-white/15 px-2 py-0.5 text-[10px] font-bold text-sky-100">
+                {scannerOpen ? "Phone View ON" : "Inline Scanner"}
+              </span>
             </div>
-            <div className="p-5 flex-1 flex flex-col items-center justify-between text-center space-y-4">
-              <button
-                type="button"
-                onClick={() => setScannerOpen(true)}
-                className="cursor-pointer mt-2 h-48 w-48 rounded-full bg-gradient-to-br from-[#0878D1] to-[#06345C] text-white shadow-xl ring-[10px] ring-[#EAF2FF] flex flex-col items-center justify-center transition-transform hover:scale-105 active:scale-95"
-              >
-                <QrCode className="h-14 w-14 mb-1.5 text-sky-100" />
-                <span className="text-lg font-extrabold tracking-wide">Tap to Scan</span>
-                <span className="text-[10.5px] text-sky-100 px-5 mt-0.5">
-                  Open Camera &amp; Scan Gate Pass QR
-                </span>
-              </button>
+            <div className="p-4 flex-1 flex flex-col items-center justify-between text-center space-y-3">
+              {scannerOpen ? (
+                <CameraQrScanner
+                  compactPhoneFrame
+                  autoStart
+                  cooldownMs={3500}
+                  onClose={() => setScannerOpen(false)}
+                  onScan={(code) => void handleVerifyCode(code)}
+                />
+              ) : (
+                <div className="mx-auto w-full max-w-[248px] rounded-[26px] border-[3px] border-[#06345C] bg-gradient-to-b from-[#F4F8FF] to-[#EAF2FF] p-2.5 shadow-md">
+                  <div className="mb-2 flex items-center justify-between px-1">
+                    <span className="text-[9.5px] font-extrabold text-[#06345C]">
+                      {guard.gateName}
+                    </span>
+                    <span className="h-1.5 w-10 rounded-full bg-[#06345C]/25" />
+                    <span className="text-[9.5px] font-bold text-[#13A34A]">READY</span>
+                  </div>
+                  <div className="flex h-[206px] items-center justify-center rounded-[16px] bg-white/85 border border-[#D5E2F5]">
+                    <button
+                      type="button"
+                      onClick={() => setScannerOpen(true)}
+                      className="cursor-pointer h-40 w-40 rounded-full bg-gradient-to-br from-[#0878D1] to-[#06345C] text-white shadow-xl ring-[8px] ring-[#EAF2FF] flex flex-col items-center justify-center transition-transform hover:scale-105 active:scale-95"
+                    >
+                      <QrCode className="h-12 w-12 mb-1 text-sky-100" />
+                      <span className="text-base font-extrabold tracking-wide">Tap to Scan</span>
+                      <span className="text-[9.5px] text-sky-100 px-4 mt-0.5 leading-tight">
+                        Open Live Camera Inside Frame
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
 
               <div className="w-full space-y-2">
                 <div className="flex gap-1.5">
@@ -293,11 +318,14 @@ export const GuardQrScanView: React.FC = () => {
                   />
                   <button
                     type="button"
+                    title="Verify Pass ID"
+                    aria-label="Verify Pass ID"
                     disabled={verifying || !manualCode.trim()}
                     onClick={() => void handleVerifyCode(manualCode)}
-                    className="cursor-pointer px-3.5 h-9 rounded-lg bg-[#06345C] text-white font-bold disabled:opacity-40"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-[#06345C] text-white"
                   >
-                    Verify
+                    <span className="uiverse-pill-icon"><ShieldCheck className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Verify</span>
                   </button>
                 </div>
 
@@ -355,14 +383,17 @@ export const GuardQrScanView: React.FC = () => {
                   </div>
                   <button
                     type="button"
+                    title="Scan Next Pass"
+                    aria-label="Scan Next Pass"
                     onClick={() => {
                       setExitRecordedTx(null);
                       setVerification(null);
                       setManualCode("");
                     }}
-                    className="cursor-pointer mt-2 px-5 py-2 rounded-xl bg-[#13A34A] text-white font-bold"
+                    className="uiverse-pill-btn uiverse-pill-sm mt-2 bg-[#13A34A] text-white"
                   >
-                    Scan Next Pass
+                    <span className="uiverse-pill-icon"><QrCode className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Scan Next Pass</span>
                   </button>
                 </div>
               ) : !verification ? (
@@ -423,19 +454,23 @@ export const GuardQrScanView: React.FC = () => {
 
                   <button
                     type="button"
+                    title="Allow Exit"
+                    aria-label="Allow Exit"
                     onClick={() => setConfirmExitOpen(true)}
-                    className="cursor-pointer w-full py-3 rounded-xl bg-[#13A34A] hover:bg-emerald-700 text-white font-extrabold text-sm shadow-md flex items-center justify-center gap-2"
+                    className="uiverse-pill-btn bg-[#13A34A] hover:bg-emerald-700 text-white shadow-md mx-auto"
                   >
-                    <LogOut className="h-4 w-4" />
-                    <span>Allow Exit</span>
+                    <span className="uiverse-pill-icon"><LogOut className="h-4 w-4" /></span>
+                    <span className="uiverse-pill-label">Allow Exit</span>
                   </button>
 
                   <Link
                     href="/gatepass"
-                    className="w-full py-2 rounded-xl border border-[#D5E2F5] bg-white text-[#06345C] font-bold flex items-center justify-center gap-1.5"
+                    title="Print / View Gate Pass"
+                    aria-label="Print / View Gate Pass"
+                    className="uiverse-pill-btn uiverse-pill-sm border border-[#D5E2F5] bg-white text-[#06345C] mx-auto"
                   >
-                    <Printer className="h-3.5 w-3.5" />
-                    <span>Print / View Gate Pass</span>
+                    <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Print / View Pass</span>
                   </Link>
                 </div>
               ) : (
@@ -561,25 +596,57 @@ export const GuardQrScanView: React.FC = () => {
           </div>
         </div>
 
-        {/* Two Large Shortcut Cards */}
-        <button
-          type="button"
-          onClick={() => setScannerOpen(true)}
-          className="cursor-pointer w-full rounded-2xl bg-white border border-[#D5E2F5] p-4 flex items-center justify-between shadow-sm"
-        >
-          <div className="flex items-center gap-3 text-left">
-            <div className="h-12 w-12 rounded-2xl bg-[#0878D1] text-white flex items-center justify-center shrink-0">
-              <QrCode className="h-6 w-6" />
-            </div>
-            <div>
-              <div className="text-sm font-extrabold text-[#101B36]">Guard QR Scan</div>
-              <div className="text-[11px] text-[#52627A]">
-                Scan Gate Pass QR Code to Verify &amp; Allow Exit
-              </div>
+        {/* Inline Phone-Frame Scanner on Mobile (no fullscreen jump) */}
+        {scannerOpen ? (
+          <div className="rounded-2xl bg-white border border-[#D5E2F5] p-3.5 space-y-3 shadow-sm">
+            <CameraQrScanner
+              compactPhoneFrame
+              autoStart
+              cooldownMs={3500}
+              onClose={() => setScannerOpen(false)}
+              onScan={(code) => void handleVerifyCode(code)}
+            />
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={manualCode}
+                onChange={(e) => setManualCode(e.target.value)}
+                placeholder="Or enter Pass ID (GP-2026-...)"
+                className="flex-1 h-9 px-3 rounded-lg border border-[#D5E2F5] bg-white outline-none"
+              />
+              <button
+                type="button"
+                title="Verify Pass ID"
+                aria-label="Verify Pass ID"
+                disabled={verifying || !manualCode.trim()}
+                onClick={() => void handleVerifyCode(manualCode)}
+                className="uiverse-pill-btn uiverse-pill-sm bg-[#06345C] text-white"
+              >
+                <span className="uiverse-pill-icon"><ShieldCheck className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Verify</span>
+              </button>
             </div>
           </div>
-          <ChevronRight className="h-5 w-5 text-[#06345C]" />
-        </button>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setScannerOpen(true)}
+            className="cursor-pointer w-full rounded-2xl bg-white border border-[#D5E2F5] p-4 flex items-center justify-between shadow-sm"
+          >
+            <div className="flex items-center gap-3 text-left">
+              <div className="h-12 w-12 rounded-2xl bg-[#0878D1] text-white flex items-center justify-center shrink-0">
+                <QrCode className="h-6 w-6" />
+              </div>
+              <div>
+                <div className="text-sm font-extrabold text-[#101B36]">Guard QR Scan</div>
+                <div className="text-[11px] text-[#52627A]">
+                  Open Phone Viewfinder &amp; Scan Gate Pass QR
+                </div>
+              </div>
+            </div>
+            <ChevronRight className="h-5 w-5 text-[#06345C]" />
+          </button>
+        )}
 
         <Link
           href="/gatepass"
@@ -617,10 +684,13 @@ export const GuardQrScanView: React.FC = () => {
                 </div>
                 <button
                   type="button"
+                  title="Allow Exit"
+                  aria-label="Allow Exit"
                   onClick={() => setConfirmExitOpen(true)}
-                  className="cursor-pointer w-full py-2.5 rounded-xl bg-[#13A34A] text-white font-extrabold"
+                  className="uiverse-pill-btn bg-[#13A34A] text-white mx-auto"
                 >
-                  Allow Exit
+                  <span className="uiverse-pill-icon"><LogOut className="h-4 w-4" /></span>
+                  <span className="uiverse-pill-label">Allow Exit</span>
                 </button>
               </div>
             ) : (
@@ -655,39 +725,7 @@ export const GuardQrScanView: React.FC = () => {
         </div>
       </div>
 
-      {/* Fullscreen Navy Camera Scanner Modal (Exact Reference Image 4 - Screen 2) */}
-      {scannerOpen && (
-        <div className="fixed inset-0 z-50 bg-[#052B4D] text-white flex flex-col">
-          <div className="bg-[#06345C] px-4 py-3 flex items-center justify-between border-b border-white/10">
-            <button
-              type="button"
-              onClick={() => setScannerOpen(false)}
-              className="cursor-pointer flex items-center gap-2 font-extrabold text-sm"
-            >
-              <ArrowLeft className="h-5 w-5" />
-              <span>Guard QR Scan</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setScannerOpen(false)}
-              className="cursor-pointer p-1 rounded-lg bg-white/10"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-          <div className="flex-1 overflow-y-auto p-4 flex flex-col items-center justify-center max-w-md w-full mx-auto space-y-4">
-            <div className="text-center font-bold text-sm text-sky-100">
-              Scan the Gate Pass QR Code
-            </div>
-            <div className="w-full rounded-2xl bg-white text-[#101B36] p-3 shadow-2xl">
-              <CameraQrScanner
-                label="Tap to Scan or Allow Camera"
-                onScan={(code) => void handleVerifyCode(code)}
-              />
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Inline scanner renders inside card; Confirm Physical Exit Dialog below */}
 
       {/* Confirm Physical Exit Dialog */}
       {confirmExitOpen && verification?.pass && (
@@ -700,21 +738,29 @@ export const GuardQrScanView: React.FC = () => {
               {verification.pass.passNo}) is physically exiting through{" "}
               <strong>{guard.gateName}</strong>?
             </p>
-            <div className="flex gap-2">
+            <div className="flex justify-center gap-2">
               <button
                 type="button"
+                title="Cancel"
+                aria-label="Cancel"
                 onClick={() => setConfirmExitOpen(false)}
-                className="cursor-pointer flex-1 py-2.5 rounded-xl border border-[#D5E2F5] font-bold text-[#101B36]"
+                className="uiverse-pill-btn uiverse-pill-sm border border-[#D5E2F5] text-[#101B36]"
               >
-                Cancel
+                <span className="uiverse-pill-icon"><X className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Cancel</span>
               </button>
               <button
                 type="button"
+                title="Confirm Exit"
+                aria-label="Confirm Exit"
                 disabled={allowingExit}
                 onClick={() => void handleConfirmExit()}
-                className="cursor-pointer flex-1 py-2.5 rounded-xl bg-[#13A34A] text-white font-extrabold"
+                className="uiverse-pill-btn uiverse-pill-sm bg-[#13A34A] text-white"
               >
-                {allowingExit ? "Recording..." : "Confirm Exit"}
+                <span className="uiverse-pill-icon"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">
+                  {allowingExit ? "Recording..." : "Confirm Exit"}
+                </span>
               </button>
             </div>
           </div>

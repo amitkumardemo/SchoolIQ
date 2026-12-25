@@ -5,6 +5,7 @@ import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Clock,
   CheckCircle2,
+  XCircle,
   AlertTriangle,
   Plus,
   Calendar,
@@ -433,16 +434,24 @@ export const LeaveManagementView: React.FC = () => {
 
                         <div className="flex items-center gap-2 self-end md:self-center">
                           <button
+                            type="button"
+                            title="Reject Leave"
+                            aria-label="Reject Leave"
                             onClick={() => handleOpenReview(req, "Reject")}
-                            className="px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 text-xs font-bold transition-all"
+                            className="uiverse-pill-btn uiverse-pill-sm border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
                           >
-                            Reject
+                            <span className="uiverse-pill-icon"><XCircle className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Reject</span>
                           </button>
                           <button
+                            type="button"
+                            title="Approve Leave"
+                            aria-label="Approve Leave"
                             onClick={() => handleOpenReview(req, "Approve")}
-                            className="px-4 py-1.5 rounded-lg bg-emerald-600 text-white hover:bg-emerald-700 text-xs font-bold transition-all shadow-2xs"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 text-white hover:bg-emerald-700 shadow-2xs"
                           >
-                            Approve Leave
+                            <span className="uiverse-pill-icon"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Approve Leave</span>
                           </button>
                         </div>
                       </div>

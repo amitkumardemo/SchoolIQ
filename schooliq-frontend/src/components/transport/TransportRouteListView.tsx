@@ -164,31 +164,43 @@ export const TransportRouteListView: React.FC = () => {
           <div className="flex items-center gap-1.5">
             <button
               type="button"
+              title="Copy Table"
+              aria-label="Copy Table"
               onClick={() => void handleCopy()}
-              className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-slate-500 text-white font-bold text-[11px]"
+              className="uiverse-pill-btn uiverse-pill-sm bg-slate-600 hover:bg-slate-700 text-white"
             >
-              <Copy className="h-3 w-3" /> Copy
+              <span className="uiverse-pill-icon"><Copy className="h-3.5 w-3.5" /></span>
+              <span className="uiverse-pill-label">Copy</span>
             </button>
             <button
               type="button"
+              title="Export Excel"
+              aria-label="Export Excel"
               onClick={() => handleExport("xls")}
-              className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-emerald-600 text-white font-bold text-[11px]"
+              className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              <FileSpreadsheet className="h-3 w-3" /> Excel
+              <span className="uiverse-pill-icon"><FileSpreadsheet className="h-3.5 w-3.5" /></span>
+              <span className="uiverse-pill-label">Excel</span>
             </button>
             <button
               type="button"
+              title="Export CSV"
+              aria-label="Export CSV"
               onClick={() => handleExport("csv")}
-              className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-cyan-600 text-white font-bold text-[11px]"
+              className="uiverse-pill-btn uiverse-pill-sm bg-cyan-600 hover:bg-cyan-700 text-white"
             >
-              <Download className="h-3 w-3" /> CSV
+              <span className="uiverse-pill-icon"><Download className="h-3.5 w-3.5" /></span>
+              <span className="uiverse-pill-label">CSV</span>
             </button>
             <button
               type="button"
+              title="Print List"
+              aria-label="Print List"
               onClick={() => window.print()}
-              className="cursor-pointer inline-flex items-center gap-1 h-8 px-2.5 rounded-lg bg-amber-400 text-slate-900 font-bold text-[11px]"
+              className="uiverse-pill-btn uiverse-pill-sm bg-amber-400 hover:bg-amber-500 text-slate-900"
             >
-              <Printer className="h-3 w-3" /> Print
+              <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+              <span className="uiverse-pill-label">Print</span>
             </button>
           </div>
         </div>

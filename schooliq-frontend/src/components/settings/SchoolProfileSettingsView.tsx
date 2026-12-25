@@ -972,10 +972,13 @@ export default function SchoolProfileSettingsView() {
                       {logoUrl && (
                         <button
                           type="button"
+                          title="Remove Logo"
+                          aria-label="Remove Logo"
                           onClick={() => setLogoUrl(null)}
-                          className="rounded-lg border border-rose-200 dark:border-rose-500/30 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 dark:text-rose-400 cursor-pointer"
+                          className="uiverse-pill-btn uiverse-pill-sm border border-rose-200 dark:border-rose-500/30 text-rose-600 dark:text-rose-400"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Remove</span>
                         </button>
                       )}
                     </div>

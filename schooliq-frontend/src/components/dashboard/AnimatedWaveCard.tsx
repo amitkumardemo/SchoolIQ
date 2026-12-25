@@ -40,6 +40,7 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
           waveFill2: "rgba(96, 165, 250, 0.25)",
         };
       case "Total Teachers":
+      case "Total Faculty":
         return {
           iconBg: "bg-[#F0FDF9] dark:bg-teal-500/15",
           iconColor: "text-[#0D9488] dark:text-[#2DD4BF]",
@@ -48,6 +49,7 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
           waveFill2: "rgba(45, 212, 191, 0.25)",
         };
       case "New Enquiries":
+      case "Admission Enquiries":
         return {
           iconBg: "bg-[#EEF2FF] dark:bg-indigo-500/15",
           iconColor: "text-[#6366F1] dark:text-[#818CF8]",
@@ -159,9 +161,9 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
       >
         <div className="relative w-full h-full animate-wave-bob">
           {/* Wave Layer 1 (Back wave, subtle counter-drift) */}
-          <div className="absolute inset-0 w-[200%] animate-wave-back flex">
+          <div className="absolute top-0 left-0 h-full w-[200%] animate-wave-back flex">
             <svg
-              className="w-1/2 h-full shrink-0"
+              className="w-1/2 h-full shrink-0 block"
               viewBox="0 0 600 70"
               preserveAspectRatio="none"
               fill="none"
@@ -173,7 +175,7 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
               />
             </svg>
             <svg
-              className="w-1/2 h-full shrink-0"
+              className="w-1/2 h-full shrink-0 block"
               viewBox="0 0 600 70"
               preserveAspectRatio="none"
               fill="none"
@@ -187,9 +189,9 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
           </div>
 
           {/* Wave Layer 2 (Front wave, organic flow rising to right) */}
-          <div className="absolute inset-0 w-[200%] animate-wave-front flex">
+          <div className="absolute top-0 left-0 h-full w-[200%] animate-wave-front flex">
             <svg
-              className="w-1/2 h-full shrink-0"
+              className="w-1/2 h-full shrink-0 block"
               viewBox="0 0 600 70"
               preserveAspectRatio="none"
               fill="none"
@@ -201,7 +203,7 @@ export const AnimatedWaveCard: React.FC<AnimatedWaveCardProps> = ({
               />
             </svg>
             <svg
-              className="w-1/2 h-full shrink-0"
+              className="w-1/2 h-full shrink-0 block"
               viewBox="0 0 600 70"
               preserveAspectRatio="none"
               fill="none"

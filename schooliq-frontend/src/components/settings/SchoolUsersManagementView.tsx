@@ -286,11 +286,13 @@ export const SchoolUsersManagementView: React.FC = () => {
         </div>
         <button
           type="button"
+          title="Refresh Directory"
+          aria-label="Refresh Directory"
           onClick={() => void fetchUsers()}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer self-start"
+          className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 self-start"
         >
-          <RefreshCw className="h-3.5 w-3.5" />
-          <span>Refresh Directory</span>
+          <span className="uiverse-pill-icon"><RefreshCw className="h-3.5 w-3.5" /></span>
+          <span className="uiverse-pill-label">Refresh Directory</span>
         </button>
       </div>
 
@@ -316,6 +318,8 @@ export const SchoolUsersManagementView: React.FC = () => {
           </div>
           <button
             type="button"
+            title="Copy Staff Portal Link"
+            aria-label="Copy Staff Portal Link"
             onClick={() => {
               const url = `${getAppBaseUrl()}/portal/${encodeURIComponent(schoolCode)}`;
               navigator.clipboard.writeText(url);
@@ -323,10 +327,10 @@ export const SchoolUsersManagementView: React.FC = () => {
               setSuccessMsg(msg);
               toast({ title: msg, variant: "success" });
             }}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white border border-blue-200 text-xs font-bold text-blue-700 hover:bg-blue-50 cursor-pointer shrink-0 self-start sm:self-center"
+            className="uiverse-pill-btn uiverse-pill-sm bg-white border border-blue-200 text-blue-700 hover:bg-blue-50 shrink-0 self-start sm:self-center"
           >
-            <Copy className="h-3.5 w-3.5" />
-            <span>Copy Staff Portal Link</span>
+            <span className="uiverse-pill-icon"><Copy className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Copy Portal Link</span>
           </button>
         </div>
       )}
@@ -495,23 +499,26 @@ export const SchoolUsersManagementView: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-2.5 px-4 rounded-xl bg-[#081B4B] hover:bg-[#0f2766] text-white text-xs font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-          >
-            {submitting ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                <span>Provisioning...</span>
-              </>
-            ) : (
-              <>
-                <UserPlus className="h-4 w-4 text-[#00BFA6]" />
-                <span>Create School User</span>
-              </>
-            )}
-          </button>
+          <div className="flex justify-end">
+            <button
+              type="submit"
+              title="Create School User"
+              aria-label="Create School User"
+              disabled={submitting}
+              className="uiverse-pill-btn bg-[#081B4B] hover:bg-[#0f2766] text-white"
+            >
+              <span className="uiverse-pill-icon">
+                {submitting ? (
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                ) : (
+                  <UserPlus className="h-4 w-4 text-[#00BFA6]" />
+                )}
+              </span>
+              <span className="uiverse-pill-label">
+                {submitting ? "Provisioning..." : "Create User"}
+              </span>
+            </button>
+          </div>
         </form>
 
         {/* Staff Directory Table */}
@@ -597,16 +604,15 @@ export const SchoolUsersManagementView: React.FC = () => {
                       <td className="py-3 px-3">
                         <button
                           type="button"
+                          title={`Configure ${activeMods.length} Modules`}
+                          aria-label={`Configure ${activeMods.length} Modules`}
                           onClick={() => openModulesModal(u)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-[11px] font-semibold text-slate-700 cursor-pointer"
+                          className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-200 text-slate-700"
                         >
-                          <SlidersHorizontal className="h-3 w-3 text-blue-600" />
-                          <span>{activeMods.length} Modules</span>
-                          {isCustom && (
-                            <span className="px-1 rounded bg-blue-100 text-blue-700 text-[9px] font-bold">
-                              Custom
-                            </span>
-                          )}
+                          <span className="uiverse-pill-icon"><SlidersHorizontal className="h-3.5 w-3.5 text-blue-600" /></span>
+                          <span className="uiverse-pill-label">
+                            {activeMods.length} Modules{isCustom ? " (Custom)" : ""}
+                          </span>
                         </button>
                       </td>
                       <td className="py-3 px-3">
@@ -628,14 +634,21 @@ export const SchoolUsersManagementView: React.FC = () => {
                       <td className="py-3 pl-3 text-right">
                         <button
                           type="button"
+                          title={u.isActive ? "Deactivate User" : "Reactivate User"}
+                          aria-label={u.isActive ? "Deactivate User" : "Reactivate User"}
                           onClick={() => void handleToggleActive(u)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer border ${
+                          className={`uiverse-pill-btn uiverse-pill-sm border ${
                             u.isActive
                               ? "border-rose-200 text-rose-600 hover:bg-rose-50"
                               : "border-emerald-200 text-emerald-700 hover:bg-emerald-50"
                           }`}
                         >
-                          {u.isActive ? "Deactivate" : "Reactivate"}
+                          <span className="uiverse-pill-icon">
+                            {u.isActive ? <UserX className="h-3.5 w-3.5" /> : <UserCheck className="h-3.5 w-3.5" />}
+                          </span>
+                          <span className="uiverse-pill-label">
+                            {u.isActive ? "Deactivate" : "Reactivate"}
+                          </span>
                         </button>
                       </td>
                     </tr>
@@ -743,19 +756,30 @@ export const SchoolUsersManagementView: React.FC = () => {
             <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-slate-100 bg-slate-50/60">
               <button
                 type="button"
+                title="Cancel"
+                aria-label="Cancel"
                 onClick={() => setEditingModulesUser(null)}
-                className="px-3.5 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 cursor-pointer"
+                className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
               >
-                Cancel
+                <span className="uiverse-pill-icon"><X className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Cancel</span>
               </button>
               <button
                 type="button"
+                title="Save Module Access"
+                aria-label="Save Module Access"
                 disabled={savingModules || modalModules.length === 0}
                 onClick={() => void handleSaveUserModules()}
-                className="px-4 py-2 rounded-xl bg-[#081B4B] hover:bg-[#0f2766] text-white text-xs font-bold flex items-center gap-2 cursor-pointer disabled:opacity-50"
+                className="uiverse-pill-btn uiverse-pill-sm bg-[#081B4B] hover:bg-[#0f2766] text-white"
               >
-                {savingModules && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>Save Module Access</span>
+                <span className="uiverse-pill-icon">
+                  {savingModules ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                  )}
+                </span>
+                <span className="uiverse-pill-label">Save Access</span>
               </button>
             </div>
           </div>

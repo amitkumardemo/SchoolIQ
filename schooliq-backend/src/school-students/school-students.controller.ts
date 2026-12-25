@@ -111,6 +111,17 @@ export class SchoolStudentsController {
     );
   }
 
+  @Post('bulk-photos')
+  @Roles(...ADMISSIONS_ROLES)
+  async bulkPhotos(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    const tenantId = resolveSchoolTenantId(user, body?.tenantId);
+    return this.studentsService.bulkUpdateStudentPhotos(
+      tenantId,
+      body,
+      user.email || user.role || 'School Admin'
+    );
+  }
+
   @Post('promote')
   @Roles(...ADMISSIONS_ROLES)
   async promote(@CurrentUser() user: JwtPayload, @Body() body: any) {

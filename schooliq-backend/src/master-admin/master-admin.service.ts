@@ -1,16 +1,28 @@
+import crypto from 'node:crypto';
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
   Optional,
 } from '@nestjs/common';
 import type { RoleScope } from '@prisma/client';
+import { PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import bcrypt from 'bcryptjs';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { JwtPayload } from '../auth/jwt.util.js';
 import { PLATFORM_MODULE_CATALOG } from '../common/moduleCatalog.js';
 import { EmailNotificationService } from '../notifications/email-notification.service.js';
+import { MASTER_BIRTHDAY_CATALOG } from '../birthday/birthday-master-catalog.js';
+import {
+  ALL_BIRTHDAY_SUBMODULE_KEYS,
+  BIRTHDAY_SUBMODULES,
+} from '../birthday/birthday-access.util.js';
+import {
+  renderBirthdayCardPng,
+  resolveImageToDataUri,
+} from '../birthday/birthday-card-renderer.util.js';
 
 const PLAN_COLOR_MAP: Record<string, string> = {
   ENTERPRISE: '#8B5CF6',
@@ -587,6 +599,7 @@ export class MasterAdminService {
       role?: string;
       designation?: string;
       tenantId?: string | null;
+      allowedMasterModules?: string[];
     }
   ) {
     const cleanName = (body?.name || '').trim();
@@ -672,12 +685,20 @@ export class MasterAdminService {
             },
           });
 
+      const allowedMasterModules =
+        isInternal && Array.isArray(body?.allowedMasterModules)
+          ? body.allowedMasterModules.map((m) => String(m).trim()).filter(Boolean)
+          : [];
+
       const membership = await tx.tenantMembership.create({
         data: {
           userId: user.id,
           tenantId: targetTenantId || null,
           role: normalizedRole as RoleScope,
-          designation: body?.designation?.trim() || normalizedRole,
+          designation: body?.designation?.trim() || (isInternal ? 'Platform Employee' : normalizedRole),
+          ...(isInternal && allowedMasterModules.length > 0
+            ? { assignedScope: { allowedMasterModules } }
+            : {}),
           isActive: true,
         },
         include: {
@@ -977,6 +998,759 @@ export class MasterAdminService {
     return {
       success: true,
       run,
+    };
+  }
+
+  async getBirthdayReadiness() {
+    const envApitxtReady = Boolean((process.env.APITXT_API_KEY || '').trim());
+    const envApitxtSender = (process.env.APITXT_SENDER_ID || 'SCHLIQ').trim();
+    const envMetaReady = Boolean(
+      (process.env.WHATSAPP_CLOUD_API_TOKEN || '').trim() &&
+        (process.env.WHATSAPP_PHONE_NUMBER_ID || '').trim()
+    );
+    const r2Ready = Boolean(
+      (process.env.R2_ACCESS_KEY_ID || '').trim() &&
+        (process.env.R2_SECRET_ACCESS_KEY || '').trim()
+    );
+
+    const [tenants, allSettings] = await Promise.all([
+      this.prisma.tenant.findMany({
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          schoolCode: true,
+          name: true,
+          status: true,
+          subdomain: true,
+        },
+      }),
+      this.prisma.birthdayAutomationSettings.findMany({
+        select: {
+          tenantId: true,
+          isEnabled: true,
+          sendTime: true,
+          timezone: true,
+          deliveryChannel: true,
+          whatsappProvider: true,
+          whatsappPhoneNumberId: true,
+          whatsappTokenEncrypted: true,
+          whatsappTemplateName: true,
+          whatsappWebhookUrl: true,
+          smsProvider: true,
+          smsSenderId: true,
+          smsApiKeyEncrypted: true,
+          smsTemplateId: true,
+          publicMediaBaseUrl: true,
+          lockedFields: true,
+          updatedAt: true,
+        },
+      }),
+    ]);
+
+    const settingsByTenant = new Map(allSettings.map((s) => [s.tenantId, s]));
+
+    const schools = tenants.map((t) => {
+      const s = settingsByTenant.get(t.id);
+      const deliveryChannel = s?.deliveryChannel || 'WHATSAPP';
+      const whatsappProvider = s?.whatsappProvider || 'NONE';
+      const hasWaToken = Boolean(s?.whatsappTokenEncrypted || envMetaReady);
+      const whatsappReady =
+        whatsappProvider === 'META_CLOUD'
+          ? Boolean((s?.whatsappPhoneNumberId || envMetaReady) && hasWaToken && s?.whatsappTemplateName)
+          : whatsappProvider === 'CUSTOM_WEBHOOK'
+            ? Boolean(s?.whatsappWebhookUrl && hasWaToken)
+            : false;
+
+      const smsProvider = s?.smsProvider || 'APITXT';
+      const hasSmsKey = Boolean(s?.smsApiKeyEncrypted || envApitxtReady);
+      const smsTemplateSet = Boolean((s?.smsTemplateId || '').trim());
+      const smsSenderId = s?.smsSenderId || envApitxtSender;
+      const smsReady = smsProvider !== 'NONE' && hasSmsKey && smsTemplateSet && Boolean(smsSenderId);
+
+      const overallReady =
+        deliveryChannel === 'WHATSAPP'
+          ? whatsappReady
+          : deliveryChannel === 'SMS'
+            ? smsReady
+            : whatsappReady && smsReady;
+
+      return {
+        tenantId: t.id,
+        schoolCode: t.schoolCode,
+        schoolName: t.name,
+        tenantStatus: t.status,
+        customDomain: t.subdomain || null,
+        isEnabled: s?.isEnabled ?? true,
+        sendTime: s?.sendTime || '06:00',
+        timezone: s?.timezone || 'Asia/Kolkata',
+        deliveryChannel,
+        whatsappProvider,
+        whatsappReady,
+        smsProvider,
+        smsSenderId,
+        smsKeySource: s?.smsApiKeyEncrypted
+          ? 'TENANT_VAULT'
+          : envApitxtReady
+            ? 'SERVER_ENV'
+            : 'NONE',
+        smsTemplateSet,
+        smsReady,
+        publicMediaBaseUrl: s?.publicMediaBaseUrl || null,
+        lockedFieldCount: Array.isArray(s?.lockedFields) ? s.lockedFields.length : 0,
+        overallReady,
+        updatedAt: s?.updatedAt || null,
+      };
+    });
+
+    return {
+      success: true,
+      envStatus: {
+        envApitxtReady,
+        envApitxtSender,
+        envMetaReady,
+        r2Ready,
+      },
+      summary: {
+        totalSchools: schools.length,
+        automationEnabledCount: schools.filter((s) => s.isEnabled).length,
+        whatsappReadyCount: schools.filter((s) => s.whatsappReady).length,
+        smsReadyCount: schools.filter((s) => s.smsReady).length,
+        overallReadyCount: schools.filter((s) => s.overallReady).length,
+      },
+      schools,
+    };
+  }
+
+  // =========================================================================
+  // MASTER ADMIN BIRTHDAY CONTROL CENTER (MULTI-TENANT)
+  // =========================================================================
+
+  private getMasterR2Client(): S3Client | null {
+    const accessKeyId = process.env.R2_ACCESS_KEY_ID?.trim();
+    const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY?.trim();
+    if (!accessKeyId || !secretAccessKey) return null;
+    const endpoint = (
+      process.env.R2_ENDPOINT ||
+      'https://abcf07c0b804b76a85ee80be422efb89.r2.cloudflarestorage.com'
+    ).trim();
+    return new S3Client({
+      region: 'auto',
+      endpoint,
+      credentials: { accessKeyId, secretAccessKey },
+      forcePathStyle: true,
+    });
+  }
+
+  private getMasterR2Bucket(): string {
+    return (process.env.R2_BUCKET_NAME || 'schooliqcrm').trim();
+  }
+
+  private async uploadMasterBirthdayArtwork(
+    dataUrl: string,
+    fileName?: string
+  ): Promise<string> {
+    const raw = String(dataUrl || '').trim();
+    const m = /^data:(image\/(?:png|jpeg|jpg|webp));base64,(.+)$/i.exec(raw);
+    if (!m) {
+      throw new BadRequestException('Please upload a valid PNG, JPG, or WEBP artwork.');
+    }
+    const mime = m[1].toLowerCase() === 'image/jpg' ? 'image/jpeg' : m[1].toLowerCase();
+    const ext = mime === 'image/png' ? 'png' : mime === 'image/webp' ? 'webp' : 'jpg';
+    const buffer = Buffer.from(m[2], 'base64');
+    if (buffer.length > 8 * 1024 * 1024) {
+      throw new BadRequestException('Artwork file size must be under 8 MB.');
+    }
+    const client = this.getMasterR2Client();
+    if (client) {
+      const safeName = (fileName || 'template').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 24) || 'tpl';
+      const key = `schooliq/MASTER/birthday-templates/${Date.now()}-${safeName}-${crypto.randomBytes(3).toString('hex')}.${ext}`;
+      await client.send(
+        new PutObjectCommand({
+          Bucket: this.getMasterR2Bucket(),
+          Key: key,
+          Body: buffer,
+          ContentType: mime,
+        })
+      );
+      return `/api/media?key=${encodeURIComponent(key)}`;
+    }
+    return `data:${mime};base64,${buffer.toString('base64')}`;
+  }
+
+  private masterCatalogEnsured = false;
+
+  async ensureMasterBirthdayCatalog() {
+    if (this.masterCatalogEnsured) return;
+    const existing = await this.prisma.masterBirthdayTemplate.findMany({
+      select: { code: true },
+    });
+    const existingCodes = new Set(existing.map((e) => e.code));
+    const missing = MASTER_BIRTHDAY_CATALOG.filter((s) => !existingCodes.has(s.code));
+    if (missing.length > 0) {
+      await this.prisma.masterBirthdayTemplate.createMany({
+        data: missing.map((seed) => ({
+          code: seed.code,
+          name: seed.name,
+          description: seed.description,
+          recipientScope: seed.recipientScope,
+          themeKey: seed.themeKey,
+          categoryLabel: seed.categoryLabel,
+          orientation: seed.orientation,
+          sortOrder: seed.sortOrder,
+          isSystem: seed.isSystem,
+          isActive: seed.isActive,
+        })),
+        skipDuplicates: true,
+      });
+    }
+    this.masterCatalogEnsured = true;
+  }
+
+  private async syncTenantBirthdayTemplatesFromAllocations(tenantId: string) {
+    const db = await this.prisma.forTenant(tenantId);
+    const allocations = await this.prisma.tenantBirthdayTemplateAllocation.findMany({
+      where: { tenantId },
+      include: { masterTemplate: true },
+    });
+
+    const allowedMasters = allocations
+      .filter((a) => a.isAllowed && a.masterTemplate?.isActive)
+      .map((a) => a.masterTemplate);
+
+    const allowedMasterIds = new Set(allowedMasters.map((m) => m.id));
+    const allowedMasterCodes = new Set(allowedMasters.map((m) => m.code));
+
+    await Promise.all(
+      allowedMasters.map((m) =>
+        db.birthdayTemplate.upsert({
+          where: { tenantId_code: { tenantId, code: m.code } },
+          create: {
+            tenantId,
+            masterTemplateId: m.id,
+            code: m.code,
+            name: m.name,
+            description: m.description,
+            recipientScope: m.recipientScope,
+            themeKey: m.themeKey,
+            categoryLabel: m.categoryLabel,
+            orientation: m.orientation,
+            artworkUrl: m.artworkUrl,
+            priority: m.sortOrder,
+            isSystem: true,
+            isActive: true,
+            isDefault: m.sortOrder === 1,
+          },
+          update: {
+            masterTemplateId: m.id,
+            name: m.name,
+            description: m.description,
+            recipientScope: m.recipientScope,
+            themeKey: m.themeKey,
+            categoryLabel: m.categoryLabel,
+            orientation: m.orientation,
+            artworkUrl: m.artworkUrl,
+            isActive: true,
+          },
+        })
+      )
+    );
+
+    const tenantTemplates = await db.birthdayTemplate.findMany({
+      where: { tenantId, isActive: true },
+      select: { id: true, code: true, masterTemplateId: true, isSystem: true },
+    });
+
+    const idsToDeactivate = tenantTemplates
+      .filter((t) => {
+        if (!t.isSystem && !t.masterTemplateId) return false;
+        const stillAllowed =
+          (t.masterTemplateId && allowedMasterIds.has(t.masterTemplateId)) ||
+          allowedMasterCodes.has(t.code);
+        return !stillAllowed;
+      })
+      .map((t) => t.id);
+
+    if (idsToDeactivate.length > 0) {
+      await db.birthdayTemplate.updateMany({
+        where: { id: { in: idsToDeactivate } },
+        data: { isActive: false },
+      });
+    }
+  }
+
+  async getBirthdayControlOverview() {
+    await this.ensureCatalogModules();
+    await this.ensureMasterBirthdayCatalog();
+
+    const [templates, tenants, allocations, readiness] = await Promise.all([
+      this.prisma.masterBirthdayTemplate.findMany({
+        orderBy: [{ recipientScope: 'asc' }, { sortOrder: 'asc' }, { createdAt: 'asc' }],
+        include: {
+          _count: {
+            select: {
+              allocations: { where: { isAllowed: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.tenant.findMany({
+        orderBy: { name: 'asc' },
+        select: {
+          id: true,
+          schoolCode: true,
+          name: true,
+          status: true,
+          city: true,
+          state: true,
+          logoUrl: true,
+          systemSettings: true,
+          subscriptions: {
+            take: 1,
+            orderBy: { createdAt: 'desc' },
+            select: { plan: { select: { name: true } } },
+          },
+          modules: {
+            where: { module: { key: 'birthday' } },
+            select: { isEnabled: true, allocatedAt: true },
+          },
+          _count: {
+            select: {
+              birthdayTemplates: { where: { isActive: true } },
+            },
+          },
+        },
+      }),
+      this.prisma.tenantBirthdayTemplateAllocation.findMany({
+        where: { isAllowed: true },
+        select: { tenantId: true, masterTemplateId: true },
+      }),
+      this.getBirthdayReadiness(),
+    ]);
+
+    const allocsByTenant = new Map<string, string[]>();
+    for (const row of allocations) {
+      const list = allocsByTenant.get(row.tenantId) || [];
+      list.push(row.masterTemplateId);
+      allocsByTenant.set(row.tenantId, list);
+    }
+
+    const readinessByTenant = new Map(readiness.schools.map((s) => [s.tenantId, s]));
+
+    const schools = tenants.map((t) => {
+      const settingsObj =
+        t.systemSettings && typeof t.systemSettings === 'object'
+          ? (t.systemSettings as Record<string, unknown>)
+          : {};
+      const bc =
+        settingsObj.birthdayControl && typeof settingsObj.birthdayControl === 'object'
+          ? (settingsObj.birthdayControl as Record<string, unknown>)
+          : {};
+      const rawSubmodules = Array.isArray(bc.allowedSubmodules)
+        ? bc.allowedSubmodules
+            .map((x) => String(x).trim().toLowerCase())
+            .filter((x) => ALL_BIRTHDAY_SUBMODULE_KEYS.includes(x as any))
+        : [...ALL_BIRTHDAY_SUBMODULE_KEYS];
+
+      const moduleEnabled = Array.isArray(t.modules) && t.modules.some((tm) => tm.isEnabled);
+      const allowedMasterTemplateIds = allocsByTenant.get(t.id) || [];
+      const r = readinessByTenant.get(t.id);
+
+      return {
+        tenantId: t.id,
+        schoolCode: t.schoolCode,
+        schoolName: t.name,
+        status: t.status,
+        plan: t.subscriptions?.[0]?.plan?.name || 'Starter',
+        city: t.city,
+        state: t.state,
+        logoUrl: t.logoUrl,
+        moduleEnabled,
+        allowedSubmodules: rawSubmodules,
+        allowCustomArtworkUpload: Boolean(bc.allowCustomArtworkUpload),
+        allowedMasterTemplateIds,
+        activeSchoolTemplateCount: t._count.birthdayTemplates,
+        readiness: r || null,
+      };
+    });
+
+    return {
+      success: true,
+      submodules: BIRTHDAY_SUBMODULES,
+      templates: templates.map((tpl) => ({
+        ...tpl,
+        assignedSchoolCount: tpl._count.allocations,
+      })),
+      schools,
+      envStatus: readiness.envStatus,
+      readinessSummary: readiness.summary,
+    };
+  }
+
+  async previewMasterBirthdayTemplate(templateIdOrCode: string) {
+    await this.ensureMasterBirthdayCatalog();
+    const template = await this.prisma.masterBirthdayTemplate.findFirst({
+      where: {
+        OR: [{ id: templateIdOrCode }, { code: templateIdOrCode }],
+      },
+    });
+    if (!template) {
+      throw new NotFoundException('Master birthday template not found.');
+    }
+
+    const artworkDataUri = template.artworkUrl
+      ? await resolveImageToDataUri(
+          template.artworkUrl,
+          this.getMasterR2Client(),
+          this.getMasterR2Bucket()
+        )
+      : null;
+
+    const recipientType = template.recipientScope === 'STAFF' ? 'STAFF' : 'STUDENT';
+    const rendered = renderBirthdayCardPng({
+      recipientType,
+      recipientName: recipientType === 'STAFF' ? '{staff_name}' : '{student_name}',
+      classLabel: '{class} - {section}',
+      designationLabel: '{designation}',
+      schoolName: '{school_name}',
+      schoolTagline: '{school_tagline}',
+      schoolAddress: '{school_address}',
+      birthdayDateLabel: '{birthday_date}',
+      messageText: '{birthday_message}',
+      themeKey: template.themeKey,
+      orientation: template.orientation,
+      artworkDataUri,
+      showLogo: true,
+      showPhoto: true,
+      showMessage: true,
+      showMeta: true,
+      placeholderPreview: true,
+    });
+
+    return {
+      template,
+      ...rendered,
+    };
+  }
+
+  async createMasterBirthdayTemplate(
+    actor: JwtPayload,
+    body: {
+      name?: string;
+      description?: string;
+      recipientScope?: string;
+      themeKey?: string;
+      categoryLabel?: string;
+      orientation?: string;
+      artworkDataUrl?: string;
+      artworkUrl?: string;
+      isActive?: boolean;
+      sortOrder?: number;
+    }
+  ) {
+    const name = String(body.name || '').trim();
+    if (!name) {
+      throw new BadRequestException('Template name is required.');
+    }
+    const recipientScope = String(body.recipientScope || 'STUDENT').toUpperCase() === 'STAFF' ? 'STAFF' : 'STUDENT';
+    const orientation = String(body.orientation || 'PORTRAIT').toUpperCase() === 'LANDSCAPE' ? 'LANDSCAPE' : 'PORTRAIT';
+
+    let finalArtworkUrl: string | null = body.artworkUrl ? String(body.artworkUrl).trim() : null;
+    if (body.artworkDataUrl) {
+      finalArtworkUrl = await this.uploadMasterBirthdayArtwork(body.artworkDataUrl, name);
+    }
+
+    const code = `MASTER_CUSTOM_${name
+      .toUpperCase()
+      .replace(/[^A-Z0-9]+/g, '_')
+      .slice(0, 22)}_${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+
+    const created = await this.prisma.masterBirthdayTemplate.create({
+      data: {
+        code,
+        name,
+        description: body.description ? String(body.description).trim() : null,
+        recipientScope,
+        themeKey: finalArtworkUrl
+          ? 'CUSTOM'
+          : String(body.themeKey || 'MASTER_ROYAL_BLUE_GOLD').toUpperCase(),
+        categoryLabel:
+          String(body.categoryLabel || '').trim() || 'Master Custom Placeholder',
+        orientation,
+        artworkUrl: finalArtworkUrl,
+        isSystem: false,
+        isActive: body.isActive !== false,
+        sortOrder: Number(body.sortOrder || 20),
+      },
+    });
+
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: actor?.sub || null,
+          action: 'MASTER_BIRTHDAY_TEMPLATE_CREATED',
+          resource: 'masterBirthdayTemplate',
+          details: { templateId: created.id, code: created.code, name: created.name },
+        },
+      });
+    } catch {
+      // Non-blocking audit log
+    }
+
+    return { success: true, template: created };
+  }
+
+  async updateMasterBirthdayTemplate(
+    actor: JwtPayload,
+    id: string,
+    body: {
+      name?: string;
+      description?: string;
+      recipientScope?: string;
+      categoryLabel?: string;
+      orientation?: string;
+      artworkDataUrl?: string;
+      isActive?: boolean;
+      sortOrder?: number;
+    }
+  ) {
+    const existing = await this.prisma.masterBirthdayTemplate.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('Master birthday template not found.');
+    }
+
+    let finalArtworkUrl: string | undefined;
+    if (body.artworkDataUrl) {
+      finalArtworkUrl = await this.uploadMasterBirthdayArtwork(
+        body.artworkDataUrl,
+        body.name || existing.name
+      );
+    }
+
+    const updated = await this.prisma.masterBirthdayTemplate.update({
+      where: { id },
+      data: {
+        ...(body.name !== undefined ? { name: String(body.name).trim() } : {}),
+        ...(body.description !== undefined ? { description: body.description } : {}),
+        ...(body.recipientScope !== undefined
+          ? { recipientScope: String(body.recipientScope).toUpperCase() === 'STAFF' ? 'STAFF' : 'STUDENT' }
+          : {}),
+        ...(body.categoryLabel !== undefined
+          ? { categoryLabel: String(body.categoryLabel).trim() }
+          : {}),
+        ...(body.orientation !== undefined
+          ? { orientation: String(body.orientation).toUpperCase() === 'LANDSCAPE' ? 'LANDSCAPE' : 'PORTRAIT' }
+          : {}),
+        ...(body.isActive !== undefined ? { isActive: Boolean(body.isActive) } : {}),
+        ...(body.sortOrder !== undefined ? { sortOrder: Number(body.sortOrder) } : {}),
+        ...(finalArtworkUrl !== undefined ? { artworkUrl: finalArtworkUrl } : {}),
+      },
+    });
+
+    // Propagate active status & metadata changes to allocated schools
+    const impactedAllocs = await this.prisma.tenantBirthdayTemplateAllocation.findMany({
+      where: { masterTemplateId: id, isAllowed: true },
+      select: { tenantId: true },
+    });
+    for (const a of impactedAllocs) {
+      await this.syncTenantBirthdayTemplatesFromAllocations(a.tenantId);
+    }
+
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: actor?.sub || null,
+          action: 'MASTER_BIRTHDAY_TEMPLATE_UPDATED',
+          resource: 'masterBirthdayTemplate',
+          details: { templateId: id, isActive: updated.isActive, name: updated.name },
+        },
+      });
+    } catch {
+      // Non-blocking audit log
+    }
+
+    return { success: true, template: updated };
+  }
+
+  async deleteMasterBirthdayTemplate(actor: JwtPayload, id: string) {
+    const existing = await this.prisma.masterBirthdayTemplate.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException('Master birthday template not found.');
+    }
+    if (existing.isSystem) {
+      throw new ForbiddenException(
+        'Built-in placeholder templates cannot be deleted. You can toggle Inactive instead.'
+      );
+    }
+
+    const impactedAllocs = await this.prisma.tenantBirthdayTemplateAllocation.findMany({
+      where: { masterTemplateId: id },
+      select: { tenantId: true },
+    });
+
+    await this.prisma.masterBirthdayTemplate.delete({ where: { id } });
+
+    for (const a of impactedAllocs) {
+      await this.syncTenantBirthdayTemplatesFromAllocations(a.tenantId);
+    }
+
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          userId: actor?.sub || null,
+          action: 'MASTER_BIRTHDAY_TEMPLATE_DELETED',
+          resource: 'masterBirthdayTemplate',
+          details: { templateId: id, name: existing.name },
+        },
+      });
+    } catch {
+      // Non-blocking audit log
+    }
+
+    return { success: true };
+  }
+
+  async updateSchoolBirthdayControl(
+    tenantId: string,
+    actor: JwtPayload,
+    body: {
+      moduleEnabled?: boolean;
+      allowedSubmodules?: string[];
+      allowCustomArtworkUpload?: boolean;
+      allowedMasterTemplateIds?: string[];
+    }
+  ) {
+    await this.ensureCatalogModules();
+    await this.ensureMasterBirthdayCatalog();
+
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true, name: true, schoolCode: true, systemSettings: true },
+    });
+    if (!tenant) {
+      throw new NotFoundException('School tenant not found.');
+    }
+
+    const birthdayMod = await this.prisma.module.findUnique({
+      where: { key: 'birthday' },
+      select: { id: true },
+    });
+    if (!birthdayMod) {
+      throw new NotFoundException('Birthday module missing from platform catalog.');
+    }
+
+    // 1. Toggle module-level access cleanly
+    if (body.moduleEnabled !== undefined) {
+      await this.prisma.tenantModule.upsert({
+        where: {
+          tenantId_moduleId: { tenantId, moduleId: birthdayMod.id },
+        },
+        create: {
+          tenantId,
+          moduleId: birthdayMod.id,
+          isEnabled: Boolean(body.moduleEnabled),
+          allocatedBy: actor.name || actor.email || 'Platform Super Admin',
+        },
+        update: {
+          isEnabled: Boolean(body.moduleEnabled),
+          allocatedBy: actor.name || actor.email || 'Platform Super Admin',
+        },
+      });
+    }
+
+    // 2. Save submodule permissions + custom upload flag inside Tenant.systemSettings.birthdayControl
+    const currentSettings =
+      tenant.systemSettings && typeof tenant.systemSettings === 'object'
+        ? { ...(tenant.systemSettings as Record<string, unknown>) }
+        : {};
+    const prevControl =
+      currentSettings.birthdayControl && typeof currentSettings.birthdayControl === 'object'
+        ? (currentSettings.birthdayControl as Record<string, unknown>)
+        : {};
+
+    const validSet = new Set<string>(ALL_BIRTHDAY_SUBMODULE_KEYS);
+    const nextSubmodules = Array.isArray(body.allowedSubmodules)
+      ? Array.from(
+          new Set(
+            body.allowedSubmodules
+              .map((s) => String(s).trim().toLowerCase())
+              .filter((s) => validSet.has(s))
+          )
+        )
+      : Array.isArray(prevControl.allowedSubmodules)
+        ? (prevControl.allowedSubmodules as string[])
+        : [...ALL_BIRTHDAY_SUBMODULE_KEYS];
+
+    const nextAllowCustom =
+      body.allowCustomArtworkUpload !== undefined
+        ? Boolean(body.allowCustomArtworkUpload)
+        : Boolean(prevControl.allowCustomArtworkUpload);
+
+    const nextSettings = {
+      ...currentSettings,
+      birthdayControl: {
+        allowedSubmodules: nextSubmodules,
+        allowCustomArtworkUpload: nextAllowCustom,
+        updatedAt: new Date().toISOString(),
+        updatedBy: actor.email || actor.sub || 'PLATFORM_SUPER_ADMIN',
+      },
+    };
+
+    await this.prisma.tenant.update({
+      where: { id: tenantId },
+      data: { systemSettings: nextSettings },
+    });
+
+    // 3. Allocate selected Master Placeholder Templates to this school
+    if (Array.isArray(body.allowedMasterTemplateIds)) {
+      const selectedSet = new Set(body.allowedMasterTemplateIds.map((x) => String(x).trim()));
+      const allMasterTemplates = await this.prisma.masterBirthdayTemplate.findMany({
+        select: { id: true },
+      });
+      await this.prisma.tenantBirthdayTemplateAllocation.deleteMany({
+        where: { tenantId },
+      });
+      if (allMasterTemplates.length > 0) {
+        await this.prisma.tenantBirthdayTemplateAllocation.createMany({
+          data: allMasterTemplates.map((mt) => ({
+            tenantId,
+            masterTemplateId: mt.id,
+            isAllowed: selectedSet.has(mt.id),
+            assignedBy: actor.email || actor.sub || null,
+          })),
+        });
+      }
+      await this.syncTenantBirthdayTemplatesFromAllocations(tenantId);
+    }
+
+    try {
+      await this.prisma.auditLog.create({
+        data: {
+          tenantId,
+          userId: actor?.sub || null,
+          action: 'MASTER_SCHOOL_BIRTHDAY_CONTROL_UPDATED',
+          resource: 'tenantModule',
+          details: {
+            schoolCode: tenant.schoolCode,
+            moduleEnabled: body.moduleEnabled,
+            allowedSubmodules: nextSubmodules,
+            allowCustomArtworkUpload: nextAllowCustom,
+            allocatedTemplateCount: Array.isArray(body.allowedMasterTemplateIds)
+              ? body.allowedMasterTemplateIds.length
+              : undefined,
+          },
+        },
+      });
+    } catch {
+      // Non-blocking audit log
+    }
+
+    return {
+      success: true,
+      tenantId,
+      schoolCode: tenant.schoolCode,
+      moduleEnabled: body.moduleEnabled,
+      allowedSubmodules: nextSubmodules,
+      allowCustomArtworkUpload: nextAllowCustom,
     };
   }
 }

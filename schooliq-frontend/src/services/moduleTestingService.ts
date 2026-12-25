@@ -60,6 +60,8 @@ export const MODULE_DEPENDENCIES_MAP: Record<ModuleKey, string[]> = {
     "Examinations",
   ],
   settings: ["Platform Core", "Master Tenant Registry"],
+  birthday: ["Multi-Tenant Auth", "Meta WhatsApp Cloud API", "DLT SMS Gateway"],
+  "report-card": ["Multi-Tenant Auth", "Examinations", "Fees & Finance", "Razorpay Per-School Vault"],
 };
 
 // Module version map
@@ -79,6 +81,8 @@ export const MODULE_VERSION_MAP: Record<ModuleKey, string> = {
   "ai-intelligence": "v2.2.0",
   reports: "v2.1.0",
   settings: "v2.1.0",
+  birthday: "v2.1.0",
+  "report-card": "v2.0.0",
 };
 
 // Route previews for all modules
@@ -98,6 +102,8 @@ export const MODULE_ROUTE_MAP: Record<ModuleKey, string> = {
   "ai-intelligence": "/ai/iq-teach",
   reports: "/reports/overview",
   settings: "/settings/school-profile",
+  birthday: "/master-admin/birthday-control",
+  "report-card": "/master-admin/report-card-control",
 };
 
 // Build initial tests structure for a module

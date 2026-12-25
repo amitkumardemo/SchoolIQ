@@ -122,7 +122,7 @@ export const DynamicTabBranding: React.FC<DynamicTabBrandingProps> = ({
   useEffect(() => {
     const cleanName = (schoolName || "").trim();
     if (!cleanName) {
-      applyFavicon("/icons-anv.png");
+      applyFavicon("/schooliq-icon.png");
       return;
     }
 

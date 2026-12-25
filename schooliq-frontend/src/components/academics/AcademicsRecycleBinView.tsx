@@ -248,21 +248,29 @@ export const AcademicsRecycleBinView: React.FC = () => {
                         {s.className} - {s.sectionName}
                       </td>
                       <td className="py-3 px-4">{s.fatherName}</td>
-                      <td className="py-3 px-4 text-right space-x-1.5">
-                        <button
-                          type="button"
-                          onClick={() => void restoreStudent([s.id])}
-                          className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 font-bold text-[11px]"
-                        >
-                          Restore
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void permanentDeleteStudent([s.id])}
-                          className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 font-bold text-[11px]"
-                        >
-                          Delete
-                        </button>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            title="Restore Student"
+                            aria-label="Restore Student"
+                            onClick={() => void restoreStudent([s.id])}
+                            className="uiverse-pill-btn uiverse-pill-sm border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300"
+                          >
+                            <span className="uiverse-pill-icon"><RotateCcw className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Restore</span>
+                          </button>
+                          <button
+                            type="button"
+                            title="Delete Permanently"
+                            aria-label="Delete Permanently"
+                            onClick={() => void permanentDeleteStudent([s.id])}
+                            className="uiverse-pill-btn uiverse-pill-sm border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300"
+                          >
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -297,21 +305,29 @@ export const AcademicsRecycleBinView: React.FC = () => {
                     <td className="py-3 px-4 font-mono">
                       {String(c.deletedAt).slice(0, 10)}
                     </td>
-                    <td className="py-3 px-4 text-right space-x-1.5">
-                      <button
-                        type="button"
-                        onClick={() => void restoreClass(c.id)}
-                        className="px-2.5 py-1 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 font-bold text-[11px]"
-                      >
-                        Restore
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void permanentDeleteClass(c.id)}
-                        className="px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50 text-rose-700 font-bold text-[11px]"
-                      >
-                        Delete
-                      </button>
+                    <td className="py-3 px-4 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          title="Restore Class"
+                          aria-label="Restore Class"
+                          onClick={() => void restoreClass(c.id)}
+                          className="uiverse-pill-btn uiverse-pill-sm border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:bg-emerald-950/60 dark:border-emerald-800 dark:text-emerald-300"
+                        >
+                          <span className="uiverse-pill-icon"><RotateCcw className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Restore</span>
+                        </button>
+                        <button
+                          type="button"
+                          title="Delete Permanently"
+                          aria-label="Delete Permanently"
+                          onClick={() => void permanentDeleteClass(c.id)}
+                          className="uiverse-pill-btn uiverse-pill-sm border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300"
+                        >
+                          <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Delete</span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))

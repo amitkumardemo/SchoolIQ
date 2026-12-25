@@ -10,6 +10,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { useToast } from "@/components/ui/Toast";
 import { getActiveAuthSession } from "@/services/masterAdminStore";
 import { resolveMediaSrc } from "@/lib/studentMappers";
+import { getIdCardTemplateById } from "@/data/idCardCatalog";
 import {
   StaffIdCardPair,
   type IdCardTemplateKey,
@@ -121,8 +122,9 @@ export const StaffIdCardView: React.FC<{ employeeId: string }> = ({ employeeId }
           setSchoolLogoInput(next.logoUrl);
           return next;
         });
-        const tpl = p.systemSettings?.idCardTemplate;
-        if (tpl === "teal-gold" || tpl === "navy-gold") {
+        const cfg = p.systemSettings?.idCardTemplates;
+        const tpl = cfg?.staff || p.systemSettings?.idCardTemplate;
+        if (typeof tpl === "string" && tpl.trim()) {
           setTemplate(tpl);
         }
       })
@@ -374,15 +376,14 @@ export const StaffIdCardView: React.FC<{ employeeId: string }> = ({ employeeId }
                 value={schoolNameInput}
                 onChange={(e) => setSchoolNameInput(e.target.value)}
               />
-              <Select
-                label="Card Color Theme"
-                value={template}
-                onChange={(e) => setTemplate(e.target.value as IdCardTemplateKey)}
-                options={[
-                  { value: "teal-gold", label: "Teal & Gold Executive" },
-                  { value: "navy-gold", label: "Navy & Gold Classic" },
-                ]}
-              />
+              <div className="flex flex-col justify-end">
+                <span className="text-xs font-bold text-slate-600 mb-1">
+                  Assigned Card Design
+                </span>
+                <div className="px-3 py-2 rounded-xl border border-blue-200 bg-blue-50/70 text-xs font-bold text-blue-900">
+                  {getIdCardTemplateById(template).name} ({getIdCardTemplateById(template).orientation})
+                </div>
+              </div>
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-blue-200/60">

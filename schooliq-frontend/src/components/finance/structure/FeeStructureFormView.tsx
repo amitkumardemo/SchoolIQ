@@ -328,10 +328,12 @@ export const FeeStructureFormView: React.FC = () => {
                       type="button"
                       onClick={() => removeHead(head.id)}
                       disabled={heads.length <= 1}
-                      className="text-slate-400 hover:text-rose-600 disabled:opacity-30 transition-colors p-1"
+                      className="uiverse-pill-btn uiverse-pill-sm text-rose-600 hover:bg-rose-50"
                       title="Remove Head"
+                      aria-label="Remove Head"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <span className="uiverse-pill-icon"><Trash2 className="w-4 h-4" /></span>
+                      <span className="uiverse-pill-label">Remove</span>
                     </button>
                   </div>
                 </div>

@@ -24,11 +24,11 @@ export const ComingSoonPage: React.FC<ComingSoonPageProps> = ({
         {/* Brand Chip */}
         <div className="inline-flex items-center gap-2 rounded-full bg-blue-50 border border-blue-200/60 px-3 py-1 text-xs font-bold text-blue-700 mb-6">
           <Image
-            src="/anvayrobo-logo.png"
-            alt="ANVAYROBO"
+            src="/schooliq-icon.png"
+            alt="SchoolIQ"
             width={16}
             height={16}
-            className="object-contain"
+            className="object-contain rounded-sm"
           />
           <span>SchoolIQ Operating System</span>
           <span className="text-blue-300">•</span>

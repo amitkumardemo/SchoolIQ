@@ -133,7 +133,17 @@ export function useAcademicsBootstrap() {
   }, []);
 
   useEffect(() => {
-    void reload();
+    const t = setTimeout(() => {
+      void reload();
+    }, 0);
+    const handler = () => void reload();
+    window.addEventListener("schooliq_academics_updated", handler);
+    window.addEventListener("schooliq_students_updated", handler);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener("schooliq_academics_updated", handler);
+      window.removeEventListener("schooliq_students_updated", handler);
+    };
   }, [reload]);
 
   return { data, setData, loading, error, reload };
@@ -172,34 +182,42 @@ export const ExportToolbar: React.FC<{
       <button
         type="button"
         onClick={() => void handleCopy()}
-        title="Copy"
-        className="h-8 w-8 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white flex items-center justify-center shadow-xs"
+        title="Copy Table"
+        aria-label="Copy Table"
+        className="uiverse-pill-btn uiverse-pill-sm bg-indigo-600 hover:bg-indigo-700 text-white shadow-xs"
       >
-        <Copy className="h-3.5 w-3.5" />
+        <span className="uiverse-pill-icon"><Copy className="h-3.5 w-3.5" /></span>
+        <span className="uiverse-pill-label">Copy</span>
       </button>
       <button
         type="button"
         onClick={() => handleDownloadCsv("xls")}
-        title="Excel"
-        className="h-8 w-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white flex items-center justify-center shadow-xs"
+        title="Export Excel"
+        aria-label="Export Excel"
+        className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs"
       >
-        <FileSpreadsheet className="h-3.5 w-3.5" />
+        <span className="uiverse-pill-icon"><FileSpreadsheet className="h-3.5 w-3.5" /></span>
+        <span className="uiverse-pill-label">Excel</span>
       </button>
       <button
         type="button"
         onClick={() => handleDownloadCsv("csv")}
-        title="CSV"
-        className="h-8 w-8 rounded-lg bg-sky-500 hover:bg-sky-600 text-white flex items-center justify-center shadow-xs"
+        title="Export CSV"
+        aria-label="Export CSV"
+        className="uiverse-pill-btn uiverse-pill-sm bg-sky-500 hover:bg-sky-600 text-white shadow-xs"
       >
-        <FileText className="h-3.5 w-3.5" />
+        <span className="uiverse-pill-icon"><FileText className="h-3.5 w-3.5" /></span>
+        <span className="uiverse-pill-label">CSV</span>
       </button>
       <button
         type="button"
         onClick={() => window.print()}
-        title="PDF / Print"
-        className="h-8 w-8 rounded-lg bg-amber-500 hover:bg-amber-600 text-white flex items-center justify-center shadow-xs"
+        title="Print / PDF"
+        aria-label="Print / PDF"
+        className="uiverse-pill-btn uiverse-pill-sm bg-amber-500 hover:bg-amber-600 text-white shadow-xs"
       >
-        <Printer className="h-3.5 w-3.5" />
+        <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+        <span className="uiverse-pill-label">Print</span>
       </button>
     </div>
   );

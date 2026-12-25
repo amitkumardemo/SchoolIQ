@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   Clock,
   Download,
+  Eye,
   FileSpreadsheet,
   GitBranch,
   Lock,
@@ -303,11 +304,15 @@ export const EvaluationDashboardView: React.FC = () => {
             <button
               type="button"
               title="Refresh Evaluation"
+              aria-label="Refresh Evaluation"
               onClick={() => selectedExamId && loadOverviewAndAnalytics(selectedExamId)}
               disabled={loading || !selectedExamId}
-              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182542] disabled:opacity-50 cursor-pointer"
+              className="uiverse-pill-btn uiverse-pill-sm border border-slate-300 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-[#182542]"
             >
-              <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              <span className="uiverse-pill-icon">
+                <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+              </span>
+              <span className="uiverse-pill-label">Refresh</span>
             </button>
           </div>
         </div>
@@ -407,16 +412,20 @@ export const EvaluationDashboardView: React.FC = () => {
                 {(!latestEval || latestEval.status !== "PUBLISHED") && (
                   <button
                     type="button"
+                    title={latestEval ? "Re-run Evaluation" : "Evaluate Ready Students"}
+                    aria-label={latestEval ? "Re-run Evaluation" : "Evaluate Ready Students"}
                     disabled={busyAction !== null || !overview.frozenAnswerKeySummary}
                     onClick={() => handleRunEvaluation(Boolean(latestEval))}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 text-white hover:bg-blue-700"
                   >
-                    <Play className="h-3.5 w-3.5" />
-                    {busyAction === "evaluate"
-                      ? "Evaluating..."
-                      : latestEval
-                      ? "Re-run Evaluation"
-                      : "Evaluate Ready Students"}
+                    <span className="uiverse-pill-icon"><Play className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">
+                      {busyAction === "evaluate"
+                        ? "Evaluating..."
+                        : latestEval
+                        ? "Re-run Evaluation"
+                        : "Evaluate Ready Students"}
+                    </span>
                   </button>
                 )}
 
@@ -424,36 +433,46 @@ export const EvaluationDashboardView: React.FC = () => {
                   (latestEval.status === "EVALUATED" || latestEval.status === "RESULT_REVIEW") && (
                     <button
                       type="button"
+                      title="Approve Results"
+                      aria-label="Approve Results"
                       disabled={busyAction !== null || pendingSubjCount > 0}
                       onClick={handleApprove}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-indigo-600 text-white hover:bg-indigo-700"
                     >
-                      <ShieldCheck className="h-3.5 w-3.5" />
-                      {busyAction === "approve" ? "Approving..." : "Approve Results"}
+                      <span className="uiverse-pill-icon"><ShieldCheck className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">
+                        {busyAction === "approve" ? "Approving..." : "Approve Results"}
+                      </span>
                     </button>
                   )}
 
                 {latestEval && latestEval.status === "APPROVED" && (
                   <button
                     type="button"
+                    title="Publish Results"
+                    aria-label="Publish Results"
                     disabled={busyAction !== null}
                     onClick={handlePublish}
-                    className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50"
+                    className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 text-white hover:bg-emerald-700"
                   >
-                    <Award className="h-3.5 w-3.5" />
-                    {busyAction === "publish" ? "Publishing..." : "Publish Results"}
+                    <span className="uiverse-pill-icon"><Award className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">
+                      {busyAction === "publish" ? "Publishing..." : "Publish Results"}
+                    </span>
                   </button>
                 )}
 
                 {latestEval && latestEval.status === "PUBLISHED" && (
                   <button
                     type="button"
+                    title="Initiate Revision"
+                    aria-label="Initiate Revision"
                     disabled={busyAction !== null}
                     onClick={() => setRevisionOpen(true)}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-amber-50 px-3.5 py-2 text-xs font-bold text-amber-900 hover:bg-amber-100"
+                    className="uiverse-pill-btn uiverse-pill-sm border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100"
                   >
-                    <GitBranch className="h-3.5 w-3.5" />
-                    Initiate Revision
+                    <span className="uiverse-pill-icon"><GitBranch className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Initiate Revision</span>
                   </button>
                 )}
 
@@ -601,21 +620,28 @@ export const EvaluationDashboardView: React.FC = () => {
                                     : "FAIL"}
                                 </span>
                               </td>
-                              <td className="px-4 py-3 text-right space-x-2">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenBreakdown(row)}
-                                  className="rounded-md border border-slate-300 px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-100"
-                                >
-                                  Breakdown
-                                </button>
-                                <a
-                                  href={getMarksheetPdfDownloadUrl(row.id)}
-                                  className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100"
-                                >
-                                  <Download className="h-3 w-3" />
-                                  Marksheet
-                                </a>
+                              <td className="px-4 py-3 text-right">
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    title="View Breakdown"
+                                    aria-label="View Breakdown"
+                                    onClick={() => handleOpenBreakdown(row)}
+                                    className="uiverse-pill-btn uiverse-pill-sm border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
+                                  >
+                                    <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                                    <span className="uiverse-pill-label">Breakdown</span>
+                                  </button>
+                                  <a
+                                    href={getMarksheetPdfDownloadUrl(row.id)}
+                                    title="Download Marksheet"
+                                    aria-label="Download Marksheet"
+                                    className="uiverse-pill-btn uiverse-pill-sm border border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                                  >
+                                    <span className="uiverse-pill-icon"><Download className="h-3.5 w-3.5" /></span>
+                                    <span className="uiverse-pill-label">Marksheet</span>
+                                  </a>
+                                </div>
                               </td>
                             </tr>
                           ))}
@@ -687,11 +713,16 @@ export const EvaluationDashboardView: React.FC = () => {
                   {pendingSubjCount > 0 && (
                     <button
                       type="button"
+                      title="Submit Subjective Grades"
+                      aria-label="Submit Subjective Grades"
                       disabled={busyAction !== null}
                       onClick={handleSaveSubjectiveGrades}
-                      className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-700 disabled:opacity-50"
+                      className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 text-white hover:bg-blue-700"
                     >
-                      {busyAction === "grade" ? "Saving..." : "Submit Subjective Grades"}
+                      <span className="uiverse-pill-icon"><CheckCircle2 className="h-3.5 w-3.5" /></span>
+                      <span className="uiverse-pill-label">
+                        {busyAction === "grade" ? "Saving..." : "Submit Grades"}
+                      </span>
                     </button>
                   )}
                 </div>
@@ -1058,18 +1089,26 @@ export const EvaluationDashboardView: React.FC = () => {
             <div className="flex justify-end gap-2">
               <button
                 type="button"
+                title="Cancel"
+                aria-label="Cancel"
                 onClick={() => setRevisionOpen(false)}
-                className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700"
+                className="uiverse-pill-btn uiverse-pill-sm border border-slate-300 text-slate-700 hover:bg-slate-50"
               >
-                Cancel
+                <span className="uiverse-pill-icon"><X className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Cancel</span>
               </button>
               <button
                 type="button"
+                title="Create Revision"
+                aria-label="Create Revision"
                 disabled={!revisionReason.trim() || busyAction === "revision"}
                 onClick={handleCreateRevision}
-                className="rounded-lg bg-amber-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-amber-700 disabled:opacity-50"
+                className="uiverse-pill-btn uiverse-pill-sm bg-amber-600 text-white hover:bg-amber-700"
               >
-                {busyAction === "revision" ? "Creating..." : "Create Revision"}
+                <span className="uiverse-pill-icon"><GitBranch className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">
+                  {busyAction === "revision" ? "Creating..." : "Create Revision"}
+                </span>
               </button>
             </div>
           </div>

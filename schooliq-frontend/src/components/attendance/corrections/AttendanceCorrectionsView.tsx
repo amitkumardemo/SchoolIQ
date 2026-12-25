@@ -353,17 +353,23 @@ export const AttendanceCorrectionsView: React.FC = () => {
                           <div className="flex items-center gap-1.5">
                             <button
                               type="button"
+                              title="Approve Correction"
+                              aria-label="Approve Correction"
                               onClick={() => handleOpenAction(corr, "Approve")}
-                              className="px-2 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-[11px] transition-colors"
+                              className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 hover:bg-emerald-700 text-white"
                             >
-                              Approve
+                              <span className="uiverse-pill-icon"><CheckCircle2 className="w-3.5 h-3.5" /></span>
+                              <span className="uiverse-pill-label">Approve</span>
                             </button>
                             <button
                               type="button"
+                              title="Reject Correction"
+                              aria-label="Reject Correction"
                               onClick={() => handleOpenAction(corr, "Reject")}
-                              className="px-2 py-1 rounded bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[11px] transition-colors"
+                              className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300"
                             >
-                              Reject
+                              <span className="uiverse-pill-icon"><XCircle className="w-3.5 h-3.5" /></span>
+                              <span className="uiverse-pill-label">Reject</span>
                             </button>
                           </div>
                         ) : (

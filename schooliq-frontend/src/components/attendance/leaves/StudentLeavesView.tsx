@@ -352,17 +352,23 @@ export const StudentLeavesView: React.FC = () => {
                         <div className="flex items-center gap-1.5 mt-2">
                           <button
                             type="button"
+                            title="Approve Leave"
+                            aria-label="Approve Leave"
                             onClick={() => openActionModal(leave, "Approve")}
-                            className="px-2.5 py-1 rounded-md text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700 transition-colors flex items-center gap-1"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 text-white hover:bg-emerald-700"
                           >
-                            <Check className="w-3.5 h-3.5" /> Approve
+                            <span className="uiverse-pill-icon"><Check className="w-3.5 h-3.5" /></span>
+                            <span className="uiverse-pill-label">Approve</span>
                           </button>
                           <button
                             type="button"
+                            title="Reject Leave"
+                            aria-label="Reject Leave"
                             onClick={() => openActionModal(leave, "Reject")}
-                            className="px-2.5 py-1 rounded-md text-xs font-semibold bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 transition-colors flex items-center gap-1"
+                            className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200 dark:bg-rose-950/60 dark:border-rose-800 dark:text-rose-300"
                           >
-                            <X className="w-3.5 h-3.5" /> Reject
+                            <span className="uiverse-pill-icon"><X className="w-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Reject</span>
                           </button>
                         </div>
                       )}

@@ -207,10 +207,13 @@ export const AssignVehicleView: React.FC = () => {
                       <td className="py-2.5 px-4 text-right">
                         <button
                           type="button"
+                          title="Remove Assignment"
+                          aria-label="Remove Assignment"
                           onClick={() => void handleDelete(a.id)}
-                          className="cursor-pointer p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
+                          className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-400"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
+                          <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                          <span className="uiverse-pill-label">Remove</span>
                         </button>
                       </td>
                     </tr>

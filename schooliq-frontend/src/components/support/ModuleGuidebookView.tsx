@@ -78,11 +78,13 @@ export const ModuleGuidebookView: React.FC = () => {
           </div>
           <button
             type="button"
+            title="Print Manual"
+            aria-label="Print Manual"
             onClick={() => window.print()}
-            className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-[11px] font-semibold text-white border border-white/15"
+            className="uiverse-pill-btn uiverse-pill-sm bg-white/10 hover:bg-white/20 text-white border border-white/15"
           >
-            <Printer className="h-3.5 w-3.5" />
-            <span>Print Manual</span>
+            <span className="uiverse-pill-icon"><Printer className="h-3.5 w-3.5" /></span>
+            <span className="uiverse-pill-label">Print Manual</span>
           </button>
           <span className="hidden md:inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-slate-800 border border-slate-700 text-[10.5px] font-semibold text-slate-200">
             <ShieldCheck className="h-3 w-3 text-[#19D3AE]" />

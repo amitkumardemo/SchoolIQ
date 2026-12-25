@@ -28,6 +28,7 @@ import { resolveMediaSrc } from "@/lib/studentMappers";
 import { ModuleKey } from "@/types/masterAdmin";
 import {
   GROUP_MODULE_REQUIREMENTS,
+  isBirthdaySubmoduleAllowed,
   isGroupAllowedForRole,
   isPathAllowedForRole,
 } from "@/lib/rbac";
@@ -47,6 +48,7 @@ const GROUP_MODULE_MAP: Record<string, ModuleKey[]> = {
   library: ["operations", "library"],
   communication: ["communication"],
   "ai-intelligence": ["ai-intelligence", "reports"],
+  birthday: ["birthday"],
   operations: ["operations", "library"],
   reports: ["reports"],
   settings: [],
@@ -84,8 +86,9 @@ function findActiveGroupId(pathname: string): string | null {
   if (pathname.startsWith("/transport")) return "transport";
   if (pathname.startsWith("/communication")) return "communication";
   if (pathname.startsWith("/ai")) return "ai-intelligence";
-  if (pathname.startsWith("/make-pass")) return "make-pass";
+  if (pathname.startsWith("/make-pass")) return "gatepass";
   if (pathname.startsWith("/gatepass")) return "gatepass";
+  if (pathname.startsWith("/birthday")) return "birthday";
   if (pathname.startsWith("/operations")) return "operations";
   if (pathname.startsWith("/reports")) return "reports";
   if (pathname.startsWith("/settings")) return "settings";
@@ -124,14 +127,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     return () => clearTimeout(t);
   }, [activeRouteGroupId]);
 
-  // Manage open/closed state for Master Admin dropdown items (Module Management default open)
+  // Manage open/closed state for Master Admin dropdown items (all closed by default)
   const [openMasterSubItems, setOpenMasterSubItems] = useState<
     Record<string, boolean>
-  >({
-    modules: true,
-    schools: false,
-    users: false,
-  });
+  >({});
 
   const [activeSession, setActiveSession] = useState<ReturnType<typeof getActiveAuthSession> | null>(null);
   const [openTicketsBadge, setOpenTicketsBadge] = useState<number>(0);
@@ -214,11 +213,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     [activeRole, activeSession?.userType, schoolEnabledModules, hiddenSidebarGroups, customAllowedModules]
   );
 
-  const toggleMasterSubItem = (id: string) => {
-    setOpenMasterSubItems((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+  const toggleMasterSubItem = (id: string, currentlyOpen?: boolean) => {
+    setOpenMasterSubItems((prev) => {
+      const isOpenNow =
+        currentlyOpen !== undefined ? currentlyOpen : Boolean(prev[id]);
+      return isOpenNow ? {} : { [id]: true };
+    });
   };
 
   // Toggle group open/close (single-accordion: opening one closes all others)
@@ -302,14 +302,26 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
     }).filter((group) => group.items.length > 0);
   }, [searchQuery, activeRole, activeSession?.userType, schoolEnabledModules, customAllowedModules]);
 
-  // Master Admin filtered navigation items
+  // Master Admin filtered navigation items (respects per-employee allowedMasterModules)
   const filteredMasterItems = useMemo(() => {
-    if (!searchQuery.trim()) return MASTER_ADMIN_NAVIGATION;
+    const scopeObj = activeSession?.user?.assignedScope as
+      | { allowedMasterModules?: string[] }
+      | null
+      | undefined;
+    const allowedIds = Array.isArray(scopeObj?.allowedMasterModules) && scopeObj.allowedMasterModules.length > 0
+      ? scopeObj.allowedMasterModules
+      : null;
+
+    const base = allowedIds
+      ? MASTER_ADMIN_NAVIGATION.filter((item) => allowedIds.includes(item.id))
+      : MASTER_ADMIN_NAVIGATION;
+
+    if (!searchQuery.trim()) return base;
     const query = searchQuery.toLowerCase();
-    return MASTER_ADMIN_NAVIGATION.filter((item) =>
+    return base.filter((item) =>
       item.label.toLowerCase().includes(query)
     );
-  }, [searchQuery]);
+  }, [searchQuery, activeSession?.user?.assignedScope]);
 
   const handleLinkClick = () => {
     if (onCloseMobile) {
@@ -350,10 +362,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         >
           <Link href="/" onClick={handleLinkClick} className={cn("block", !isOpen && "lg:hidden")}>
             <Image
-              src="/anvayrobo-logo-white.png"
-              alt="ANVAYROBO"
-              width={165}
-              height={55}
+              src="/schooliq-logo-white.png"
+              alt="SchoolIQ"
+              width={175}
+              height={36}
               className="object-contain"
               priority
             />
@@ -363,7 +375,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             <Link
               href="/"
               title="SchoolIQ Home"
-              className="hidden lg:flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 border border-white/15 text-teal-300 font-black text-xs shadow-xs hover:bg-white/15 transition-colors"
+              className="hidden lg:flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 border border-white/15 text-teal-300 font-black text-xs shadow-xs hover:bg-white/15 transition-colors overflow-hidden"
             >
               {activeSession?.tenant?.branding?.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -376,7 +388,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   className="h-7 w-7 rounded-lg object-contain bg-white p-0.5"
                 />
               ) : (
-                <School className="h-4.5 w-4.5 text-teal-300" />
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src="/schooliq-icon.png"
+                  alt="SchoolIQ"
+                  className="h-7 w-7 rounded-lg object-contain"
+                />
               )}
             </Link>
           )}
@@ -470,16 +487,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
               <div className="space-y-1">
                 {filteredMasterItems.map((item) => {
                   const hasSubItems = !!(item.subItems && item.subItems.length > 0);
-                  const isSubOpen =
-                    (openMasterSubItems[item.id] ?? false) ||
-                    (item.id === "schools" &&
-                      (pathname.startsWith("/master-admin/schools") ||
-                        pathname === "/master-admin/register")) ||
-                    (item.id === "users" &&
-                      (pathname.startsWith("/master-admin/users") ||
-                        pathname === "/master-admin/credentials")) ||
-                    (item.id === "modules" &&
-                      pathname.startsWith("/master-admin/modules"));
+                  const isSubOpen = Boolean(openMasterSubItems[item.id]);
                   const isActive =
                     item.href === "/master-admin"
                       ? pathname === "/master-admin"
@@ -506,7 +514,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                       <div
                         onClick={() => {
                           if (hasSubItems) {
-                            toggleMasterSubItem(item.id);
+                            toggleMasterSubItem(item.id, isSubOpen);
                           }
                         }}
                         className={cn(
@@ -524,8 +532,9 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                           onClick={(e) => {
                             if (hasSubItems) {
                               e.stopPropagation();
-                              toggleMasterSubItem(item.id);
+                              toggleMasterSubItem(item.id, isSubOpen);
                             } else {
+                              setOpenMasterSubItems({});
                               handleLinkClick();
                             }
                           }}
@@ -546,7 +555,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                               type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                toggleMasterSubItem(item.id);
+                                toggleMasterSubItem(item.id, isSubOpen);
                               }}
                               className="p-0.5 hover:text-white text-slate-400 transition-colors"
                             >
@@ -591,18 +600,44 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                                   handleLinkClick();
                                 }}
                                 className={cn(
-                                  "flex items-center gap-2 pl-3 py-1.5 text-[11.5px] transition-all select-none",
+                                  "flex items-center gap-2.5 pl-3 py-1.5 text-[11.5px] transition-all select-none",
                                   isSubActive
                                     ? "sidebar-active-cutout pr-4 my-1.5"
                                     : "mr-3.5 pr-2.5 rounded-lg font-medium text-slate-300/85 hover:text-white hover:bg-white/[0.06]"
                                 )}
                               >
-                                <span
-                                  className={cn(
-                                    "w-1.5 h-1.5 rounded-full shrink-0",
-                                    isSubActive ? "bg-[#083B7E]" : "bg-current opacity-70"
-                                  )}
-                                />
+                                {renderIcon(
+                                  sub.label.includes("Catalog")
+                                    ? "LayoutGrid"
+                                    : sub.label.includes("Admissions")
+                                      ? "UserPlus"
+                                      : sub.label.includes("Academics")
+                                        ? "BookOpen"
+                                        : sub.label.includes("Staff")
+                                          ? "Briefcase"
+                                          : sub.label.includes("Examination")
+                                            ? "FileCheck2"
+                                            : sub.label.includes("Finance")
+                                              ? "IndianRupee"
+                                              : sub.label.includes("Transport")
+                                                ? "Bus"
+                                                : sub.label.includes("Communication")
+                                                  ? "MessageSquare"
+                                                  : sub.label.includes("AI")
+                                                    ? "Wand2"
+                                                    : sub.label.includes("Gate")
+                                                      ? "Ticket"
+                                                      : sub.label.includes("Reports")
+                                                        ? "BarChart3"
+                                                        : sub.label.includes("Settings")
+                                                          ? "Settings"
+                                                          : sub.label.includes("Register")
+                                                            ? "PlusCircle"
+                                                            : sub.label.includes("Directory")
+                                                              ? "Building2"
+                                                              : "Layers",
+                                  isSubActive
+                                )}
                                 <span className="truncate">{sub.label}</span>
                               </Link>
                             );
@@ -707,6 +742,18 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     isGroupAllowedForTenant(group.id)
                 )
                 .map((group: NavigationGroup) => {
+                  const visibleItems =
+                    group.id === "birthday"
+                      ? group.items.filter((item) =>
+                          isBirthdaySubmoduleAllowed(
+                            item.href,
+                            (activeSession?.tenant?.systemSettings as Record<string, unknown> | null) ||
+                              null
+                          )
+                        )
+                      : group.items;
+                  if (visibleItems.length === 0) return null;
+
                   const hasActiveChild =
                     (group.id === "attendance" &&
                       (pathname.startsWith("/attendance") ||
@@ -719,7 +766,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         pathname.startsWith("/attendance/devices") ||
                         pathname.startsWith("/academics/configuration") ||
                         pathname.startsWith("/finance/settings"))) ||
-                    group.items.some(
+                    visibleItems.some(
                       (item) =>
                         pathname === item.href ||
                         (item.href === "/admissions/overview" && pathname === "/admissions") ||
@@ -728,51 +775,6 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   const isGroupOpen = searchQuery
                     ? true
                     : openGroupId === group.id;
-
-                  const isDirectLinkGroup = group.id === "make-pass" && group.items.length === 1;
-                  if (isDirectLinkGroup) {
-                    const directItem = group.items[0];
-                    const isDirectActive =
-                      pathname === directItem.href || pathname.startsWith(`${directItem.href}/`);
-                    return (
-                      <div key={group.id} ref={hasActiveChild ? activeGroupRef : undefined}>
-                        {!isOpen && (
-                          <div className="hidden lg:block border-t border-white/10 mx-2 my-1.5" />
-                        )}
-                        <div className={cn(isDirectActive && isOpen ? "" : "pr-3.5", !isOpen && "lg:pr-0")}>
-                          <Link
-                            href={directItem.href}
-                            title={group.title}
-                            onClick={handleLinkClick}
-                            className={cn(
-                              "group flex w-full items-center justify-between text-[11px] font-bold tracking-wider uppercase transition-all duration-150 select-none",
-                              isDirectActive
-                                ? isOpen
-                                  ? "sidebar-active-cutout pl-3.5 pr-4 py-2 my-1"
-                                  : "sidebar-active-cutout my-1 lg:my-0.5 lg:w-full lg:h-10 lg:pl-0 lg:pr-2 lg:justify-center"
-                                : isOpen
-                                  ? "px-3 py-1.5 rounded-lg text-white hover:text-amber-300 hover:bg-white/[0.06]"
-                                  : "lg:mx-auto lg:h-10 lg:w-10 lg:p-0 lg:justify-center rounded-xl text-white hover:bg-white/[0.08]"
-                            )}
-                          >
-                            {!isOpen ? (
-                              renderIcon(directItem.iconName, isDirectActive, directItem.iconColorClass)
-                            ) : (
-                              <>
-                                <span className="truncate">{group.title}</span>
-                                <ChevronRight
-                                  className={cn(
-                                    "h-3.5 w-3.5 shrink-0 ml-1 transition-transform group-hover:translate-x-0.5",
-                                    isDirectActive ? "text-[#083B7E] dark:text-[#2DD4BF]" : "text-white/85"
-                                  )}
-                                />
-                              </>
-                            )}
-                          </Link>
-                        </div>
-                      </div>
-                    );
-                  }
 
                   return (
                     <div
@@ -788,7 +790,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                           suppressHydrationWarning
                           onClick={() => toggleGroup(group.id, isGroupOpen)}
                           className={cn(
-                            "flex w-full items-center justify-between px-3 py-1.5 rounded-lg text-[11px] font-bold tracking-wider uppercase transition-colors cursor-pointer select-none",
+                            "flex w-full items-center justify-between px-3 py-1.5 rounded-lg text-xs font-extrabold tracking-wider uppercase transition-colors cursor-pointer select-none",
                             hasActiveChild
                               ? "text-[#F59E0B] bg-amber-500/15 border border-amber-400/30 shadow-xs"
                               : "text-white hover:text-amber-300 hover:bg-white/[0.06]"
@@ -819,7 +821,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                             !isOpen && "lg:my-0 lg:border-0 lg:bg-none lg:divide-y-0 lg:p-0 lg:pl-0 lg:space-y-1"
                           )}
                         >
-                          {group.items.map((item) => {
+                          {visibleItems.map((item) => {
                             const isActive =
                               pathname === item.href ||
                               (item.href === "/admissions/overview" && pathname === "/admissions") ||
@@ -832,7 +834,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                                 title={item.label}
                                 onClick={handleLinkClick}
                                 className={cn(
-                                  "group flex items-center gap-3 pl-3.5 py-2 text-xs transition-all duration-150",
+                                  "group flex items-center gap-3 pl-3.5 py-2 text-[13px] font-semibold transition-all duration-150",
                                   isActive
                                     ? isOpen
                                       ? "sidebar-active-cutout pr-4 my-0"
@@ -862,7 +864,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   title="School SOP Guidebook"
                   onClick={handleLinkClick}
                   className={cn(
-                    "group flex items-center gap-3 pl-3.5 py-2 text-xs transition-all duration-150",
+                    "group flex items-center gap-3 pl-3.5 py-2 text-[13px] font-semibold transition-all duration-150",
                     pathname === "/support/guidebook"
                       ? isOpen
                         ? "sidebar-active-cutout pr-4 my-1.5"

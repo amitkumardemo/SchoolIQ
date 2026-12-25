@@ -91,15 +91,21 @@ export const SpreadsheetImportInsights: React.FC<SpreadsheetImportInsightsProps>
 
         <button
           type="button"
+          title={showMapper ? "Hide Column Mapper" : "Check / Map Columns"}
+          aria-label={showMapper ? "Hide Column Mapper" : "Check / Map Columns"}
           onClick={() => setShowMapper((p) => !p)}
-          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] px-2.5 py-1 text-[11px] font-semibold text-blue-700 dark:text-sky-300 hover:border-blue-400 cursor-pointer"
+          className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#0B1222] text-[11px] text-blue-700 dark:text-sky-300 hover:border-blue-400 cursor-pointer"
         >
-          {showMapper ? "Hide Column Mapper" : "Check / Map Columns"}
-          {showMapper ? (
-            <ChevronUp className="h-3.5 w-3.5" />
-          ) : (
-            <ChevronDown className="h-3.5 w-3.5" />
-          )}
+          <span className="uiverse-pill-icon">
+            {showMapper ? (
+              <ChevronUp className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronDown className="h-3.5 w-3.5" />
+            )}
+          </span>
+          <span className="uiverse-pill-label">
+            {showMapper ? "Hide Mapper" : "Map Columns"}
+          </span>
         </button>
       </div>
 

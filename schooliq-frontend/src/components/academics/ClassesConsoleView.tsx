@@ -10,6 +10,7 @@ import {
   Plus,
   Users,
   Loader2,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent } from "@/components/ui/Card";
@@ -269,14 +270,17 @@ export const ClassesConsoleView: React.FC = () => {
             {editingId && (
               <button
                 type="button"
+                title="Cancel Edit"
+                aria-label="Cancel Edit"
                 onClick={() => {
                   setEditingId(null);
                   setClassName("");
                   setSelectedSections([]);
                 }}
-                className="text-[11px] font-semibold text-slate-500 hover:text-slate-800"
+                className="uiverse-pill-btn uiverse-pill-sm bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-slate-800 dark:text-slate-300"
               >
-                Cancel Edit
+                <span className="uiverse-pill-icon"><X className="h-3.5 w-3.5" /></span>
+                <span className="uiverse-pill-label">Cancel Edit</span>
               </button>
             )}
           </div>
@@ -492,29 +496,35 @@ export const ClassesConsoleView: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className="py-3 px-4 text-right space-x-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingId(r.classId);
-                            setClassName(r.className);
-                            setSelectedSections(r.allSectionNames);
-                            setClassTeacherId(r.classTeacherId);
-                            setCoTeacherIds(r.coTeacherIds);
-                          }}
-                          className="p-1.5 rounded-lg bg-indigo-50 text-indigo-600 hover:bg-indigo-100"
-                          title="Edit Class"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(r.classId, r.sectionId, r.rowKey)}
-                          className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
-                          title="Delete / Move to Recycle Bin"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingId(r.classId);
+                              setClassName(r.className);
+                              setSelectedSections(r.allSectionNames);
+                              setClassTeacherId(r.classTeacherId);
+                              setCoTeacherIds(r.coTeacherIds);
+                            }}
+                            className="uiverse-pill-btn uiverse-pill-sm bg-indigo-50 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300"
+                            title="Edit Class"
+                            aria-label="Edit Class"
+                          >
+                            <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleDelete(r.classId, r.sectionId, r.rowKey)}
+                            className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+                            title="Delete / Move to Recycle Bin"
+                            aria-label="Delete Class"
+                          >
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

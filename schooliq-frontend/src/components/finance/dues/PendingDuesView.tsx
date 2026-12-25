@@ -512,16 +512,21 @@ export const PendingDuesView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleOpenReminder(item)}
-                          className="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200 transition-colors flex items-center gap-1"
+                          className="uiverse-pill-btn uiverse-pill-sm bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200"
                           title="Send Overdue Notice"
+                          aria-label="Send Overdue Notice"
                         >
-                          <Bell className="w-3.5 h-3.5" /> Notice
+                          <span className="uiverse-pill-icon"><Bell className="w-3.5 h-3.5" /></span>
+                          <span className="uiverse-pill-label">Notice</span>
                         </button>
                         <Link
                           href="/finance/fees-receipt"
-                          className="px-2.5 py-1 rounded-md text-xs font-semibold bg-blue-600 text-white hover:bg-blue-700 transition-colors flex items-center gap-1"
+                          title="Pay Fees"
+                          aria-label="Pay Fees"
+                          className="uiverse-pill-btn uiverse-pill-sm bg-blue-600 text-white hover:bg-blue-700"
                         >
-                          <CreditCard className="w-3.5 h-3.5" /> Pay
+                          <span className="uiverse-pill-icon"><CreditCard className="w-3.5 h-3.5" /></span>
+                          <span className="uiverse-pill-label">Pay</span>
                         </Link>
                       </div>
                     </td>

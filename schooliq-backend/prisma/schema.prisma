@@ -232,6 +232,28 @@ model Tenant {
   gateGuardAssignments      GateGuardAssignment[]
   gatePassNotifications     GatePassNotification[]
   gatePassAuditLogs         GatePassAuditLog[]
+  masterBirthdayTemplates   TenantBirthdayTemplateAllocation[]
+  birthdayTemplates         BirthdayTemplate[]
+  birthdayAssignments       BirthdayTemplateAssignment[]
+  birthdayOverrides         BirthdayIndividualOverride[]
+  birthdayMessageTemplates  BirthdayMessageTemplate[]
+  birthdayAutomationSetting BirthdayAutomationSettings?
+  birthdayScheduledJobs     BirthdayScheduledJob[]
+  birthdaySendQueues        BirthdaySendQueue[]
+  birthdayGeneratedCards    BirthdayGeneratedCard[]
+  birthdaySendHistories     BirthdaySendHistory[]
+  birthdayDeliveryLogs      BirthdayDeliveryLog[]
+  gradingSchemes            GradingScheme[]
+  assessmentPatterns        AssessmentPattern[]
+  reportCardConfigs         ReportCardConfig[]
+  tenantExamTemplates       TenantExamTemplateAllocation[]
+  examVault                 SchoolExamVault?
+  examCycles                ExamCycle[]
+  studentMarkEntries        StudentMarkEntry[]
+  markCalculationAudits     StudentMarkCalculationAudit[]
+  studentReportCards        StudentReportCard[]
+  studentReportCardVersions StudentReportCardVersion[]
+  academicLockAuditLogs     AcademicLockAuditLog[]
 
   @@index([schoolCode])
   @@index([status])
@@ -289,6 +311,12 @@ model AcademicSession {
   tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   classes Class[]
   exams   Exam[]
+  gradingSchemes     GradingScheme[]
+  assessmentPatterns AssessmentPattern[]
+  reportCardConfigs  ReportCardConfig[]
+  examCycles         ExamCycle[]
+  studentMarkEntries StudentMarkEntry[]
+  studentReportCards StudentReportCard[]
 
   @@unique([tenantId, name])
   @@map("academic_sessions")
@@ -494,9 +522,12 @@ model Class {
 
   branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
   academicSession AcademicSession @relation(fields: [academicSessionId], references: [id], onDelete: Cascade)
-  sections        Section[]
-  exams           Exam[]
-  questions       Question[]
+  sections                    Section[]
+  exams                       Exam[]
+  questions                   Question[]
+  birthdayTemplateAssignments BirthdayTemplateAssignment[]
+  studentMarkEntries          StudentMarkEntry[]
+  studentReportCards          StudentReportCard[]
 
   @@unique([tenantId, branchId, academicSessionId, name])
   @@map("classes")
@@ -522,6 +553,8 @@ model Section {
   attendanceSessions      AttendanceSession[]
   periodAttendances       PeriodAttendance[]
   dailyAttendanceSessions DailyAttendanceSession[]
+  studentMarkEntries      StudentMarkEntry[]
+  studentReportCards      StudentReportCard[]
 
   @@unique([classId, name])
   @@map("sections")
@@ -594,6 +627,8 @@ model Student {
   omrScanPages            OmrScanPage[]
   results                 StudentExamResult[]
   gatePasses              GatePass[]
+  markEntries             StudentMarkEntry[]
+  reportCards             StudentReportCard[]
 
   @@unique([tenantId, admissionNo])
   @@index([tenantId, recordType, status])
@@ -1278,6 +1313,7 @@ model Subject {
   teacherAllocs      TeacherAllocation[]
   attendanceSessions AttendanceSession[]
   periodAttendances  PeriodAttendance[]
+  markEntries        StudentMarkEntry[]
 
   @@unique([tenantId, code])
   @@unique([tenantId, name])
@@ -2797,4 +2833,820 @@ model GatePassAuditLog {
   @@index([tenantId, createdAt])
   @@index([tenantId, gatePassId])
   @@map("gate_pass_audit_logs")
+}
+
+// =========================================================================
+// 11. BIRTHDAY AUTOMATION & CARD STUDIO
+// =========================================================================
+
+model MasterBirthdayTemplate {
+  id             String   @id @default(uuid())
+  code           String   @unique
+  name           String
+  description    String?
+  recipientScope String   @default("STUDENT") // STUDENT | STAFF
+  themeKey       String // MASTER_JUNIOR_CARTOON | MASTER_ROYAL_BLUE_GOLD | MASTER_ROYAL_PURPLE | MASTER_SCHOOL_HERITAGE | ...
+  categoryLabel  String   @default("Multi-Tenant Placeholder")
+  orientation    String   @default("PORTRAIT") // PORTRAIT | LANDSCAPE
+  artworkUrl     String?  @db.Text
+  isSystem       Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  allocations TenantBirthdayTemplateAllocation[]
+
+  @@index([recipientScope, isActive, sortOrder])
+  @@map("master_birthday_templates")
+}
+
+model TenantBirthdayTemplateAllocation {
+  id               String   @id @default(uuid())
+  tenantId         String
+  masterTemplateId String
+  isAllowed        Boolean  @default(true)
+  assignedAt       DateTime @default(now())
+  assignedBy       String?
+
+  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  masterTemplate MasterBirthdayTemplate @relation(fields: [masterTemplateId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, masterTemplateId])
+  @@index([tenantId, isAllowed])
+  @@map("tenant_birthday_template_allocations")
+}
+
+model BirthdayTemplate {
+  id               String   @id @default(uuid())
+  tenantId         String
+  masterTemplateId String?
+  code             String
+  name           String
+  description    String?
+  recipientScope String   @default("STUDENT") // STUDENT | STAFF
+  themeKey       String   @default("JUNIOR_CARTOON") // JUNIOR_CARTOON | ROYAL_BLUE_GOLD | ROYAL_PURPLE | SCHOOL_LANDSCAPE | STAFF_LANDSCAPE | CUSTOM
+  categoryLabel  String   @default("Custom")
+  orientation    String   @default("PORTRAIT") // PORTRAIT | LANDSCAPE
+  artworkUrl     String? // Optional custom uploaded background stored in R2
+  preserveAspect Boolean  @default(true)
+  configJson     Json? // Styling, colors, typography, overlays
+  priority       Int      @default(10)
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant         Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignments    BirthdayTemplateAssignment[]
+  overrides      BirthdayIndividualOverride[]
+  messages       BirthdayMessageTemplate[]
+  generatedCards BirthdayGeneratedCard[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, recipientScope, isActive])
+  @@index([tenantId, priority])
+  @@map("birthday_templates")
+}
+
+model BirthdayTemplateAssignment {
+  id             String   @id @default(uuid())
+  tenantId       String
+  templateId     String
+  recipientScope String   @default("STUDENT") // STUDENT | STAFF
+  classId        String?
+  className      String? // Normalized class label e.g. "Balvatika-1st", "1st", "6th"
+  staffCategory  String? // ALL | TEACHER | PRINCIPAL | OFFICE_STAFF | SUPPORT_STAFF
+  priority       Int      @default(10)
+  isActive       Boolean  @default(true)
+  allowOverride  Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template BirthdayTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  class    Class?           @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, recipientScope, isActive])
+  @@index([tenantId, templateId])
+  @@index([tenantId, classId])
+  @@index([tenantId, className])
+  @@map("birthday_template_assignments")
+}
+
+model BirthdayIndividualOverride {
+  id              String   @id @default(uuid())
+  tenantId        String
+  recipientType   String // STUDENT | STAFF
+  recipientId     String // Student.id or TenantMembership.id
+  templateId      String?
+  customMessage   String?
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template BirthdayTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, recipientType, recipientId])
+  @@index([tenantId, recipientType, recipientId])
+  @@index([tenantId, templateId])
+  @@map("birthday_individual_overrides")
+}
+
+model BirthdayMessageTemplate {
+  id             String   @id @default(uuid())
+  tenantId       String
+  title          String
+  recipientScope String   @default("STUDENT") // STUDENT | STAFF
+  themeKey       String?
+  templateId     String?
+  className      String?
+  staffCategory  String? // TEACHER | PRINCIPAL | OFFICE_STAFF | SUPPORT_STAFF | ALL
+  language       String   @default("EN") // EN | HI
+  body           String   @db.Text
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template BirthdayTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, recipientScope, isActive])
+  @@index([tenantId, templateId])
+  @@map("birthday_message_templates")
+}
+
+model BirthdayAutomationSettings {
+  id                        String   @id @default(uuid())
+  tenantId                  String   @unique
+  isEnabled                 Boolean  @default(true)
+  sendTime                  String   @default("06:00") // HH:mm in timezone
+  timezone                  String   @default("Asia/Kolkata")
+  enableStudents            Boolean  @default(true)
+  enableStaff               Boolean  @default(true)
+  deliveryChannel           String   @default("WHATSAPP") // WHATSAPP | SMS | WHATSAPP_AND_SMS
+  whatsappProvider          String   @default("NONE") // META_CLOUD | CUSTOM_WEBHOOK | NONE
+  whatsappPhoneNumberId     String?
+  whatsappTokenEncrypted    String?  @db.Text
+  whatsappTemplateName      String?
+  whatsappLanguage          String   @default("en")
+  whatsappWebhookUrl        String?
+  smsProvider               String   @default("APITXT") // APITXT | CUSTOM_HTTP | NONE
+  smsApiUrl                 String?
+  smsSenderId               String?
+  smsApiKeyEncrypted        String?  @db.Text
+  smsTemplateId             String?
+  smsPeId                   String?
+  deliveryWebhookUrl        String?
+  publicMediaBaseUrl        String?
+  lockedFields              Json? // Array of locked credential field keys e.g. ["smsSenderId","whatsappToken"]
+  defaultStudentTemplateId  String?
+  defaultStaffTemplateId    String?
+  defaultMessage            String?  @db.Text
+  feb29Policy               String   @default("FEB_28") // FEB_28 | MAR_01 | SKIP
+  maxRetries                Int      @default(3)
+  rateLimitPerMinute        Int      @default(30)
+  prepHourIst               Int      @default(18) // Evening before preparation (default 18:00 IST)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("birthday_automation_settings")
+}
+
+model BirthdayScheduledJob {
+  id               String    @id @default(uuid())
+  tenantId         String
+  jobType          String // PREPARATION | DAILY_SEND | MANUAL_BATCH
+  runDateIst       String // YYYY-MM-DD in Asia/Kolkata
+  scheduledFor     DateTime
+  startedAt        DateTime  @default(now())
+  finishedAt       DateTime?
+  status           String    @default("RUNNING") // RUNNING | COMPLETED | FAILED | SKIPPED
+  studentsEligible Int       @default(0)
+  staffEligible    Int       @default(0)
+  queuedCount      Int       @default(0)
+  sentCount        Int       @default(0)
+  failedCount      Int       @default(0)
+  skippedCount     Int       @default(0)
+  notes            String?   @db.Text
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tenant Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  queues BirthdaySendQueue[]
+
+  @@unique([tenantId, jobType, runDateIst])
+  @@index([tenantId, scheduledFor])
+  @@index([tenantId, status])
+  @@map("birthday_scheduled_jobs")
+}
+
+model BirthdaySendQueue {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  jobId              String?
+  dedupeKey          String // LIVE:STUDENT:<id>:YYYY-MM-DD or TEST:<uuid>
+  recipientType      String // STUDENT | STAFF
+  recipientId        String
+  recipientName      String
+  recipientCode      String? // admissionNo or employeeId
+  classOrDesignation String?
+  mobileNumber       String?
+  birthdayDateIst    String // YYYY-MM-DD
+  templateId         String?
+  messageText        String?   @db.Text
+  cardId             String?
+  channel            String    @default("WHATSAPP") // WHATSAPP | SMS | WHATSAPP_AND_SMS
+  status             String    @default("QUEUED") // SCHEDULED | QUEUED | PROCESSING | SENT | DELIVERED | FAILED | SKIPPED
+  attempts           Int       @default(0)
+  maxAttempts        Int       @default(3)
+  nextRetryAt        DateTime?
+  scheduledFor       DateTime
+  lockedAt           DateTime?
+  skipOrErrorReason  String?   @db.Text
+  isTest             Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  job    BirthdayScheduledJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, status, scheduledFor])
+  @@index([tenantId, recipientType, recipientId])
+  @@index([tenantId, birthdayDateIst])
+  @@index([tenantId, templateId])
+  @@map("birthday_send_queue")
+}
+
+model BirthdayGeneratedCard {
+  id              String   @id @default(uuid())
+  tenantId        String
+  recipientType   String // STUDENT | STAFF
+  recipientId     String
+  recipientName   String
+  birthdayDateIst String // YYYY-MM-DD
+  templateId      String?
+  templateName    String
+  orientation     String   @default("PORTRAIT")
+  format          String   @default("PNG")
+  cardUrl         String   @db.Text
+  r2Key           String?
+  width           Int      @default(900)
+  height          Int      @default(1200)
+  createdAt       DateTime @default(now())
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template  BirthdayTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  histories BirthdaySendHistory[]
+
+  @@index([tenantId, recipientType, recipientId])
+  @@index([tenantId, birthdayDateIst])
+  @@index([tenantId, templateId])
+  @@map("birthday_generated_cards")
+}
+
+model BirthdaySendHistory {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  queueId            String?
+  recipientType      String // STUDENT | STAFF
+  recipientId        String
+  recipientName      String
+  recipientCode      String?
+  classOrDesignation String?
+  mobileNumber       String?
+  birthdayDateIst    String // YYYY-MM-DD
+  templateId         String?
+  templateName       String?
+  messageText        String    @db.Text
+  cardId             String?
+  generatedCardUrl   String?   @db.Text
+  channel            String // WHATSAPP | SMS | WHATSAPP_AND_SMS | PREVIEW
+  status             String    @default("QUEUED") // SCHEDULED | QUEUED | PROCESSING | SENT | DELIVERED | FAILED | SKIPPED
+  providerName       String?
+  providerMessageId  String?
+  failureReason      String?   @db.Text
+  isManual           Boolean   @default(false)
+  isTest             Boolean   @default(false)
+  sentByUserId       String?
+  sentAt             DateTime?
+  deliveredAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  card   BirthdayGeneratedCard? @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  logs   BirthdayDeliveryLog[]
+
+  @@index([tenantId, recipientType, recipientId])
+  @@index([tenantId, birthdayDateIst])
+  @@index([tenantId, templateId])
+  @@index([tenantId, status])
+  @@map("birthday_send_history")
+}
+
+model BirthdayDeliveryLog {
+  id               String   @id @default(uuid())
+  tenantId         String
+  historyId        String
+  attemptNo        Int      @default(1)
+  channel          String
+  providerName     String
+  requestSummary   String?  @db.Text
+  providerResponse String?  @db.Text
+  httpStatus       Int?
+  status           String // SENT | DELIVERED | FAILED | SKIPPED
+  errorMessage     String?  @db.Text
+  createdAt        DateTime @default(now())
+
+  tenant  Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  history BirthdaySendHistory @relation(fields: [historyId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, historyId])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@map("birthday_delivery_logs")
+}
+
+// =========================================================================
+// 19. SMART EXAMINATION & ACADEMIC INTELLIGENCE SYSTEM (PHASE 1 ENGINES)
+// =========================================================================
+
+enum AssessmentConfigStatus {
+  DRAFT
+  ACTIVE
+  ARCHIVED
+}
+
+enum SubjectAssessmentKind {
+  SCHOLASTIC
+  THEORY_PRACTICAL
+  GRADE_ONLY
+  OPTIONAL
+  ADDITIONAL
+}
+
+enum RoundingMode {
+  ROUND_HALF_UP
+  CEIL
+  FLOOR
+  NONE
+}
+
+enum MarkEntryStatus {
+  PRESENT
+  ABSENT
+  MEDICAL_LEAVE
+  EXEMPTED
+  NOT_APPLICABLE
+  WITHHELD
+}
+
+enum AcademicWorkflowState {
+  DRAFT
+  AUTO_SAVED
+  SUBMITTED
+  UNDER_VERIFICATION
+  APPROVED
+  REJECTED_LOCKED
+  PUBLISHED
+  LOCKED
+}
+
+enum ExamTemplateCategory {
+  ADMIT_CARD
+  REPORT_CARD
+  MARKSHEET
+  TIMETABLE
+  FEE_DEMAND_NOTICE
+}
+
+enum VerificationStatus {
+  VALID
+  REVOKED
+  SUPERSEDED
+  INVALID
+}
+
+enum LockScopeType {
+  TEACHER
+  SUBJECT
+  CLASS
+  SECTION
+  STUDENT
+  EXAM_CYCLE
+}
+
+model GradingScheme {
+  id                  String                 @id @default(uuid())
+  tenantId            String
+  academicSessionId   String
+  name                String
+  boardPreset         String                 @default("CUSTOM") // CBSE | HBSE | ICSE | STATE | CUSTOM
+  description         String?
+  passingPercent      Decimal                @default(33) @db.Decimal(5, 2)
+  subjectPassRequired Boolean                @default(true)
+  roundingMode        RoundingMode           @default(ROUND_HALF_UP)
+  graceMarksMax       Decimal                @default(0) @db.Decimal(5, 2)
+  status              AssessmentConfigStatus @default(DRAFT)
+  version             Int                    @default(1)
+  isDefault           Boolean                @default(false)
+  createdByUserId     String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicSession AcademicSession     @relation(fields: [academicSessionId], references: [id], onDelete: Cascade)
+  slabs           GradingSlab[]
+  patterns        AssessmentPattern[]
+
+  @@index([tenantId, academicSessionId, status])
+  @@map("exam_grading_schemes")
+}
+
+model GradingSlab {
+  id              String  @id @default(uuid())
+  gradingSchemeId String
+  grade           String // A1, A2, B1, etc.
+  minPercent      Decimal @db.Decimal(5, 2)
+  maxPercent      Decimal @db.Decimal(5, 2)
+  gradePoint      Decimal @default(0) @db.Decimal(4, 2)
+  remark          String?
+  isPass          Boolean @default(true)
+  orderIndex      Int     @default(1)
+
+  gradingScheme GradingScheme @relation(fields: [gradingSchemeId], references: [id], onDelete: Cascade)
+
+  @@index([gradingSchemeId, orderIndex])
+  @@map("exam_grading_slabs")
+}
+
+model AssessmentPattern {
+  id                  String                 @id @default(uuid())
+  tenantId            String
+  academicSessionId   String
+  gradingSchemeId     String?
+  name                String
+  code                String
+  boardPreset         String                 @default("CUSTOM") // CBSE | HBSE | ICSE | STATE | CUSTOM
+  description         String?
+  applicableClassIds  String[]               @default([])
+  termStructure       Json // [{ key: "TERM_1", label: "Term 1", weightPercent: 50, assessments: [...] }]
+  nonNumericPolicy    Json? // { ABSENT: "ZERO" | "EXCLUDE", MEDICAL_LEAVE: "EXCLUDE", EXEMPTED: "EXCLUDE" }
+  bestOfPolicy        Json? // Optional { groupKey, takeBest }
+  status              AssessmentConfigStatus @default(DRAFT)
+  version             Int                    @default(1)
+  isLockedByPublish   Boolean                @default(false)
+  createdByUserId     String?
+  activatedAt         DateTime?
+  archivedAt          DateTime?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  tenant          Tenant                  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicSession AcademicSession         @relation(fields: [academicSessionId], references: [id], onDelete: Cascade)
+  gradingScheme   GradingScheme?          @relation(fields: [gradingSchemeId], references: [id], onDelete: SetNull)
+  rules           AssessmentPatternRule[]
+  examCycles      ExamCycle[]
+  reportConfigs   ReportCardConfig[]
+
+  @@unique([tenantId, academicSessionId, code, version])
+  @@index([tenantId, academicSessionId, status])
+  @@map("exam_assessment_patterns")
+}
+
+model AssessmentPatternRule {
+  id                    String                @id @default(uuid())
+  patternId             String
+  assessmentCode        String // FA1 | FA2 | SA1 | ANNUAL | UNIT_TEST_1
+  assessmentLabel       String
+  termKey               String                @default("TERM_1")
+  subjectId             String? // null = applies to all subjects unless overridden
+  subjectKind           SubjectAssessmentKind @default(SCHOLASTIC)
+  maxMarks              Decimal               @db.Decimal(7, 2)
+  passingMarks          Decimal               @db.Decimal(7, 2)
+  theoryMaxMarks        Decimal?              @db.Decimal(7, 2)
+  practicalMaxMarks     Decimal?              @db.Decimal(7, 2)
+  theoryPassMarks       Decimal?              @db.Decimal(7, 2)
+  practicalPassMarks    Decimal?              @db.Decimal(7, 2)
+  internalMaxMarks      Decimal?              @db.Decimal(7, 2)
+  projectMaxMarks       Decimal?              @db.Decimal(7, 2)
+  weightPercent         Decimal               @default(100) @db.Decimal(6, 2)
+  includeInGrandTotal   Boolean               @default(true)
+  includeInRank         Boolean               @default(true)
+  orderIndex            Int                   @default(1)
+
+  pattern AssessmentPattern @relation(fields: [patternId], references: [id], onDelete: Cascade)
+
+  @@index([patternId, termKey, orderIndex])
+  @@map("exam_assessment_pattern_rules")
+}
+
+model ReportCardConfig {
+  id                  String                 @id @default(uuid())
+  tenantId            String
+  academicSessionId   String
+  patternId           String?
+  name                String
+  layoutType          String                 @default("TERM_AND_ANNUAL") // TERM_1 | TERM_2 | ANNUAL | SEMESTER | TERM_AND_ANNUAL
+  subjectOrderJson    Json? // Ordered list of subject IDs
+  columnsConfigJson   Json? // Visible marks/attendance/grade columns
+  coScholasticAreas   Json? // ["Work Education", "Art Education", "Health & PE", "Discipline"]
+  showAttendance      Boolean                @default(true)
+  showTeacherRemarks  Boolean                @default(true)
+  showPrincipalRemark Boolean                @default(true)
+  showRank            Boolean                @default(false)
+  holdIfFeePending    Boolean                @default(false)
+  feeClearancePolicy  String                 @default("FULL_PAYMENT") // FULL_PAYMENT | MIN_PERCENT | INSTALLMENT | NO_RESTRICTION
+  minFeePercent       Decimal                @default(100) @db.Decimal(5, 2)
+  status              AssessmentConfigStatus @default(DRAFT)
+  version             Int                    @default(1)
+  createdByUserId     String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicSession AcademicSession    @relation(fields: [academicSessionId], references: [id], onDelete: Cascade)
+  pattern         AssessmentPattern? @relation(fields: [patternId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, academicSessionId, status])
+  @@map("exam_report_card_configs")
+}
+
+model MasterExamTemplate {
+  id             String               @id @default(uuid())
+  code           String               @unique
+  name           String
+  category       ExamTemplateCategory
+  boardStyle     String               @default("UNIVERSAL") // CBSE | HBSE | ICSE | PRIMARY | SENIOR | UNIVERSAL
+  orientation    String               @default("PORTRAIT") // PORTRAIT | LANDSCAPE
+  description    String?
+  thumbnailUrl   String?
+  layoutJson     Json // Placeholder-driven dynamic block definitions
+  isActive       Boolean              @default(true)
+  isDefault      Boolean              @default(false)
+  version        Int                  @default(1)
+  createdAt      DateTime             @default(now())
+  updatedAt      DateTime             @updatedAt
+
+  allocations TenantExamTemplateAllocation[]
+
+  @@index([category, isActive])
+  @@map("master_exam_templates")
+}
+
+model TenantExamTemplateAllocation {
+  id               String               @id @default(uuid())
+  tenantId         String
+  masterTemplateId String
+  category         ExamTemplateCategory
+  isEnabled        Boolean              @default(true)
+  isDefault        Boolean              @default(false)
+  assignedByUserId String?
+  assignedAt       DateTime             @default(now())
+
+  tenant         Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  masterTemplate MasterExamTemplate @relation(fields: [masterTemplateId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, masterTemplateId])
+  @@index([tenantId, category, isEnabled])
+  @@map("tenant_exam_template_allocations")
+}
+
+model SchoolExamVault {
+  id                            String   @id @default(uuid())
+  tenantId                      String   @unique
+  razorpayKeyId                 String?
+  razorpayKeySecretEncrypted    String?  @db.Text
+  razorpayWebhookSecretEnc      String?  @db.Text
+  razorpayMode                  String   @default("SCHOOL_OWN") // SCHOOL_OWN | PLATFORM
+  whatsappProvider              String   @default("NONE") // NONE | META_CLOUD | WEBHOOK
+  whatsappPhoneNumberId         String?
+  whatsappTokenEncrypted        String?  @db.Text
+  whatsappWebhookUrl            String?
+  whatsappAdmitTemplateName     String?
+  whatsappDemandTemplateName    String?
+  whatsappReportTemplateName    String?
+  smsProvider                   String   @default("NONE") // NONE | APITXT
+  smsApiKeyEncrypted            String?  @db.Text
+  smsSenderId                   String?
+  smsDemandTemplateId           String?
+  autoSendAdmitOnFeePaid        Boolean  @default(true)
+  lockedFields                  String[] @default([])
+  updatedByUserId               String?
+  updatedAt                     DateTime @updatedAt
+  createdAt                     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("school_exam_vaults")
+}
+
+model ExamCycle {
+  id                  String                 @id @default(uuid())
+  tenantId            String
+  academicSessionId   String
+  patternId           String?
+  code                String // FA1, FA2, SA1, ANNUAL, UT1
+  name                String // "Formative Assessment 1"
+  category            String                 @default("CUSTOM") // FA | SA | UNIT_TEST | HALF_YEARLY | ANNUAL | PRE_BOARD | PRACTICAL | CUSTOM
+  termKey             String                 @default("TERM_1")
+  applicableClassIds  String[]               @default([])
+  startDate           DateTime?              @db.Date
+  endDate             DateTime?              @db.Date
+  weightPercent       Decimal                @default(100) @db.Decimal(6, 2)
+  instructions        String?
+  status              AcademicWorkflowState  @default(DRAFT)
+  timetablePublished  Boolean                @default(false)
+  admitCardsPublished Boolean                @default(false)
+  createdByUserId     String?
+  createdAt           DateTime               @default(now())
+  updatedAt           DateTime               @updatedAt
+
+  tenant          Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicSession AcademicSession    @relation(fields: [academicSessionId], references: [id], onDelete: Cascade)
+  pattern         AssessmentPattern? @relation(fields: [patternId], references: [id], onDelete: SetNull)
+  markEntries     StudentMarkEntry[]
+
+  @@unique([tenantId, academicSessionId, code])
+  @@index([tenantId, academicSessionId, status])
+  @@map("exam_cycles")
+}
+
+model StudentMarkEntry {
+  id                String                @id @default(uuid())
+  tenantId          String
+  academicSessionId String
+  examCycleId       String
+  studentId         String
+  classId           String
+  sectionId         String?
+  subjectId         String
+  assessmentKind    SubjectAssessmentKind @default(SCHOLASTIC)
+  maxMarks          Decimal               @db.Decimal(7, 2)
+  passingMarks      Decimal               @db.Decimal(7, 2)
+  theoryObtained    Decimal?              @db.Decimal(7, 2)
+  practicalObtained Decimal?              @db.Decimal(7, 2)
+  internalObtained  Decimal?              @db.Decimal(7, 2)
+  projectObtained   Decimal?              @db.Decimal(7, 2)
+  obtainedMarks     Decimal?              @db.Decimal(7, 2)
+  gradeOverride     String?
+  markStatus        MarkEntryStatus       @default(PRESENT)
+  workflowState     AcademicWorkflowState @default(DRAFT)
+  teacherUserId     String?
+  teacherRemark     String?
+  rejectionReason   String?
+  isLocked          Boolean               @default(false)
+  lockedAt          DateTime?
+  lockedByUserId    String?
+  submittedAt       DateTime?
+  approvedAt        DateTime?
+  approvedByUserId  String?
+  publishedAt       DateTime?
+  version           Int                   @default(1)
+  autoSavedAt       DateTime?
+  createdAt         DateTime              @default(now())
+  updatedAt         DateTime              @updatedAt
+
+  tenant          Tenant                        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicSession AcademicSession               @relation(fields: [academicSessionId], references: [id], onDelete: Cascade)
+  examCycle       ExamCycle                     @relation(fields: [examCycleId], references: [id], onDelete: Cascade)
+  student         Student                       @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class           Class                         @relation(fields: [classId], references: [id], onDelete: Restrict)
+  section         Section?                      @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  subject         Subject                       @relation(fields: [subjectId], references: [id], onDelete: Restrict)
+  audits          StudentMarkCalculationAudit[]
+
+  @@unique([tenantId, examCycleId, studentId, subjectId])
+  @@index([tenantId, classId, sectionId, examCycleId])
+  @@index([tenantId, studentId, academicSessionId])
+  @@index([tenantId, workflowState])
+  @@map("student_mark_entries")
+}
+
+model StudentMarkCalculationAudit {
+  id                String   @id @default(uuid())
+  tenantId          String
+  markEntryId       String
+  originalMarks     Decimal? @db.Decimal(7, 2)
+  finalMarks        Decimal? @db.Decimal(7, 2)
+  appliedWeightage  Decimal  @default(100) @db.Decimal(6, 2)
+  formulaVersion    String   @default("v1.0")
+  calculationStatus String   @default("COMPUTED") // COMPUTED | EXCLUDED | GRACE_APPLIED
+  detailsJson       Json?
+  computedAt        DateTime @default(now())
+
+  tenant    Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  markEntry StudentMarkEntry @relation(fields: [markEntryId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, markEntryId, computedAt])
+  @@map("student_mark_calculation_audits")
+}
+
+model StudentReportCard {
+  id                   String                @id @default(uuid())
+  tenantId             String
+  academicSessionId    String
+  studentId            String
+  classId              String
+  sectionId            String?
+  termKey              String                @default("ANNUAL") // TERM_1 | TERM_2 | ANNUAL
+  patternVersion       Int                   @default(1)
+  formulaVersion       String                @default("v1.0")
+  totalObtained        Decimal               @default(0) @db.Decimal(8, 2)
+  totalMaxMarks        Decimal               @default(0) @db.Decimal(8, 2)
+  percentage           Decimal               @default(0) @db.Decimal(6, 2)
+  overallGrade         String?
+  gradePoint           Decimal?              @db.Decimal(4, 2)
+  resultStatus         String                @default("PENDING") // PASS | COMPARTMENT | FAIL | NEEDS_IMPROVEMENT | PENDING
+  attendancePresent    Int                   @default(0)
+  attendanceTotalDays  Int                   @default(0)
+  attendancePercent    Decimal?              @db.Decimal(5, 2)
+  subjectsSnapshotJson Json? // Live aggregated subject breakdown
+  coScholasticJson     Json? // Co-scholastic grades
+  teacherRemark        String?
+  principalRemark      String?
+  workflowState        AcademicWorkflowState @default(DRAFT)
+  currentVersion       Int                   @default(1)
+  isLocked             Boolean               @default(false)
+  submittedByUserId    String?
+  submittedAt          DateTime?
+  approvedByUserId     String?
+  approvedAt           DateTime?
+  publishedByUserId    String?
+  publishedAt          DateTime?
+  rejectedReason       String?
+  verificationId       String?               @unique
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+
+  tenant          Tenant                     @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  academicSession AcademicSession            @relation(fields: [academicSessionId], references: [id], onDelete: Cascade)
+  student         Student                    @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  class           Class                      @relation(fields: [classId], references: [id], onDelete: Restrict)
+  section         Section?                   @relation(fields: [sectionId], references: [id], onDelete: SetNull)
+  versions        StudentReportCardVersion[]
+
+  @@unique([tenantId, academicSessionId, studentId, termKey])
+  @@index([tenantId, classId, sectionId, workflowState])
+  @@index([tenantId, academicSessionId, termKey])
+  @@map("student_report_cards")
+}
+
+model StudentReportCardVersion {
+  id                 String             @id @default(uuid())
+  tenantId           String
+  reportCardId       String
+  versionNumber      Int
+  verificationId     String             @unique
+  integrityHash      String // SHA-256 hash of canonical snapshot
+  verificationStatus VerificationStatus @default(VALID)
+  snapshotJson       Json // Immutable full student, marks, grades, attendance, remarks snapshot
+  templateVersion    Int                @default(1)
+  formulaVersion     String             @default("v1.0")
+  pdfUrl             String?
+  approvedByUserId   String?
+  approvedAt         DateTime?
+  publishedByUserId  String?
+  publishedAt        DateTime?
+  revokedReason      String?
+  revokedAt          DateTime?
+  createdAt          DateTime           @default(now())
+
+  tenant     Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  reportCard StudentReportCard @relation(fields: [reportCardId], references: [id], onDelete: Cascade)
+
+  @@unique([reportCardId, versionNumber])
+  @@index([tenantId, verificationId])
+  @@index([tenantId, verificationStatus])
+  @@map("student_report_card_versions")
+}
+
+model AcademicLockAuditLog {
+  id              String        @id @default(uuid())
+  tenantId        String
+  scopeType       LockScopeType
+  scopeId         String // teacherUserId | subjectId | classId | sectionId | studentId | examCycleId
+  action          String // LOCK | UNLOCK | REJECT | REOPEN | SUBMIT | APPROVE | PUBLISH | REVOKE
+  previousState   String?
+  newState        String?
+  previousVersion Int?
+  newVersion      Int?
+  reason          String
+  actorUserId     String
+  actorName       String?
+  metadataJson    Json?
+  createdAt       DateTime      @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, scopeType, scopeId])
+  @@index([tenantId, createdAt])
+  @@map("academic_lock_audit_logs")
 }

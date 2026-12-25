@@ -140,10 +140,13 @@ export const SubjectsConsoleView: React.FC = () => {
                   </label>
                   <button
                     type="button"
+                    title="Manage Types"
+                    aria-label="Manage Types"
                     onClick={() => setShowManageTypes(true)}
-                    className="px-2 py-0.5 rounded-full border border-slate-300 text-[10px] font-bold text-slate-700 hover:bg-slate-50"
+                    className="uiverse-pill-btn uiverse-pill-sm border border-slate-300 text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:text-slate-200"
                   >
-                    + Manage Types
+                    <span className="uiverse-pill-icon"><Plus className="h-3.5 w-3.5" /></span>
+                    <span className="uiverse-pill-label">Manage Types</span>
                   </button>
                 </div>
                 <div className="flex flex-wrap gap-3 rounded-lg border border-slate-200 p-2.5 bg-slate-50/70">
@@ -259,27 +262,35 @@ export const SubjectsConsoleView: React.FC = () => {
                       <td className="py-3 px-4 font-mono text-slate-600">
                         {sub.code || "—"}
                       </td>
-                      <td className="py-3 px-4 text-right space-x-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingId(sub.id);
-                            setName(sub.name);
-                            setCode(sub.code);
-                            setTypes(sub.types);
-                            setMergeWithId(sub.mergeWithId);
-                          }}
-                          className="p-1.5 rounded-lg bg-blue-50 text-blue-600 hover:bg-blue-100"
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDelete(sub.id)}
-                          className="p-1.5 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
+                      <td className="py-3 px-4 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            title="Edit Subject"
+                            aria-label="Edit Subject"
+                            onClick={() => {
+                              setEditingId(sub.id);
+                              setName(sub.name);
+                              setCode(sub.code);
+                              setTypes(sub.types);
+                              setMergeWithId(sub.mergeWithId);
+                            }}
+                            className="uiverse-pill-btn uiverse-pill-sm bg-blue-50 text-blue-600 hover:bg-blue-100 dark:bg-blue-950/60 dark:text-blue-300"
+                          >
+                            <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            title="Delete Subject"
+                            aria-label="Delete Subject"
+                            onClick={() => void handleDelete(sub.id)}
+                            className="uiverse-pill-btn uiverse-pill-sm bg-rose-50 text-rose-600 hover:bg-rose-100 dark:bg-rose-950/60 dark:text-rose-300"
+                          >
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))

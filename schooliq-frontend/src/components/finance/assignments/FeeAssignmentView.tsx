@@ -293,10 +293,12 @@ export const FeeAssignmentView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => setSelectedAssignmentForLedger(row)}
-                        className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-blue-600 transition-colors"
+                        className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-blue-600"
                         title="View Full Installments Ledger"
+                        aria-label="View Full Installments Ledger"
                       >
-                        <Eye className="w-3.5 h-3.5" />
+                        <span className="uiverse-pill-icon"><Eye className="w-3.5 h-3.5" /></span>
+                        <span className="uiverse-pill-label">Ledger</span>
                       </button>
                     </td>
                   </tr>

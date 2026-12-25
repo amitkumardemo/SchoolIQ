@@ -312,13 +312,6 @@ export const ThermalGatePassReceipt: React.FC<ThermalGatePassReceiptProps> = ({
         }
       `}</style>
 
-      <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed max-w-md mx-auto text-center print:hidden">
-        Select <strong>POS80</strong> with <strong>72mm</strong> paper width for the{" "}
-        <strong>80mm</strong> roll (KP307-UEWB). Set margins to <strong>None</strong>, scale to{" "}
-        <strong>100%</strong>, and turn off &ldquo;Headers and footers&rdquo;. Choose a paper
-        length that fits the entire pass on one page.
-      </p>
-
       {/* 72mm Printable Receipt (fits 80mm thermal roll with 4mm side safety) */}
       <div className="thermal-gatepass-print-root mx-auto w-[72mm] bg-white text-black border border-slate-300 shadow-sm p-3 text-center font-sans">
         {logoSrc && (
@@ -397,20 +390,26 @@ export const ThermalGatePassReceipt: React.FC<ThermalGatePassReceiptProps> = ({
         <div className="flex flex-wrap items-center justify-center gap-2.5 print:hidden">
           <button
             type="button"
+            title="Print 80mm Thermal Gate Pass"
+            aria-label="Print 80mm Thermal Gate Pass"
             onClick={() => window.print()}
-            className="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm"
+            className="uiverse-pill-btn bg-blue-600 hover:bg-blue-700 text-white shadow-sm"
           >
-            <Printer className="h-4 w-4" />
-            <span>Print 80mm Thermal Gate Pass</span>
+            <span className="uiverse-pill-icon"><Printer className="h-4 w-4" /></span>
+            <span className="uiverse-pill-label">Print 80mm Thermal Gate Pass</span>
           </button>
           <button
             type="button"
+            title="Download 80mm Receipt (PNG)"
+            aria-label="Download 80mm Receipt (PNG)"
             onClick={handleDownloadThermalPng}
             disabled={downloading}
-            className="cursor-pointer inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold shadow-sm disabled:opacity-60"
+            className="uiverse-pill-btn border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 shadow-sm"
           >
-            <Download className="h-4 w-4" />
-            <span>{downloading ? "Generating..." : "Download 80mm Receipt (PNG)"}</span>
+            <span className="uiverse-pill-icon"><Download className="h-4 w-4" /></span>
+            <span className="uiverse-pill-label">
+              {downloading ? "Generating..." : "Download PNG"}
+            </span>
           </button>
         </div>
       )}

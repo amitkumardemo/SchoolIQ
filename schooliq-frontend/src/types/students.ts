@@ -150,6 +150,10 @@ export interface Student {
   religion?: string;
   caste?: string;
   aadhaarNumber?: string;
+  penNumber?: string;
+  rteType?: string;
+  fatherName?: string;
+  motherName?: string;
   motherTongue: string;
 
   // Medical & Emergency

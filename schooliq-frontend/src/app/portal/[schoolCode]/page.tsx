@@ -4,7 +4,7 @@ import { SchoolLoginView } from "@/components/auth/SchoolLoginView";
 export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
-  title: "School Portal | SchoolIQ by ANVAYROBO",
+  title: "School Portal | SchoolIQ by AnvayRobo IT Solutions Private Limited",
   description:
     "Dedicated multi-tenant school workspace login for Principals, Administrators, Teachers, and Staff.",
 };

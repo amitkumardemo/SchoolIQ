@@ -288,18 +288,22 @@ export const RouteMasterView: React.FC = () => {
                 <button
                   type="button"
                   title="Add Frequency"
+                  aria-label="Add Frequency"
                   onClick={() => openFreqModal(false)}
-                  className="cursor-pointer inline-flex items-center justify-center w-9 h-9 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white"
+                  className="uiverse-pill-btn uiverse-pill-sm bg-indigo-600 hover:bg-indigo-700 text-white"
                 >
-                  <Plus className="h-4 w-4" />
+                  <span className="uiverse-pill-icon"><Plus className="h-4 w-4" /></span>
+                  <span className="uiverse-pill-label">Add Frequency</span>
                 </button>
                 <button
                   type="button"
                   title="Edit Selected Frequency"
+                  aria-label="Edit Selected Frequency"
                   onClick={() => openFreqModal(true)}
-                  className="cursor-pointer inline-flex items-center justify-center w-9 h-9 rounded-lg bg-rose-600 hover:bg-rose-700 text-white"
+                  className="uiverse-pill-btn uiverse-pill-sm bg-rose-600 hover:bg-rose-700 text-white"
                 >
-                  <Pencil className="h-3.5 w-3.5" />
+                  <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                  <span className="uiverse-pill-label">Edit Frequency</span>
                 </button>
               </div>
             </div>
@@ -431,10 +435,11 @@ export const RouteMasterView: React.FC = () => {
                           );
                         })}
                         <td className="py-2.5 px-3 text-right">
-                          <div className="inline-flex items-center gap-1">
+                          <div className="inline-flex items-center gap-1.5">
                             <button
                               type="button"
                               title="Edit Route"
+                              aria-label="Edit Route"
                               onClick={() => {
                                 setEditingId(r.id);
                                 setRouteName(r.routeName);
@@ -443,17 +448,20 @@ export const RouteMasterView: React.FC = () => {
                                   Array.isArray(r.months) ? r.months : ALL_MONTHS
                                 );
                               }}
-                              className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-lg bg-amber-400 hover:bg-amber-500 text-slate-900"
+                              className="uiverse-pill-btn uiverse-pill-sm bg-amber-400 hover:bg-amber-500 text-slate-900"
                             >
-                              <Pencil className="h-3.5 w-3.5" />
+                              <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">Edit</span>
                             </button>
                             <button
                               type="button"
                               title="Delete Route"
+                              aria-label="Delete Route"
                               onClick={() => void handleDelete(r.id)}
-                              className="cursor-pointer inline-flex items-center justify-center w-7 h-7 rounded-lg bg-rose-600 hover:bg-rose-700 text-white"
+                              className="uiverse-pill-btn uiverse-pill-sm bg-rose-600 hover:bg-rose-700 text-white"
                             >
-                              <Trash2 className="h-3.5 w-3.5" />
+                              <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">Delete</span>
                             </button>
                           </div>
                         </td>

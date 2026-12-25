@@ -97,6 +97,85 @@ export async function resolveOrCreateBranchAndSession(
   return { branch, session };
 }
 
+export async function syncAcademicsErpClassesAndSections(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  entries: Array<{ classId: string; sectionId: string; sectionName: string }>
+): Promise<void> {
+  if (
+    !entries.length ||
+    !tx?.tenant ||
+    typeof tx.tenant.findUnique !== 'function' ||
+    typeof tx.tenant.update !== 'function'
+  ) {
+    return;
+  }
+
+  const tenant = await tx.tenant.findUnique({
+    where: { id: tenantId },
+    select: { systemSettings: true },
+  });
+  if (!tenant) return;
+
+  const settings =
+    tenant.systemSettings && typeof tenant.systemSettings === 'object'
+      ? ({ ...(tenant.systemSettings as Record<string, any>) } as Record<string, any>)
+      : {};
+  const erp =
+    settings.academicsErp && typeof settings.academicsErp === 'object'
+      ? ({ ...(settings.academicsErp as Record<string, any>) } as Record<string, any>)
+      : {};
+
+  const classIdSet = new Set(entries.map((e) => e.classId));
+  const sectionIdSet = new Set(entries.map((e) => e.sectionId));
+
+  const existingSections: Array<{ id: string; name: string }> = Array.isArray(erp.sections)
+    ? [...erp.sections]
+    : [
+        { id: 'sec-a', name: 'A' },
+        { id: 'sec-b', name: 'B' },
+        { id: 'sec-c', name: 'C' },
+      ];
+  const seenNames = new Set(existingSections.map((s) => String(s.name || '').trim().toUpperCase()));
+  let changed = false;
+
+  for (const entry of entries) {
+    const cleanSec = String(entry.sectionName || '').trim();
+    const upperSec = cleanSec.toUpperCase();
+    if (cleanSec && !seenNames.has(upperSec)) {
+      seenNames.add(upperSec);
+      const slug = upperSec.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'sec';
+      existingSections.push({ id: `sec-${slug}-${Date.now()}`, name: cleanSec });
+      changed = true;
+    }
+  }
+
+  const prevDeleted = Array.isArray(erp.deletedClasses) ? erp.deletedClasses : [];
+  const nextDeleted = prevDeleted.filter((d: any) => !classIdSet.has(String(d?.id || '')));
+  if (nextDeleted.length !== prevDeleted.length) changed = true;
+
+  const prevHidden = Array.isArray(erp.hiddenSectionIds) ? erp.hiddenSectionIds : [];
+  const nextHidden = prevHidden.filter((id: any) => !sectionIdSet.has(String(id)));
+  if (nextHidden.length !== prevHidden.length) changed = true;
+
+  if (!changed) return;
+
+  await tx.tenant.update({
+    where: { id: tenantId },
+    data: {
+      systemSettings: {
+        ...settings,
+        academicsErp: {
+          ...erp,
+          sections: existingSections,
+          deletedClasses: nextDeleted,
+          hiddenSectionIds: nextHidden,
+        },
+      } as any,
+    },
+  });
+}
+
 export async function resolveOrCreateClassAndSection(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -104,7 +183,8 @@ export async function resolveOrCreateClassAndSection(
   academicSessionId: string,
   classNameInput: string,
   sectionNameInput?: string,
-  streamInput?: string | null
+  streamInput?: string | null,
+  options?: { skipErpSync?: boolean }
 ) {
   const cleanClass = classNameInput.trim() || 'Class 1';
   const cleanSection = (sectionNameInput || 'A').trim() || 'A';
@@ -148,6 +228,12 @@ export async function resolveOrCreateClassAndSection(
         capacity: 40,
       },
     });
+  }
+
+  if (!options?.skipErpSync) {
+    await syncAcademicsErpClassesAndSections(tx, tenantId, [
+      { classId: classRow.id, sectionId: sectionRow.id, sectionName: sectionRow.name },
+    ]);
   }
 
   return { classRow, sectionRow };

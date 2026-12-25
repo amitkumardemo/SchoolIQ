@@ -281,10 +281,12 @@ export const AdvanceSalaryView: React.FC = () => {
                       <button
                         type="button"
                         onClick={() => void handleDelete(rec.id)}
-                        className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                        className="uiverse-pill-btn uiverse-pill-sm text-rose-600 hover:bg-rose-50"
                         title="Remove"
+                        aria-label="Remove"
                       >
-                        <Trash2 className="h-4 w-4" />
+                        <span className="uiverse-pill-icon"><Trash2 className="h-4 w-4" /></span>
+                        <span className="uiverse-pill-label">Remove</span>
                       </button>
                     </td>
                   </tr>

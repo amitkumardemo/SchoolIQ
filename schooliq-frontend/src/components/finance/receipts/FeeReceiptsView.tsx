@@ -182,10 +182,12 @@ export const FeeReceiptsView: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => handleOpenReceipt(rec)}
-                          className="p-1.5 rounded-lg border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-blue-600 transition-colors"
+                          className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 hover:border-blue-500 hover:bg-blue-50 text-blue-600"
                           title="View & Print Voucher"
+                          aria-label="View & Print Voucher"
                         >
-                          <Eye className="w-3.5 h-3.5" />
+                          <span className="uiverse-pill-icon"><Eye className="w-3.5 h-3.5" /></span>
+                          <span className="uiverse-pill-label">View Receipt</span>
                         </button>
                       </div>
                     </td>

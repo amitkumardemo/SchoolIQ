@@ -1042,25 +1042,31 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                     </span>
                     <div className="flex items-center gap-2">
                       <button
+                        type="button"
                         onClick={() =>
                           setPreviewDoc({
                             name: doc.fileName,
                             type: doc.documentType,
                           })
                         }
-                        className="p-1 rounded-md text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
-                        title="Preview"
+                        className="uiverse-pill-btn uiverse-pill-sm text-blue-600 hover:bg-blue-50"
+                        title="Preview Document"
+                        aria-label="Preview Document"
                       >
-                        <Eye className="h-3.5 w-3.5" />
+                        <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                        <span className="uiverse-pill-label">Preview</span>
                       </button>
                       <button
+                        type="button"
                         onClick={() =>
                           alert(`Downloading document: ${doc.fileName}`)
                         }
-                        className="p-1 rounded-md text-slate-600 hover:text-teal-600 hover:bg-teal-50 transition-colors cursor-pointer"
-                        title="Download"
+                        className="uiverse-pill-btn uiverse-pill-sm text-teal-600 hover:bg-teal-50"
+                        title="Download Document"
+                        aria-label="Download Document"
                       >
-                        <Download className="h-3.5 w-3.5" />
+                        <span className="uiverse-pill-icon"><Download className="h-3.5 w-3.5" /></span>
+                        <span className="uiverse-pill-label">Download</span>
                       </button>
                     </div>
                   </div>
@@ -1186,10 +1192,12 @@ export const StudentProfileView: React.FC<StudentProfileViewProps> = ({
                   setCredPassword(`Parent@${Math.floor(1000 + Math.random() * 9000)}`);
                   setShowCredPass(true);
                 }}
-                className="p-2.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50"
+                className="uiverse-pill-btn uiverse-pill-sm border border-slate-200 dark:border-slate-700 hover:bg-slate-50 text-slate-700 dark:text-slate-200"
                 title="Generate Password"
+                aria-label="Generate Password"
               >
-                <RefreshCw className="h-4 w-4" />
+                <span className="uiverse-pill-icon"><RefreshCw className="h-4 w-4" /></span>
+                <span className="uiverse-pill-label">Generate</span>
               </button>
             </div>
           </div>

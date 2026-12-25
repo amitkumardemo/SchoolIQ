@@ -5,7 +5,7 @@ import {
   BulkStudentImportModal,
 } from "./BulkStudentImportModal";
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
@@ -26,6 +26,13 @@ import {
   RotateCcw,
   Printer,
   Upload,
+  Copy,
+  FileSpreadsheet,
+  Filter,
+  ChevronLeft,
+  ChevronRight,
+  ArrowUpDown,
+  Sparkles,
 } from "lucide-react";
 import { Modal } from "@/components/ui/Modal";
 import { resolveMediaSrc } from "@/lib/studentMappers";
@@ -37,10 +44,10 @@ import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/Input";
 import { Select } from "@/components/ui/Select";
 import { StatusBadge } from "@/components/ui/StatusBadge";
-import { DataTable, Column } from "@/components/ui/DataTable";
 import { Pagination } from "@/components/ui/Pagination";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { Card } from "@/components/ui/Card";
+import { OrbitLoader } from "@/components/ui/OrbitLoader";
 import { StudentsNav } from "../StudentsNav";
 
 export const StudentsDirectoryView: React.FC = () => {
@@ -69,6 +76,16 @@ export const StudentsDirectoryView: React.FC = () => {
   });
   const [classSections, setClassSections] = useState<
     Array<{ id: string; label: string; className: string; sectionName: string }>
+  >([]);
+  const [metaClasses, setMetaClasses] = useState<
+    Array<{
+      id: string;
+      name: string;
+      numericGrade: number;
+      regularStudentCount?: number;
+      examCandidateCount?: number;
+      sections: Array<{ id: string; name: string; regularStudentCount?: number }>;
+    }>
   >([]);
   const [editForm, setEditForm] = useState({
     name: "",
@@ -105,7 +122,9 @@ export const StudentsDirectoryView: React.FC = () => {
       const mapped: Student[] = res.data.map((s: SchoolStudentDto) => ({
         id: s.id,
         admissionNumber: s.admissionNo || "",
-        admissionDate: s.createdAt ? String(s.createdAt).split("T")[0] : "",
+        admissionDate:
+          s.admissionDate ||
+          (s.createdAt ? String(s.createdAt).split("T")[0] : ""),
         applicationRef: s.applicationNumber || undefined,
         firstName: s.firstName || "",
         lastName: s.lastName === "-" ? "" : s.lastName || "",
@@ -119,8 +138,13 @@ export const StudentsDirectoryView: React.FC = () => {
               ? "Other"
               : "Male",
         bloodGroup: (s.bloodGroup as BloodGroup) || "O+",
-        socialCategory: "General",
+        socialCategory: (s.category as Student["socialCategory"]) || "General",
         nationality: "Indian",
+        aadhaarNumber: s.aadhaarNo || undefined,
+        penNumber: s.penNo || undefined,
+        rteType: s.rteType || undefined,
+        fatherName: s.fatherName || s.guardianName || "",
+        motherName: s.motherName || "",
         motherTongue: "",
         emergencyContactName: s.guardianName || "",
         emergencyContactNumber: s.guardianPhone || "",
@@ -196,13 +220,19 @@ export const StudentsDirectoryView: React.FC = () => {
         if (metaRes.ok) {
           const metaJson = await metaRes.json().catch(() => ({}));
           const classesList = Array.isArray(metaJson?.classes) ? metaJson.classes : [];
+          setMetaClasses(classesList);
           const flat: Array<{ id: string; label: string; className: string; sectionName: string }> = [];
+          const seenLabels = new Set<string>();
           for (const c of classesList) {
             const secs = Array.isArray(c.sections) ? c.sections : [];
             for (const sec of secs) {
+              const label = `${c.name} - ${sec.name}`;
+              const labelKey = label.toLowerCase();
+              if (seenLabels.has(labelKey)) continue;
+              seenLabels.add(labelKey);
               flat.push({
                 id: sec.id,
-                label: `${c.name} - ${sec.name}`,
+                label,
                 className: c.name,
                 sectionName: sec.name,
               });
@@ -215,48 +245,167 @@ export const StudentsDirectoryView: React.FC = () => {
       }
     };
     void loadMetaAndSchool();
-    const handler = () => void loadStudents();
+    const handler = () => {
+      void loadStudents();
+      void loadMetaAndSchool();
+    };
     window.addEventListener("schooliq_students_updated", handler);
+    window.addEventListener("schooliq_academics_updated", handler);
     window.addEventListener("schooliq_session_updated", handler);
     return () => {
       active = false;
       window.removeEventListener("schooliq_students_updated", handler);
+      window.removeEventListener("schooliq_academics_updated", handler);
       window.removeEventListener("schooliq_session_updated", handler);
     };
   }, []);
 
-  // Search & Filters state
+  // Search & Filters state (starts empty until Class selected or Search keyword typed)
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const [classFilter, setClassFilter] = useState("all");
+  const [classFilter, setClassFilter] = useState("");
   const [sectionFilter, setSectionFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [genderFilter, setGenderFilter] = useState("all");
+  const [sortField, setSortField] = useState<
+    "admissionNumber" | "currentRollNumber" | "fullName" | "currentClass" | "gender" | "dateOfBirth"
+  >("admissionNumber");
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
 
   // Selection & Pagination
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [currentPage, setCurrentPage] = useState(1);
-  const pageSize = 10;
+  const [entriesPerPage, setEntriesPerPage] = useState<number | "all">(25);
 
-  // Filtered dataset
+  const hasFilterCriteria =
+    classFilter !== "" ||
+    searchQuery.trim().length > 0 ||
+    statusFilter !== "all" ||
+    genderFilter !== "all";
+
+  // Dynamic Class & Section filter options strictly from backend uploaded students & school's Academics classes
+  const classOptions = useMemo(() => {
+    const map = new Map<string, { name: string; sortRank: number; count: number }>();
+
+    const inferRank = (name: string, explicitGrade?: number): number => {
+      const lower = name.trim().toLowerCase();
+      if (lower.includes("balvatika-1")) return -30;
+      if (lower.includes("balvatika-2")) return -29;
+      if (lower.includes("balvatika-3")) return -28;
+      if (lower.includes("nursery") || lower.includes("play")) return -25;
+      if (lower.includes("lkg")) return -22;
+      if (lower.includes("ukg")) return -21;
+      if (typeof explicitGrade === "number" && Number.isFinite(explicitGrade)) {
+        return explicitGrade;
+      }
+      const m = lower.match(/\d+/);
+      return m ? Number(m[0]) : 999;
+    };
+
+    for (const s of students) {
+      const cls = (s.currentClass || "").trim();
+      if (!cls) continue;
+      const key = cls.toLowerCase();
+      const prev = map.get(key);
+      if (prev) {
+        prev.count += 1;
+      } else {
+        map.set(key, { name: cls, sortRank: inferRank(cls), count: 1 });
+      }
+    }
+
+    for (const mc of metaClasses) {
+      const hasRegular = (mc.regularStudentCount ?? 0) > 0;
+      const hasExamOnly = (mc.examCandidateCount ?? 0) > 0 && !hasRegular;
+      if (hasExamOnly) continue;
+      const cls = (mc.name || "").trim();
+      if (!cls) continue;
+      const key = cls.toLowerCase();
+      const prev = map.get(key);
+      if (prev) {
+        prev.sortRank = inferRank(cls, mc.numericGrade);
+      } else {
+        map.set(key, {
+          name: cls,
+          sortRank: inferRank(cls, mc.numericGrade),
+          count: mc.regularStudentCount ?? 0,
+        });
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) =>
+      a.sortRank !== b.sortRank ? a.sortRank - b.sortRank : a.name.localeCompare(b.name)
+    );
+  }, [students, metaClasses]);
+
+  const sectionOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    const targetClassLower =
+      !classFilter || classFilter === "all" ? null : classFilter.trim().toLowerCase();
+
+    for (const s of students) {
+      if (targetClassLower && (s.currentClass || "").trim().toLowerCase() !== targetClassLower) {
+        continue;
+      }
+      const sec = (s.currentSection || "").trim();
+      if (sec) {
+        const key = sec.toLowerCase();
+        if (!map.has(key)) map.set(key, sec);
+      }
+    }
+
+    for (const mc of metaClasses) {
+      if (targetClassLower && (mc.name || "").trim().toLowerCase() !== targetClassLower) {
+        continue;
+      }
+      const hasRegular = (mc.regularStudentCount ?? 0) > 0;
+      const hasExamOnly = (mc.examCandidateCount ?? 0) > 0 && !hasRegular;
+      if (hasExamOnly) continue;
+      for (const sec of mc.sections || []) {
+        const secName = (sec.name || "").trim();
+        if (secName) {
+          const key = secName.toLowerCase();
+          if (!map.has(key)) map.set(key, secName);
+        }
+      }
+    }
+
+    return Array.from(map.values()).sort((a, b) => a.localeCompare(b));
+  }, [students, metaClasses, classFilter]);
+
+  // Filtered + sorted dataset (only shows rows when a class or search/filter is active)
   const filteredStudents = useMemo(() => {
-    return students.filter((student) => {
+    if (!hasFilterCriteria) return [];
+    const targetClassLower = classFilter.trim().toLowerCase();
+    const targetSectionLower = sectionFilter.trim().toLowerCase();
+    const list = students.filter((student) => {
+      const q = searchQuery.trim().toLowerCase();
       const matchesSearch =
-        !searchQuery.trim() ||
-        student.fullName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        student.admissionNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        student.currentRollNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        student.guardians.some((g) =>
-          g.name.toLowerCase().includes(searchQuery.toLowerCase())
+        !q ||
+        student.fullName.toLowerCase().includes(q) ||
+        student.admissionNumber.toLowerCase().includes(q) ||
+        student.currentRollNumber.toLowerCase().includes(q) ||
+        (student.fatherName || "").toLowerCase().includes(q) ||
+        (student.emergencyContactNumber || "").toLowerCase().includes(q) ||
+        student.guardians.some(
+          (g) => g.name.toLowerCase().includes(q) || g.mobile.toLowerCase().includes(q)
         );
 
       const matchesClass =
-        classFilter === "all" || student.currentClass === classFilter;
+        !classFilter ||
+        classFilter === "all" ||
+        (student.currentClass || "").trim().toLowerCase() === targetClassLower;
       const matchesSection =
-        sectionFilter === "all" || student.currentSection === sectionFilter;
+        sectionFilter === "all" ||
+        (student.currentSection || "").trim().toLowerCase() === targetSectionLower;
       const matchesStatus =
         statusFilter === "all"
           ? student.status !== "Inactive"
-          : student.status === statusFilter;
+          : statusFilter === "every"
+            ? true
+            : statusFilter === "RTE"
+              ? Boolean(student.rteType)
+              : student.status === statusFilter;
       const matchesGender =
         genderFilter === "all" || student.gender === genderFilter;
 
@@ -268,7 +417,24 @@ export const StudentsDirectoryView: React.FC = () => {
         matchesGender
       );
     });
-  }, [students, searchQuery, classFilter, sectionFilter, statusFilter, genderFilter]);
+
+    return [...list].sort((a, b) => {
+      const valA = String(a[sortField] ?? "").trim();
+      const valB = String(b[sortField] ?? "").trim();
+      const cmp = valA.localeCompare(valB, undefined, { numeric: true, sensitivity: "base" });
+      return sortDir === "asc" ? cmp : -cmp;
+    });
+  }, [
+    students,
+    hasFilterCriteria,
+    searchQuery,
+    classFilter,
+    sectionFilter,
+    statusFilter,
+    genderFilter,
+    sortField,
+    sortDir,
+  ]);
 
   const handleConfirmDisableStudent = async () => {
     if (!studentToDisable) return;
@@ -477,63 +643,178 @@ export const StudentsDirectoryView: React.FC = () => {
   };
 
   // Paginated items
+  const effectivePageSize =
+    entriesPerPage === "all" ? Math.max(1, filteredStudents.length) : entriesPerPage;
   const paginatedStudents = useMemo(() => {
-    const start = (currentPage - 1) * pageSize;
-    return filteredStudents.slice(start, start + pageSize);
-  }, [filteredStudents, currentPage, pageSize]);
+    if (entriesPerPage === "all") return filteredStudents;
+    const start = (currentPage - 1) * effectivePageSize;
+    return filteredStudents.slice(start, start + effectivePageSize);
+  }, [filteredStudents, currentPage, effectivePageSize, entriesPerPage]);
 
-  // Bulk CSV Import & Export
+  // Bulk Import & Multi-format Exports (Copy, Excel, CSV, PDF, Print)
   const [showBulkImport, setShowBulkImport] = useState(false);
-  const handleExportCSV = () => {
-    const studentsToExport =
+
+  const exportRowsData = useMemo(() => {
+    const target =
       selectedIds.length > 0
         ? students.filter((s) => selectedIds.includes(s.id))
         : filteredStudents;
-
     const headers = [
-      "Admission No",
-      "Full Name",
+      "Adm No",
+      "Roll No",
+      "Student Name",
       "Class",
       "Section",
-      "Roll No",
+      "Mobile",
+      "Aadhaar No",
+      "PEN No",
       "Gender",
       "DOB",
-      "Guardian Name",
-      "Guardian Mobile",
-      "Attendance %",
+      "Admission Date",
+      "Address",
+      "Father Name",
+      "Mother Name",
       "Status",
     ];
-
-    const rows = studentsToExport.map((s) => {
+    const rows = target.map((s) => {
       const primaryG =
         s.guardians.find((g) => g.isPrimaryContact) || s.guardians[0];
       return [
-        s.admissionNumber,
-        `"${s.fullName}"`,
-        `"${s.currentClass}"`,
-        s.currentSection,
-        s.currentRollNumber,
-        s.gender,
-        s.dateOfBirth,
-        `"${primaryG?.name || ""}"`,
-        primaryG?.mobile || "",
-        s.attendance.overallPercentage,
+        s.admissionNumber || "—",
+        s.currentRollNumber || "—",
+        s.fullName || "—",
+        s.currentClass || "—",
+        s.currentSection || "—",
+        primaryG?.mobile || s.emergencyContactNumber || "—",
+        s.aadhaarNumber || "—",
+        s.penNumber || "—",
+        s.gender === "Female" ? "F" : s.gender === "Male" ? "M" : "O",
+        s.dateOfBirth ? String(s.dateOfBirth).slice(0, 10) : "—",
+        s.admissionDate ? String(s.admissionDate).slice(0, 10) : "—",
+        s.address?.residentialAddress || "—",
+        s.fatherName || primaryG?.name || "—",
+        s.motherName || "—",
         s.status,
-      ].join(",");
+      ];
     });
+    return { headers, rows };
+  }, [selectedIds, students, filteredStudents]);
 
-    const csvContent =
-      "data:text/csv;charset=utf-8," + [headers.join(","), ...rows].join("\n");
-    const encodedUri = encodeURI(csvContent);
+  const handleCopyTable = async () => {
+    if (exportRowsData.rows.length === 0) return;
+    const tsv = [
+      exportRowsData.headers.join("\t"),
+      ...exportRowsData.rows.map((r) => r.join("\t")),
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(tsv);
+      toast({
+        title: `Copied ${exportRowsData.rows.length} student row(s) to clipboard`,
+        variant: "success",
+      });
+    } catch {
+      toast({ title: "Clipboard copy blocked by browser", variant: "warning" });
+    }
+  };
+
+  const handleExportCSV = () => {
+    if (exportRowsData.rows.length === 0) return;
+    const csv = [
+      exportRowsData.headers.join(","),
+      ...exportRowsData.rows.map((r) =>
+        r.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")
+      ),
+    ].join("\n");
+    const blob = new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute(
-      "download",
-      `SchoolIQ_Students_${new Date().toISOString().slice(0, 10)}.csv`
-    );
-    document.body.appendChild(link);
+    link.href = url;
+    link.download = `SchoolIQ_Students_${classFilter || "List"}_${new Date()
+      .toISOString()
+      .slice(0, 10)}.csv`;
     link.click();
-    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleExportExcel = () => {
+    if (exportRowsData.rows.length === 0) return;
+    const thead = `<tr>${exportRowsData.headers
+      .map(
+        (h) =>
+          `<th style="background:#081B4B;color:#ffffff;padding:6px 10px;border:1px solid #cbd5e1;">${h}</th>`
+      )
+      .join("")}</tr>`;
+    const tbody = exportRowsData.rows
+      .map(
+        (r) =>
+          `<tr>${r
+            .map((c) => `<td style="padding:5px 8px;border:1px solid #cbd5e1;">${c}</td>`)
+            .join("")}</tr>`
+      )
+      .join("");
+    const html = `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8" /></head><body><table><thead>${thead}</thead><tbody>${tbody}</tbody></table></body></html>`;
+    const blob = new Blob([html], { type: "application/vnd.ms-excel;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `SchoolIQ_Students_${classFilter || "List"}_${new Date()
+      .toISOString()
+      .slice(0, 10)}.xls`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handlePrintOrPdf = (isPdf = false) => {
+    if (exportRowsData.rows.length === 0) return;
+    const win = window.open("", "_blank", "width=1150,height=800");
+    if (!win) return;
+    const thead = `<tr>${exportRowsData.headers.map((h) => `<th>${h}</th>`).join("")}</tr>`;
+    const tbody = exportRowsData.rows
+      .map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join("")}</tr>`)
+      .join("");
+    win.document.write(`<!doctype html><html><head><title>${schoolInfo.name} — Student Register (${
+      classFilter || "Students"
+    })</title><style>
+      @page{size:landscape;margin:10mm;}
+      body{font-family:Arial,sans-serif;color:#0f172a;font-size:10px;}
+      h2{margin:0 0 4px;color:#081B4B;}
+      p{margin:0 0 10px;color:#475569;}
+      table{width:100%;border-collapse:collapse;}
+      th{background:#081B4B;color:#fff;padding:6px 6px;text-align:left;font-size:9px;text-transform:uppercase;}
+      td{border:1px solid #cbd5e1;padding:5px 6px;font-size:9.5px;}
+      tr:nth-child(even) td{background:#f8fafc;}
+    </style></head><body>
+      <h2>${schoolInfo.name} — Student Directory (${
+      classFilter === "all" ? "All Classes" : classFilter || "Filtered"
+    }${sectionFilter !== "all" ? ` - ${sectionFilter}` : ""})</h2>
+      <p>Total Records: ${exportRowsData.rows.length} • Printed on ${new Date().toLocaleDateString()} ${
+      isPdf ? " • Choose 'Save as PDF' in print dialog" : ""
+    }</p>
+      <table><thead>${thead}</thead><tbody>${tbody}</tbody></table>
+      <script>window.onload=function(){window.print();}</script>
+    </body></html>`);
+    win.document.close();
+  };
+
+  const toggleSort = (
+    field:
+      | "admissionNumber"
+      | "currentRollNumber"
+      | "fullName"
+      | "currentClass"
+      | "gender"
+      | "dateOfBirth"
+  ) => {
+    if (sortField === field) {
+      setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    } else {
+      setSortField(field);
+      setSortDir("asc");
+    }
+  };
+
+  const slideTable = (delta: number) => {
+    tableScrollRef.current?.scrollBy({ left: delta, behavior: "smooth" });
   };
 
   const handleSelectRow = (id: string) => {
@@ -543,229 +824,12 @@ export const StudentsDirectoryView: React.FC = () => {
   };
 
   const handleSelectAll = () => {
-    if (selectedIds.length === paginatedStudents.length) {
+    if (paginatedStudents.length > 0 && paginatedStudents.every((s) => selectedIds.includes(s.id))) {
       setSelectedIds([]);
     } else {
       setSelectedIds(paginatedStudents.map((s) => s.id));
     }
   };
-
-  // Table Columns
-  const columns: Column<Student>[] = [
-    {
-      key: "fullName",
-      header: "Student Identity",
-      render: (student) => (
-        <div className="flex items-center gap-3">
-          <div className="h-10 w-10 rounded-full bg-gradient-to-tr from-blue-600 via-indigo-500 to-teal-400 p-[2px] shrink-0 overflow-hidden">
-            {student.avatarUrl ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={student.avatarUrl}
-                alt={student.fullName}
-                className="h-full w-full rounded-full object-cover bg-white"
-              />
-            ) : (
-              <div className="h-full w-full rounded-full bg-white flex items-center justify-center font-bold text-xs text-blue-800">
-                {student.firstName[0] || "S"}
-                {student.lastName[0] || ""}
-              </div>
-            )}
-          </div>
-          <div>
-            <Link
-              href={`/academics/students/${student.id}`}
-              className="font-semibold text-slate-900 hover:text-[#2563EB] text-xs transition-colors flex items-center gap-1.5"
-            >
-              <span>{student.fullName}</span>
-              {student.applicationRef && (
-                <span className="text-[10px] text-teal-700 bg-teal-50 border border-teal-200/80 px-1 rounded-sm font-normal">
-                  CRM
-                </span>
-              )}
-            </Link>
-            <div className="flex items-center gap-2 mt-0.5">
-              <span className="font-mono text-[11px] font-medium text-slate-500">
-                {student.admissionNumber}
-              </span>
-              <span className="text-slate-300">•</span>
-              <span className="text-[11px] text-slate-500">
-                {student.gender}
-              </span>
-            </div>
-          </div>
-        </div>
-      ),
-    },
-    {
-      key: "currentClass",
-      header: "Class & Section",
-      render: (student) => (
-        <div>
-          <span className="font-medium text-slate-800 text-xs">
-            {student.currentClass} - {student.currentSection}
-          </span>
-          <p className="text-[11px] text-slate-500">Roll: #{student.currentRollNumber}</p>
-        </div>
-      ),
-    },
-    {
-      key: "guardians",
-      header: "Primary Contact",
-      render: (student) => {
-        const primary =
-          student.guardians.find((g) => g.isPrimaryContact) ||
-          student.guardians[0];
-        return (
-          <div className="space-y-0.5">
-            <span className="font-medium text-slate-800 text-xs">
-              {primary?.name}
-            </span>
-            <div className="flex items-center gap-1 text-[11px] text-slate-500">
-              <Phone className="h-3 w-3 text-slate-400" />
-              <span>{primary?.mobile}</span>
-              <span className="text-slate-300">({primary?.relationship})</span>
-            </div>
-          </div>
-        );
-      },
-    },
-    {
-      key: "attendance",
-      header: "Attendance",
-      render: (student) => {
-        const pct = student.attendance.overallPercentage;
-        const color =
-          pct >= 90
-            ? "text-emerald-700 bg-emerald-50 border-emerald-200"
-            : pct >= 75
-              ? "text-amber-700 bg-amber-50 border-amber-200"
-              : "text-rose-700 bg-rose-50 border-rose-200";
-
-        return (
-          <div className="flex items-center gap-2">
-            <span
-              className={`inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold border ${color}`}
-            >
-              {pct}%
-            </span>
-            <span className="text-[11px] text-slate-400">
-              ({student.attendance.attendedDays}/
-              {student.attendance.totalWorkingDays}d)
-            </span>
-          </div>
-        );
-      },
-    },
-    {
-      key: "fees",
-      header: "Fee Status",
-      render: (student) => {
-        const pending = student.fees.totalPending;
-        return (
-          <div>
-            {pending === 0 ? (
-              <span className="inline-flex items-center gap-1 text-xs text-emerald-600 font-semibold">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Cleared
-              </span>
-            ) : (
-              <div>
-                <span className="text-xs font-semibold text-rose-600">
-                  ₹{pending.toLocaleString("en-IN")}
-                </span>
-                <p className="text-[10px] text-slate-400">Pending</p>
-              </div>
-            )}
-          </div>
-        );
-      },
-    },
-    {
-      key: "status",
-      header: "Status",
-      render: (student) => {
-        const variant =
-          student.status === "Active"
-            ? "success"
-            : student.status === "Transferred"
-              ? "neutral"
-              : student.status === "On Leave"
-                ? "warning"
-                : "danger";
-        return (
-          <StatusBadge variant={variant}>
-            {student.status}
-          </StatusBadge>
-        );
-      },
-    },
-    {
-      key: "actions",
-      header: "Actions",
-      align: "right",
-      render: (student) => (
-        <div className="flex items-center justify-end gap-1">
-          <Link
-            href={`/academics/students/${student.id}`}
-            title="View Full Profile"
-            className="p-1.5 rounded-lg text-slate-600 hover:text-blue-600 hover:bg-blue-50 transition-colors"
-          >
-            <Eye className="h-4 w-4" />
-          </Link>
-          <button
-            type="button"
-            onClick={() => openEditModal(student)}
-            title="Edit Student"
-            className="p-1.5 rounded-lg text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setAdmissionFormStudent(student)}
-            title="Admission Form (with School Logo)"
-            className="p-1.5 rounded-lg text-slate-600 hover:text-emerald-600 hover:bg-emerald-50 transition-colors"
-          >
-            <FileText className="h-4 w-4" />
-          </button>
-          <Link
-            href={`/academics/students/${student.id}/id-card`}
-            title="Generate Student ID Card"
-            className="p-1.5 rounded-lg text-slate-600 hover:text-teal-600 hover:bg-teal-50 transition-colors"
-          >
-            <IdCard className="h-4 w-4" />
-          </Link>
-          {student.status === "Inactive" ? (
-            <button
-              type="button"
-              onClick={() => void handleEnableStudent(student)}
-              title="Enable Student"
-              className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 transition-colors"
-            >
-              <RotateCcw className="h-4 w-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setStudentToDisable(student)}
-              title="Disable Student (Move to Settings → Trash)"
-              className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors"
-            >
-              <UserX className="h-4 w-4" />
-            </button>
-          )}
-          <button
-            type="button"
-            onClick={() => setStudentToDelete(student)}
-            title="Delete Student Permanently"
-            className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-          >
-            <Trash2 className="h-4 w-4" />
-          </button>
-        </div>
-      ),
-    },
-  ];
 
   // Dynamic KPI calculations strictly scoped to this tenant
   const totalEnrolledCount = students.length;
@@ -901,120 +965,156 @@ export const StudentsDirectoryView: React.FC = () => {
         </Card>
       </div>
 
-      {/* Filter and Search Panel */}
-      <Card className="p-4 bg-white border border-slate-200/80 shadow-xs space-y-3">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
-          {/* Search Box */}
-          <div className="lg:col-span-2">
-            <Input
-              placeholder="Search by student, admission #, roll, guardian..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              prefixIcon={<Search className="h-4 w-4 text-slate-400" />}
-            />
+      {/* Select Filter Criteria Card (Filter-first gate: table stays hidden until Class or Search is chosen) */}
+      <Card className="p-4 bg-white dark:bg-[#111B30] border border-slate-200/80 dark:border-[#253456] shadow-xs space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-[#253456]">
+          <div className="flex items-center gap-2">
+            <div className="h-7 w-7 rounded-lg bg-blue-50 dark:bg-sky-500/15 text-blue-600 dark:text-sky-400 flex items-center justify-center">
+              <Filter className="h-3.5 w-3.5" />
+            </div>
+            <div>
+              <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                Select Filter Criteria
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                Choose a Class (or search) to load &amp; slide student records
+              </p>
+            </div>
           </div>
 
-          {/* Class Filter */}
-          <Select
-            value={classFilter}
-            onChange={(e) => setClassFilter(e.target.value)}
-          >
-            <option value="all">All Classes</option>
-            <option value="Class 1">Class 1</option>
-            <option value="Class 2">Class 2</option>
-            <option value="Class 3">Class 3</option>
-            <option value="Class 4">Class 4</option>
-            <option value="Class 5">Class 5</option>
-            <option value="Class 6">Class 6</option>
-            <option value="Class 7">Class 7</option>
-            <option value="Class 8">Class 8</option>
-            <option value="Class 9">Class 9</option>
-            <option value="Class 10">Class 10</option>
-            <option value="Class 11">Class 11</option>
-            <option value="Class 12">Class 12</option>
-          </Select>
-
-          {/* Section Filter */}
-          <Select
-            value={sectionFilter}
-            onChange={(e) => setSectionFilter(e.target.value)}
-          >
-            <option value="all">All Sections</option>
-            <option value="A">Section A</option>
-            <option value="B">Section B</option>
-            <option value="C">Section C</option>
-          </Select>
-
-          {/* Status Filter */}
-          <Select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-          >
-            <option value="all">All Statuses</option>
-            <option value="Active">Active</option>
-            <option value="Inactive">Inactive</option>
-            <option value="On Leave">On Leave</option>
-            <option value="Transferred">Transferred</option>
-            <option value="Alumni">Alumni</option>
-          </Select>
-        </div>
-
-        {/* Active Filter Chips & Clear */}
-        {(searchQuery ||
-          classFilter !== "all" ||
-          sectionFilter !== "all" ||
-          statusFilter !== "all" ||
-          genderFilter !== "all") && (
-            <div className="flex items-center gap-2 pt-1 text-xs text-slate-600">
-              <span className="font-medium">Active Filters:</span>
-              {searchQuery && (
-                <span className="bg-slate-100 px-2 py-0.5 rounded-md">
-                  Search: &quot;{searchQuery}&quot;
-                </span>
-              )}
-              {classFilter !== "all" && (
-                <span className="bg-slate-100 px-2 py-0.5 rounded-md">
-                  {classFilter}
-                </span>
-              )}
-              {sectionFilter !== "all" && (
-                <span className="bg-slate-100 px-2 py-0.5 rounded-md">
-                  Sec {sectionFilter}
-                </span>
-              )}
-              {statusFilter !== "all" && (
-                <span className="bg-slate-100 px-2 py-0.5 rounded-md">
-                  {statusFilter}
-                </span>
-              )}
-              <button
+          <div className="flex items-center gap-2">
+            <span className="hidden sm:inline-flex items-center gap-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-1 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300 border border-emerald-200/80 dark:border-emerald-500/30">
+              <Sparkles className="h-3 w-3" /> Instant auto-filtering
+            </span>
+            {hasFilterCriteria && (
+              <Button
+                type="button"
+                variant="outline"
+                size="xs"
                 onClick={() => {
                   setSearchQuery("");
-                  setClassFilter("all");
+                  setClassFilter("");
                   setSectionFilter("all");
                   setStatusFilter("all");
                   setGenderFilter("all");
+                  setCurrentPage(1);
                 }}
-                className="text-[#2563EB] hover:underline font-medium ml-2 cursor-pointer"
+                leftIcon={<RotateCcw className="h-3 w-3" />}
               >
-                Reset all
+                Reset
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+          {/* Class Filter */}
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+              Class *
+            </label>
+            <Select
+              value={classFilter}
+              onChange={(e) => {
+                const nextClass = e.target.value;
+                setClassFilter(nextClass);
+                setSectionFilter("all");
+                setCurrentPage(1);
+              }}
+            >
+              <option value="">-- Select Class --</option>
+              <option value="all">All Classes ({students.length})</option>
+              {classOptions.map((cls) => (
+                <option key={cls.name} value={cls.name}>
+                  {cls.name} ({cls.count})
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          {/* Section Filter */}
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+              Section
+            </label>
+            <Select
+              value={sectionFilter}
+              onChange={(e) => {
+                setSectionFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value="all">Select section (All)</option>
+              {sectionOptions.map((sec) => (
+                <option key={sec} value={sec}>
+                  {sec}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          {/* Status / Type Filter */}
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+              Student Type / Status
+            </label>
+            <Select
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setCurrentPage(1);
+              }}
+            >
+              <option value="all">All Active Students</option>
+              <option value="Active">Active Only</option>
+              <option value="Inactive">Disabled / Trash</option>
+              <option value="RTE">RTE Students</option>
+              <option value="every">All (Incl. Disabled)</option>
+            </Select>
+          </div>
+
+          {/* Search Keyword */}
+          <div>
+            <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">
+              Search Keyword
+            </label>
+            <div className="flex items-center gap-1.5">
+              <div className="flex-1">
+                <Input
+                  placeholder="Name, adm #, roll, mobile..."
+                  value={searchQuery}
+                  onChange={(e) => {
+                    setSearchQuery(e.target.value);
+                    setCurrentPage(1);
+                  }}
+                  prefixIcon={<Search className="h-3.5 w-3.5 text-slate-400" />}
+                />
+              </div>
+              <button
+                type="button"
+                title="Search Students"
+                onClick={() => setCurrentPage(1)}
+                className="h-9 w-9 shrink-0 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white flex items-center justify-center shadow-xs transition-colors cursor-pointer"
+              >
+                <Search className="h-4 w-4" />
               </button>
             </div>
-          )}
+          </div>
+        </div>
       </Card>
 
       {/* Bulk Action Bar (when rows selected) */}
-      {selectedIds.length > 0 && (
-        <div className="flex items-center justify-between bg-blue-50/90 border border-blue-200 rounded-xl px-4 py-2.5 text-xs text-blue-900 animate-in fade-in duration-150">
-          <div className="flex items-center gap-2 font-medium">
-            <span>{selectedIds.length} students selected</span>
+      {selectedIds.length > 0 && hasFilterCriteria && (
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-blue-50/90 dark:bg-blue-500/15 border border-blue-200 dark:border-blue-500/30 rounded-xl px-4 py-2.5 text-xs text-blue-900 dark:text-sky-200">
+          <div className="flex items-center gap-2 font-semibold">
+            <span>{selectedIds.length} student(s) selected</span>
           </div>
           <div className="flex items-center gap-2">
             <Button
               variant="outline"
               size="sm"
               onClick={handleExportCSV}
-              className="bg-white text-xs"
+              className="text-xs"
             >
               Export Selected
             </Button>
@@ -1022,7 +1122,7 @@ export const StudentsDirectoryView: React.FC = () => {
               variant="outline"
               size="sm"
               onClick={() => router.push("/academics/students/promotion")}
-              className="bg-white text-xs"
+              className="text-xs"
             >
               Promote Selected
             </Button>
@@ -1030,7 +1130,7 @@ export const StudentsDirectoryView: React.FC = () => {
               variant="ghost"
               size="sm"
               onClick={() => setSelectedIds([])}
-              className="text-slate-600 hover:text-slate-900 text-xs"
+              className="text-xs"
             >
               Deselect
             </Button>
@@ -1038,99 +1138,521 @@ export const StudentsDirectoryView: React.FC = () => {
         </div>
       )}
 
-      {/* Student Data Table or Empty State */}
-      {filteredStudents.length === 0 ? (
-        <Card className="p-12 text-center bg-white border border-slate-200/90 shadow-xs rounded-2xl">
-          <div className="max-w-md mx-auto space-y-4">
-            <div className="h-16 w-16 mx-auto rounded-2xl bg-blue-50 text-blue-600 flex items-center justify-center">
-              <Users className="h-8 w-8" />
+      {/* Gate: Show clean Class Picker until a Class or Search is selected */}
+      {loading ? (
+        <Card className="p-12 text-center bg-white dark:bg-[#111B30] border border-slate-200/80 dark:border-[#253456] rounded-2xl">
+          <OrbitLoader size="sm" label="Loading school directory" />
+        </Card>
+      ) : !hasFilterCriteria ? (
+        <Card className="p-8 sm:p-10 text-center bg-white dark:bg-[#111B30] border border-slate-200/90 dark:border-[#253456] shadow-xs rounded-2xl">
+          <div className="max-w-xl mx-auto space-y-4">
+            <div className="h-14 w-14 mx-auto rounded-2xl bg-gradient-to-br from-blue-500/15 to-indigo-500/15 border border-blue-200/60 dark:border-sky-500/30 text-blue-600 dark:text-sky-400 flex items-center justify-center">
+              <Users className="h-7 w-7" />
             </div>
             <div>
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                 {students.length === 0
-                  ? "No Students Registered Yet"
-                  : "No Students Matching Current Filters"}
+                  ? "No Students Enrolled Yet"
+                  : "Select a Class to View Student Register"}
               </h3>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
                 {students.length === 0
-                  ? "This newly onboarded school tenant has zero student records. Use Direct Admission or the Full Registration form to enroll your first student."
-                  : "Try clearing search keywords or resetting class/section filters to view all enrolled students."}
+                  ? "Upload your Excel/CSV sheet or add students via Direct Admission."
+                  : "Students remain hidden until you choose a Class above (or click any class chip below)."}
               </p>
             </div>
-            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-              {students.length === 0 ? (
-                <>
-                  <Link
-                    href="/academics/students/direct-admission"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold shadow-xs transition-colors"
+
+            {classOptions.length > 0 ? (
+              <div className="flex flex-wrap items-center justify-center gap-2 pt-1">
+                {classOptions.map((cls) => (
+                  <button
+                    key={cls.name}
+                    type="button"
+                    onClick={() => {
+                      setClassFilter(cls.name);
+                      setSectionFilter("all");
+                      setCurrentPage(1);
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 dark:border-[#253456] bg-slate-50 dark:bg-[#182542] hover:border-blue-400 dark:hover:border-sky-400 hover:bg-blue-50 dark:hover:bg-sky-500/15 px-3 py-1.5 text-xs font-semibold text-slate-800 dark:text-slate-100 transition-all cursor-pointer shadow-2xs"
                   >
-                    <Plus className="h-4 w-4" />
-                    <span>Direct Admission</span>
-                  </Link>
-                  <Link
-                    href="/academics/students/new"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors"
-                  >
-                    <Users className="h-4 w-4" />
-                    <span>Full Registration</span>
-                  </Link>
-                </>
-              ) : (
+                    <span>{cls.name}</span>
+                    <span className="rounded-md bg-blue-100 dark:bg-sky-500/20 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:text-sky-300">
+                      {cls.count}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : students.length === 0 ? (
+              <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    setSearchQuery("");
-                    setClassFilter("all");
-                    setSectionFilter("all");
-                    setStatusFilter("all");
-                    setGenderFilter("all");
-                  }}
+                  onClick={() => setShowBulkImport(true)}
                 >
-                  Reset Filters
+                  Import Excel / CSV
                 </Button>
-              )}
+                <Link
+                  href="/academics/students/new"
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563EB] hover:bg-blue-700 text-white text-xs font-bold shadow-xs"
+                >
+                  <Plus className="h-4 w-4" /> Full Registration
+                </Link>
+              </div>
+            ) : null}
+          </div>
+        </Card>
+      ) : filteredStudents.length === 0 ? (
+        <Card className="p-12 text-center bg-white dark:bg-[#111B30] border border-slate-200/90 dark:border-[#253456] shadow-xs rounded-2xl">
+          <div className="max-w-md mx-auto space-y-3">
+            <div className="h-14 w-14 mx-auto rounded-2xl bg-amber-50 dark:bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <Users className="h-7 w-7" />
             </div>
+            <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+              No Students Matching Current Filters
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Try changing section or clearing your search keyword.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setSearchQuery("");
+                setSectionFilter("all");
+                setStatusFilter("all");
+                setGenderFilter("all");
+                setCurrentPage(1);
+              }}
+            >
+              Reset Section &amp; Search
+            </Button>
           </div>
         </Card>
       ) : (
-        <>
-          <DataTable
-            columns={columns}
-            data={paginatedStudents}
-            rowKey={(item) => item.id}
-            selectedIds={selectedIds}
-            onSelectRow={handleSelectRow}
-            onSelectAll={handleSelectAll}
-          />
+        <Card className="overflow-hidden bg-white dark:bg-[#111B30] border border-slate-200/90 dark:border-[#253456] shadow-xs rounded-2xl">
+          {/* Top Register Toolbar: Entries Count + Horizontal Slide Controls + 5 Export Icons */}
+          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-b border-slate-100 dark:border-[#253456] bg-slate-50/70 dark:bg-[#0E172A]">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+              <span>Show</span>
+              <select
+                value={String(entriesPerPage)}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setEntriesPerPage(val === "all" ? "all" : Number(val));
+                  setCurrentPage(1);
+                }}
+                className="h-8 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] px-2 text-xs font-semibold text-slate-800 dark:text-slate-100"
+              >
+                <option value="10">10</option>
+                <option value="25">25</option>
+                <option value="50">50</option>
+                <option value="100">100</option>
+                <option value="all">All ({filteredStudents.length})</option>
+              </select>
+              <span>entries</span>
+              <span className="hidden sm:inline-block mx-1 text-slate-300 dark:text-slate-600">|</span>
+              <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                Slide details horizontally:
+              </span>
+              <div className="inline-flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => slideTable(-320)}
+                  title="Slide Left"
+                  className="h-7 w-7 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182542] flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronLeft className="h-3.5 w-3.5" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => slideTable(320)}
+                  title="Slide Right"
+                  className="h-7 w-7 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-[#182542] flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            </div>
 
-          {/* Pagination Bar */}
-          <div className="px-4 py-3 bg-white border border-slate-200/80 rounded-2xl flex items-center justify-between shadow-xs">
-            <p className="text-xs text-slate-500">
+            {/* 5 Colorful Export Icons with Uiverse Circle -> Pill Expand Animation */}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void handleCopyTable()}
+                title="Copy Table Data"
+                aria-label="Copy"
+                className="uiverse-pill-btn uiverse-pill-sm bg-indigo-600 hover:bg-indigo-700 text-white text-xs cursor-pointer"
+              >
+                <span className="uiverse-pill-icon">
+                  <Copy className="h-3.5 w-3.5" />
+                </span>
+                <span className="uiverse-pill-label">Copy</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportExcel}
+                title="Download Excel (.xls)"
+                aria-label="Excel"
+                className="uiverse-pill-btn uiverse-pill-sm bg-emerald-600 hover:bg-emerald-700 text-white text-xs cursor-pointer"
+              >
+                <span className="uiverse-pill-icon">
+                  <FileSpreadsheet className="h-3.5 w-3.5" />
+                </span>
+                <span className="uiverse-pill-label">Excel</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportCSV}
+                title="Download CSV"
+                aria-label="CSV"
+                className="uiverse-pill-btn uiverse-pill-sm bg-cyan-600 hover:bg-cyan-700 text-white text-xs cursor-pointer"
+              >
+                <span className="uiverse-pill-icon">
+                  <Download className="h-3.5 w-3.5" />
+                </span>
+                <span className="uiverse-pill-label">CSV</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePrintOrPdf(true)}
+                title="Export PDF"
+                aria-label="PDF"
+                className="uiverse-pill-btn uiverse-pill-sm bg-rose-600 hover:bg-rose-700 text-white text-xs cursor-pointer"
+              >
+                <span className="uiverse-pill-icon">
+                  <FileText className="h-3.5 w-3.5" />
+                </span>
+                <span className="uiverse-pill-label">PDF</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handlePrintOrPdf(false)}
+                title="Print Register"
+                aria-label="Print"
+                className="uiverse-pill-btn uiverse-pill-sm bg-amber-500 hover:bg-amber-600 text-white text-xs cursor-pointer"
+              >
+                <span className="uiverse-pill-icon">
+                  <Printer className="h-3.5 w-3.5" />
+                </span>
+                <span className="uiverse-pill-label">Print</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Horizontal Sliding Details Register with Sticky Identity & Actions */}
+          <div ref={tableScrollRef} className="overflow-x-auto scroll-smooth">
+            <table className="w-full min-w-[1520px] text-left text-[13px] border-collapse">
+              <thead>
+                <tr className="bg-slate-50/90 dark:bg-[#0B1222] border-b border-slate-200 dark:border-[#253456] text-[11.5px] font-extrabold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  <th className="py-3 px-3 w-9 sticky left-0 z-20 bg-slate-50 dark:bg-[#0B1222]">
+                    <input
+                      type="checkbox"
+                      checked={
+                        paginatedStudents.length > 0 &&
+                        paginatedStudents.every((s) => selectedIds.includes(s.id))
+                      }
+                      onChange={handleSelectAll}
+                      className="rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                    />
+                  </th>
+                  <th className="py-3 px-3 sticky left-9 z-20 bg-slate-50 dark:bg-[#0B1222] whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("admissionNumber")}
+                      className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-sky-400 cursor-pointer"
+                    >
+                      Adm No <ArrowUpDown className="h-3 w-3 opacity-60" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-3 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("currentRollNumber")}
+                      className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-sky-400 cursor-pointer"
+                    >
+                      Roll No <ArrowUpDown className="h-3 w-3 opacity-60" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-3 sticky left-[122px] z-20 bg-slate-50 dark:bg-[#0B1222] border-r border-slate-200/80 dark:border-[#253456] whitespace-nowrap shadow-[4px_0_8px_-4px_rgba(0,0,0,0.06)]">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("fullName")}
+                      className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-sky-400 cursor-pointer"
+                    >
+                      Student Name <ArrowUpDown className="h-3 w-3 opacity-60" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-3 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("currentClass")}
+                      className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-sky-400 cursor-pointer"
+                    >
+                      Class <ArrowUpDown className="h-3 w-3 opacity-60" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-3 whitespace-nowrap">Section</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Mobile</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Aadhaar No</th>
+                  <th className="py-3 px-3 whitespace-nowrap">PEN No</th>
+                  <th className="py-3 px-3 whitespace-nowrap text-center">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("gender")}
+                      className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-sky-400 cursor-pointer"
+                    >
+                      Gender <ArrowUpDown className="h-3 w-3 opacity-60" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-3 whitespace-nowrap">
+                    <button
+                      type="button"
+                      onClick={() => toggleSort("dateOfBirth")}
+                      className="inline-flex items-center gap-1 hover:text-blue-600 dark:hover:text-sky-400 cursor-pointer"
+                    >
+                      DOB <ArrowUpDown className="h-3 w-3 opacity-60" />
+                    </button>
+                  </th>
+                  <th className="py-3 px-3 whitespace-nowrap">Adm Date</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Address</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Father Name</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Mother Name</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Status</th>
+                  <th className="py-3 px-3 sticky right-0 z-20 bg-slate-50 dark:bg-[#0B1222] border-l border-slate-200/80 dark:border-[#253456] text-right whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.06)]">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+
+              <tbody className="divide-y divide-slate-100 dark:divide-[#253456]">
+                {paginatedStudents.map((student) => {
+                  const primary =
+                    student.guardians.find((g) => g.isPrimaryContact) ||
+                    student.guardians[0];
+                  const isFemale = student.gender === "Female";
+                  const isSelected = selectedIds.includes(student.id);
+                  return (
+                    <tr
+                      key={student.id}
+                      className={`group transition-colors ${
+                        isSelected
+                          ? "bg-blue-50/70 dark:bg-sky-500/10"
+                          : "hover:bg-slate-50/90 dark:hover:bg-[#182542]/70"
+                      }`}
+                    >
+                      <td className="py-2.5 px-3 sticky left-0 z-10 bg-white dark:bg-[#111B30] group-hover:bg-slate-50 dark:group-hover:bg-[#182542]">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => handleSelectRow(student.id)}
+                          className="rounded border-slate-300 dark:border-slate-600 cursor-pointer"
+                        />
+                      </td>
+                      <td className="py-2.5 px-3 sticky left-9 z-10 bg-white dark:bg-[#111B30] group-hover:bg-slate-50 dark:group-hover:bg-[#182542] whitespace-nowrap">
+                        <span className="inline-flex items-center rounded-md border border-slate-200 dark:border-[#253456] bg-slate-50 dark:bg-[#0B1222] px-2.5 py-0.5 font-mono text-xs font-bold text-slate-900 dark:text-white">
+                          {student.admissionNumber}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-xs font-semibold text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                        {student.currentRollNumber === "—" ? "—" : `#${student.currentRollNumber}`}
+                      </td>
+                      <td className="py-2.5 px-3 sticky left-[122px] z-10 bg-white dark:bg-[#111B30] group-hover:bg-slate-50 dark:group-hover:bg-[#182542] border-r border-slate-100 dark:border-[#253456] whitespace-nowrap shadow-[4px_0_8px_-4px_rgba(0,0,0,0.05)]">
+                        <div className="flex items-center gap-2.5">
+                          <div className="h-7 w-7 rounded-full bg-gradient-to-tr from-blue-600 to-teal-400 p-[1.5px] shrink-0 overflow-hidden">
+                            {student.avatarUrl ? (
+                              // eslint-disable-next-line @next/next/no-img-element
+                              <img
+                                src={student.avatarUrl}
+                                alt={student.fullName}
+                                className="h-full w-full rounded-full object-cover bg-white"
+                              />
+                            ) : (
+                              <div className="h-full w-full rounded-full bg-white dark:bg-[#0B1222] flex items-center justify-center font-bold text-[10px] text-blue-700 dark:text-sky-300">
+                                {student.firstName[0] || "S"}
+                              </div>
+                            )}
+                          </div>
+                          <Link
+                            href={`/academics/students/${student.id}`}
+                            className="font-bold text-slate-900 dark:text-white hover:text-[#2563EB] dark:hover:text-sky-400 transition-colors"
+                          >
+                            {student.fullName}
+                          </Link>
+                        </div>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className="inline-flex items-center rounded-md bg-indigo-50 dark:bg-indigo-500/15 px-2 py-0.5 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 border border-indigo-200/70 dark:border-indigo-500/30">
+                          {student.currentClass}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <span className="inline-flex items-center rounded-md bg-cyan-50 dark:bg-cyan-500/15 px-2 py-0.5 text-[11px] font-bold text-cyan-700 dark:text-cyan-300 border border-cyan-200/70 dark:border-cyan-500/30">
+                          {student.currentSection}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-700 dark:text-slate-200 whitespace-nowrap">
+                        {primary?.mobile || student.emergencyContactNumber ? (
+                          <span className="inline-flex items-center gap-1">
+                            <Phone className="h-3 w-3 text-slate-400" />
+                            {primary?.mobile || student.emergencyContactNumber}
+                          </span>
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {student.aadhaarNumber || "—"}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {student.penNumber || "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                        <span
+                          className={`inline-flex h-6 w-6 items-center justify-center rounded-full text-[10px] font-extrabold ${
+                            isFemale
+                              ? "bg-rose-50 dark:bg-rose-500/15 text-rose-600 dark:text-rose-300"
+                              : "bg-indigo-50 dark:bg-indigo-500/15 text-indigo-600 dark:text-indigo-300"
+                          }`}
+                        >
+                          {isFemale ? "F" : student.gender === "Male" ? "M" : "O"}
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {student.dateOfBirth ? String(student.dateOfBirth).slice(0, 10) : "—"}
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                        {student.admissionDate ? String(student.admissionDate).slice(0, 10) : "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-[11px] text-slate-600 dark:text-slate-300 max-w-[200px] truncate" title={student.address?.residentialAddress || ""}>
+                        {student.address?.residentialAddress || "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-[11px] font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap">
+                        {student.fatherName || primary?.name || "—"}
+                      </td>
+                      <td className="py-2.5 px-3 text-[11px] text-slate-700 dark:text-slate-300 whitespace-nowrap">
+                        {student.motherName || "—"}
+                      </td>
+                      <td className="py-2.5 px-3 whitespace-nowrap">
+                        <StatusBadge
+                          variant={student.status === "Active" ? "success" : "danger"}
+                        >
+                          {student.status}
+                        </StatusBadge>
+                      </td>
+                      <td className="py-2.5 px-3 sticky right-0 z-10 bg-white dark:bg-[#111B30] group-hover:bg-slate-50 dark:group-hover:bg-[#182542] border-l border-slate-100 dark:border-[#253456] text-right whitespace-nowrap shadow-[-4px_0_8px_-4px_rgba(0,0,0,0.05)]">
+                        <div className="inline-flex items-center justify-end gap-1">
+                          <Link
+                            href={`/academics/students/${student.id}`}
+                            title="View Full Profile"
+                            aria-label="View Full Profile"
+                            className="uiverse-pill-btn uiverse-pill-sm text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-sky-400 hover:bg-blue-50 dark:hover:bg-sky-500/15"
+                          >
+                            <span className="uiverse-pill-icon"><Eye className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Profile</span>
+                          </Link>
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(student)}
+                            title="Edit Student"
+                            aria-label="Edit Student"
+                            className="uiverse-pill-btn uiverse-pill-sm text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-500/15"
+                          >
+                            <span className="uiverse-pill-icon"><Pencil className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Edit</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setAdmissionFormStudent(student)}
+                            title="Admission Form"
+                            aria-label="Admission Form"
+                            className="uiverse-pill-btn uiverse-pill-sm text-slate-600 dark:text-slate-300 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/15"
+                          >
+                            <span className="uiverse-pill-icon"><FileText className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Form</span>
+                          </button>
+                          <Link
+                            href={`/academics/students/${student.id}/id-card`}
+                            title="Student ID Card"
+                            aria-label="Student ID Card"
+                            className="uiverse-pill-btn uiverse-pill-sm text-slate-600 dark:text-slate-300 hover:text-teal-600 dark:hover:text-teal-400 hover:bg-teal-50 dark:hover:bg-teal-500/15"
+                          >
+                            <span className="uiverse-pill-icon"><IdCard className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">ID Card</span>
+                          </Link>
+                          {student.status === "Inactive" ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleEnableStudent(student)}
+                              title="Enable Student"
+                              aria-label="Enable Student"
+                              className="uiverse-pill-btn uiverse-pill-sm text-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-500/15"
+                            >
+                              <span className="uiverse-pill-icon"><RotateCcw className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">Enable</span>
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setStudentToDisable(student)}
+                              title="Disable Student"
+                              aria-label="Disable Student"
+                              className="uiverse-pill-btn uiverse-pill-sm text-slate-500 dark:text-slate-400 hover:text-amber-600 dark:hover:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/15"
+                            >
+                              <span className="uiverse-pill-icon"><UserX className="h-3.5 w-3.5" /></span>
+                              <span className="uiverse-pill-label">Disable</span>
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => setStudentToDelete(student)}
+                            title="Delete Permanently"
+                            aria-label="Delete Permanently"
+                            className="uiverse-pill-btn uiverse-pill-sm text-slate-500 dark:text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-500/15"
+                          >
+                            <span className="uiverse-pill-icon"><Trash2 className="h-3.5 w-3.5" /></span>
+                            <span className="uiverse-pill-label">Delete</span>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Pagination Footer */}
+          <div className="px-4 py-3 border-t border-slate-100 dark:border-[#253456] bg-white dark:bg-[#111B30] flex flex-wrap items-center justify-between gap-3">
+            <p className="text-xs text-slate-500 dark:text-slate-400">
               Showing{" "}
-              <span className="font-medium text-slate-800">
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {filteredStudents.length === 0
                   ? 0
-                  : (currentPage - 1) * pageSize + 1}
+                  : (currentPage - 1) * effectivePageSize + 1}
               </span>{" "}
               to{" "}
-              <span className="font-medium text-slate-800">
-                {Math.min(currentPage * pageSize, filteredStudents.length)}
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {Math.min(currentPage * effectivePageSize, filteredStudents.length)}
               </span>{" "}
               of{" "}
-              <span className="font-medium text-slate-800">
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
                 {filteredStudents.length}
               </span>{" "}
               students
             </p>
 
-            <Pagination
-              currentPage={currentPage}
-              totalPages={Math.max(1, Math.ceil(filteredStudents.length / pageSize))}
-              onPageChange={setCurrentPage}
-            />
+            {entriesPerPage !== "all" ? (
+              <Pagination
+                currentPage={currentPage}
+                totalPages={Math.max(
+                  1,
+                  Math.ceil(filteredStudents.length / effectivePageSize)
+                )}
+                onPageChange={setCurrentPage}
+              />
+            ) : null}
           </div>
-        </>
+        </Card>
       )}
 
       <BulkStudentImportModal

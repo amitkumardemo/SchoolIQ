@@ -70,7 +70,7 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
   const schoolCode = (propSchoolCode || session?.tenant?.schoolCode || "").trim();
   const resolvedLogo =
     resolveMediaSrc(propLogoUrl || session?.tenant?.branding?.logoUrl) ||
-    "/icons-anv.png";
+    "/schooliq-icon.png";
   const apkUrl = (propApkUrl || sysMobile?.apkUrl || "").trim();
 
   const rawDomain = (
@@ -247,18 +247,15 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
             </span>
             <button
               type="button"
+              title="Copy Share Link"
+              aria-label="Copy Share Link"
               onClick={() => void handleCopyPortalUrl()}
-              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] px-2.5 py-1 text-[11px] font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#182542] cursor-pointer"
+              className="uiverse-pill-btn uiverse-pill-sm shrink-0 border border-slate-200 dark:border-[#253456] bg-white dark:bg-[#111B30] text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-[#182542]"
             >
-              {copiedUrl ? (
-                <>
-                  <Check className="h-3 w-3 text-emerald-600" /> Copied
-                </>
-              ) : (
-                <>
-                  <Copy className="h-3 w-3" /> Share Link
-                </>
-              )}
+              <span className="uiverse-pill-icon">
+                {copiedUrl ? <Check className="h-3.5 w-3.5 text-emerald-600" /> : <Copy className="h-3.5 w-3.5" />}
+              </span>
+              <span className="uiverse-pill-label">{copiedUrl ? "Copied!" : "Share Link"}</span>
             </button>
           </div>
         ) : null}

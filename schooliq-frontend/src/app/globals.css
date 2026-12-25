@@ -18,9 +18,9 @@ div[data-nextjs-dev-overlay] {
   --app-surface-elevated: #F8FAFC;
   --app-border: #E2E8F0;
   --app-text: #0F172A;
-  --app-text-muted: #64748B;
+  --app-text-muted: #475569;
   --chart-grid: #F1F5F9;
-  --chart-tick: #64748B;
+  --chart-tick: #475569;
   --chart-tooltip-bg: #FFFFFF;
   --chart-tooltip-border: #E2E8F0;
 
@@ -44,9 +44,9 @@ div[data-nextjs-dev-overlay] {
   --app-surface-elevated: #182542;
   --app-border: #253456;
   --app-text: #F1F5F9;
-  --app-text-muted: #94A3B8;
+  --app-text-muted: #B0C0D6;
   --chart-grid: #1E293B;
-  --chart-tick: #94A3B8;
+  --chart-tick: #B0C0D6;
   --chart-tooltip-bg: #111B30;
   --chart-tooltip-border: #253456;
 
@@ -57,6 +57,39 @@ div[data-nextjs-dev-overlay] {
 html {
   scroll-behavior: smooth;
   -webkit-tap-highlight-color: transparent;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+
+@media screen {
+  html {
+    font-size: 16.5px;
+  }
+
+  main .text-xs {
+    font-size: 0.8125rem;
+    line-height: 1.42;
+  }
+
+  main .text-sm {
+    font-size: 0.9375rem;
+    line-height: 1.48;
+  }
+
+  main table th {
+    font-weight: 700;
+  }
+
+  main table td {
+    font-weight: 500;
+  }
+
+  main input,
+  main select,
+  main textarea {
+    font-weight: 500;
+  }
 }
 
 @layer base {
@@ -106,6 +139,9 @@ body {
   background-color: var(--app-canvas);
   color: var(--app-text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.5;
   overflow-x: clip;
   transition: background-color 150ms ease, color 150ms ease;
 }
@@ -156,61 +192,73 @@ body {
   background: rgba(100, 116, 139, 0.55);
 }
 
-/* Continuous, seamless flowing waves */
+/* Continuous, seamless flowing waves (Safari/WebKit GPU composited) */
 @keyframes waveFlowFront {
   0% {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
 @keyframes waveFlowMiddle {
   0% {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
   100% {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
 }
 
 @keyframes waveFlowBack {
   0% {
-    transform: translateX(0);
+    transform: translate3d(0, 0, 0);
   }
   100% {
-    transform: translateX(-50%);
+    transform: translate3d(-50%, 0, 0);
   }
 }
 
 @keyframes waveBob {
   0%, 100% {
-    transform: translateY(0px);
+    transform: translate3d(0, 0px, 0);
   }
   50% {
-    transform: translateY(-3px);
+    transform: translate3d(0, -3px, 0);
   }
 }
 
 .animate-wave-front {
   animation: waveFlowFront 6s linear infinite;
+  -webkit-animation: waveFlowFront 6s linear infinite;
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .animate-wave-middle {
   animation: waveFlowMiddle 9s linear infinite;
+  -webkit-animation: waveFlowMiddle 9s linear infinite;
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .animate-wave-back {
   animation: waveFlowBack 14s linear infinite;
+  -webkit-animation: waveFlowBack 14s linear infinite;
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 .animate-wave-bob {
   animation: waveBob 4s ease-in-out infinite;
+  -webkit-animation: waveBob 4s ease-in-out infinite;
   will-change: transform;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
 }
 
 /* Robotics & Hardware Login Background Animations */
@@ -443,51 +491,175 @@ body {
 
 @media print {
   html.dark,
-  html.dark html {
-  scroll-behavior: smooth;
-  -webkit-tap-highlight-color: transparent;
-}
-
-@keyframes macPageEnter {
-  from {
-    opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-.mac-page-enter {
-  animation: macPageEnter 180ms cubic-bezier(0.22, 1, 0.36, 1) both;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
-  }
-  .mac-page-enter {
-    animation: none;
-  }
-}
-
-body {
+  html.dark body {
     background-color: #FFFFFF !important;
     color: #0F172A !important;
     color-scheme: light !important;
   }
 }
 
+/* Global Uiverse Logout-Inspired Tactile Button Animation across all project buttons */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[class*="rounded"][class*="bg-"]:not([aria-disabled="true"]) {
+    transition:
+      transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+      background-color 0.25s ease,
+      border-color 0.25s ease,
+      width 0.3s ease,
+      max-width 0.3s ease,
+      padding 0.3s ease,
+      border-radius 0.3s ease;
+  }
+
+  @media (hover: hover) {
+    button[class*="bg-"]:not(:disabled):not(.no-btn-anim):hover,
+    button[class*="border"]:not(:disabled):not(.no-btn-anim):hover {
+      box-shadow: 0 6px 16px -3px rgba(15, 23, 42, 0.2);
+    }
+  }
+
+  button:not(:disabled):not(.no-btn-anim):active,
+  [role="button"]:not([aria-disabled="true"]):not(.no-btn-anim):active {
+    transform: translate(2px, 2px);
+  }
+}
+
+/* Uiverse Logout-Style Circle Icon -> Expandable Text Pill on Hover */
+.uiverse-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto !important;
+  height: 42px;
+  min-width: 42px;
+  max-width: 42px;
+  padding: 0 11px;
+  border-radius: 9999px;
+  overflow: hidden;
+  position: relative;
+  transition:
+    max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    padding 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    border-radius 0.32s ease,
+    box-shadow 0.3s ease,
+    transform 0.25s ease,
+    background-color 0.25s ease;
+  box-shadow: 2px 2px 10px rgba(0, 0, 0, 0.16);
+}
+
+.uiverse-pill-btn.uiverse-pill-sm {
+  height: 36px;
+  min-width: 36px;
+  max-width: 36px;
+  padding: 0 9px;
+}
+
+.uiverse-pill-btn.uiverse-pill-lg {
+  height: 46px;
+  min-width: 46px;
+  max-width: 46px;
+  padding: 0 13px;
+}
+
+.uiverse-pill-btn .uiverse-pill-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: transform 0.3s ease;
+}
+
+.uiverse-pill-btn .uiverse-pill-label {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  margin-left: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  font-weight: 700;
+  transition:
+    max-width 0.32s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.24s ease,
+    margin-left 0.32s ease;
+}
+
+.uiverse-pill-btn:not(:disabled):hover,
+.uiverse-pill-btn:not(:disabled):focus-visible {
+  max-width: 280px;
+  padding: 0 18px;
+  border-radius: 40px;
+  box-shadow: 0 8px 20px -4px rgba(15, 23, 42, 0.28);
+}
+
+.uiverse-pill-btn.uiverse-pill-sm:not(:disabled):hover,
+.uiverse-pill-btn.uiverse-pill-sm:not(:disabled):focus-visible {
+  padding: 0 14px;
+}
+
+.uiverse-pill-btn:not(:disabled):hover .uiverse-pill-icon,
+.uiverse-pill-btn:not(:disabled):focus-visible .uiverse-pill-icon {
+  transform: scale(1.06);
+}
+
+.uiverse-pill-btn:not(:disabled):hover .uiverse-pill-label,
+.uiverse-pill-btn:not(:disabled):focus-visible .uiverse-pill-label {
+  max-width: 230px;
+  opacity: 1;
+  margin-left: 8px;
+}
+
+.uiverse-pill-btn:not(:disabled):active {
+  transform: translate(2px, 2px);
+}
+
+/* Inline compact phone-view QR viewfinder */
+.compact-qr-viewport video {
+  width: 100% !important;
+  height: 100% !important;
+  object-fit: cover !important;
+  border-radius: 14px;
+}
+
+@keyframes qrLaserSweep {
+  0%, 100% {
+    top: 16%;
+    opacity: 0.7;
+  }
+  50% {
+    top: 82%;
+    opacity: 1;
+  }
+}
+
+.qr-laser-line {
+  animation: qrLaserSweep 2.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  [role="button"] {
+    transition: none !important;
+  }
+  button:active,
+  [role="button"]:active {
+    transform: none !important;
+  }
+}
+
 /* Accessibility: prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
-  .animate-wave-front,
-  .animate-wave-middle,
-  .animate-wave-back,
-  .animate-wave-bob,
   .animate-robotics-float,
   .animate-robotics-float-reverse,
   .animate-robotics-spin {
     animation: none !important;
+  }
+  .animate-wave-front {
+    animation-duration: 16s;
+  }
+  .animate-wave-back {
+    animation-duration: 28s;
   }
 }

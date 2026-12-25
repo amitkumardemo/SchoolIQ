@@ -392,10 +392,14 @@ export const StaffAttendanceView: React.FC = () => {
                 <AlertCircle className="w-3.5 h-3.5" />
                 <span>You have unsaved manual attendance changes.</span>
                 <button
+                  type="button"
+                  title="Reset Changes"
+                  aria-label="Reset Changes"
                   onClick={handleReset}
-                  className="underline hover:text-amber-800 text-[11px] ml-1 flex items-center gap-0.5"
+                  className="uiverse-pill-btn uiverse-pill-sm bg-amber-100 text-amber-800 hover:bg-amber-200 dark:bg-amber-900/60 dark:text-amber-200 ml-1"
                 >
-                  <RotateCcw className="w-3 h-3" /> Reset
+                  <span className="uiverse-pill-icon"><RotateCcw className="w-3 h-3" /></span>
+                  <span className="uiverse-pill-label">Reset</span>
                 </button>
               </div>
             )}
