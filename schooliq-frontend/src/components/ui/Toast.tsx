@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useCallback } from "react";
+import React, { createContext, useContext, useState, useCallback, useMemo } from "react";
 import { CheckCircle2, AlertTriangle, AlertCircle, Info, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { announceAction } from "@/lib/voiceFeedback";
@@ -28,6 +28,8 @@ interface ToastContextValue {
 }
 
 const ToastContext = createContext<ToastContextValue | undefined>(undefined);
+
+const EMPTY_TOASTS: ToastItem[] = [];
 
 export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [toasts, setToasts] = useState<ToastItem[]>([]);
@@ -76,18 +78,21 @@ export const ToastProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     [addToast]
   );
 
+  const contextValue = useMemo<ToastContextValue>(
+    () => ({
+      toasts: EMPTY_TOASTS,
+      toast: addToast,
+      removeToast,
+      success,
+      error,
+      warning,
+      info,
+    }),
+    [addToast, removeToast, success, error, warning, info]
+  );
+
   return (
-    <ToastContext.Provider
-      value={{
-        toasts,
-        toast: addToast,
-        removeToast,
-        success,
-        error,
-        warning,
-        info,
-      }}
-    >
+    <ToastContext.Provider value={contextValue}>
       {children}
       {/* Toast container */}
       <div

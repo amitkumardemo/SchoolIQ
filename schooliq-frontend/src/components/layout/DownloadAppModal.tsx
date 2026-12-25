@@ -70,7 +70,7 @@ export const DownloadAppModal: React.FC<DownloadAppModalProps> = ({
   const schoolCode = (propSchoolCode || session?.tenant?.schoolCode || "").trim();
   const resolvedLogo =
     resolveMediaSrc(propLogoUrl || session?.tenant?.branding?.logoUrl) ||
-    "/icons-anv.png";
+    "/schooliq-icon.png";
   const apkUrl = (propApkUrl || sysMobile?.apkUrl || "").trim();
 
   const rawDomain = (

@@ -4,6 +4,8 @@ import React from "react";
 import {
   Users,
   UserPlus,
+  FileUp,
+  Camera,
   IdCard,
   QrCode,
   FileSpreadsheet,
@@ -21,6 +23,8 @@ import {
 const navItems: ModuleIconNavItem[] = [
   { label: "Directory", href: "/students", icon: Users, exact: true },
   { label: "Add Student", href: "/students/new", icon: UserPlus },
+  { label: "Bulk Upload", href: "/students/bulk-upload", icon: FileUp },
+  { label: "Bulk Photos", href: "/students/bulk-photos", icon: Camera },
   { label: "ID Cards", href: "/students/id-cards", icon: IdCard },
   { label: "Attendance", href: "/students/attendance", icon: QrCode },
   { label: "Att. Report", href: "/students/attendance/report", icon: FileSpreadsheet },

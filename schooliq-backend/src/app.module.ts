@@ -17,6 +17,7 @@ import { AcademicsModule } from './academics/academics.module.js';
 import { SchoolWorkspaceModule } from './school-workspace/school-workspace.module.js';
 import { GatePassModule } from './gatepass/gatepass.module.js';
 import { TenantDbModule } from './tenant-db/tenant-db.module.js';
+import { BirthdayModule } from './birthday/birthday.module.js';
 
 @Module({
   imports: [
@@ -36,6 +37,7 @@ import { TenantDbModule } from './tenant-db/tenant-db.module.js';
     SchoolWorkspaceModule,
     GatePassModule,
     TenantDbModule,
+    BirthdayModule,
   ],
   controllers: [AppController],
   providers: [AppService],

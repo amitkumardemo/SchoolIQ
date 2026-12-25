@@ -232,6 +232,17 @@ model Tenant {
   gateGuardAssignments      GateGuardAssignment[]
   gatePassNotifications     GatePassNotification[]
   gatePassAuditLogs         GatePassAuditLog[]
+  masterBirthdayTemplates   TenantBirthdayTemplateAllocation[]
+  birthdayTemplates         BirthdayTemplate[]
+  birthdayAssignments       BirthdayTemplateAssignment[]
+  birthdayOverrides         BirthdayIndividualOverride[]
+  birthdayMessageTemplates  BirthdayMessageTemplate[]
+  birthdayAutomationSetting BirthdayAutomationSettings?
+  birthdayScheduledJobs     BirthdayScheduledJob[]
+  birthdaySendQueues        BirthdaySendQueue[]
+  birthdayGeneratedCards    BirthdayGeneratedCard[]
+  birthdaySendHistories     BirthdaySendHistory[]
+  birthdayDeliveryLogs      BirthdayDeliveryLog[]
 
   @@index([schoolCode])
   @@index([status])
@@ -494,9 +505,10 @@ model Class {
 
   branch          Branch          @relation(fields: [branchId], references: [id], onDelete: Cascade)
   academicSession AcademicSession @relation(fields: [academicSessionId], references: [id], onDelete: Cascade)
-  sections        Section[]
-  exams           Exam[]
-  questions       Question[]
+  sections                    Section[]
+  exams                       Exam[]
+  questions                   Question[]
+  birthdayTemplateAssignments BirthdayTemplateAssignment[]
 
   @@unique([tenantId, branchId, academicSessionId, name])
   @@map("classes")
@@ -2797,4 +2809,343 @@ model GatePassAuditLog {
   @@index([tenantId, createdAt])
   @@index([tenantId, gatePassId])
   @@map("gate_pass_audit_logs")
+}
+
+// =========================================================================
+// 11. BIRTHDAY AUTOMATION & CARD STUDIO
+// =========================================================================
+
+model MasterBirthdayTemplate {
+  id             String   @id @default(uuid())
+  code           String   @unique
+  name           String
+  description    String?
+  recipientScope String   @default("STUDENT") // STUDENT | STAFF
+  themeKey       String // MASTER_JUNIOR_CARTOON | MASTER_ROYAL_BLUE_GOLD | MASTER_ROYAL_PURPLE | MASTER_SCHOOL_HERITAGE | ...
+  categoryLabel  String   @default("Multi-Tenant Placeholder")
+  orientation    String   @default("PORTRAIT") // PORTRAIT | LANDSCAPE
+  artworkUrl     String?  @db.Text
+  isSystem       Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  sortOrder      Int      @default(1)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  allocations TenantBirthdayTemplateAllocation[]
+
+  @@index([recipientScope, isActive, sortOrder])
+  @@map("master_birthday_templates")
+}
+
+model TenantBirthdayTemplateAllocation {
+  id               String   @id @default(uuid())
+  tenantId         String
+  masterTemplateId String
+  isAllowed        Boolean  @default(true)
+  assignedAt       DateTime @default(now())
+  assignedBy       String?
+
+  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  masterTemplate MasterBirthdayTemplate @relation(fields: [masterTemplateId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, masterTemplateId])
+  @@index([tenantId, isAllowed])
+  @@map("tenant_birthday_template_allocations")
+}
+
+model BirthdayTemplate {
+  id               String   @id @default(uuid())
+  tenantId         String
+  masterTemplateId String?
+  code             String
+  name           String
+  description    String?
+  recipientScope String   @default("STUDENT") // STUDENT | STAFF
+  themeKey       String   @default("JUNIOR_CARTOON") // JUNIOR_CARTOON | ROYAL_BLUE_GOLD | ROYAL_PURPLE | SCHOOL_LANDSCAPE | STAFF_LANDSCAPE | CUSTOM
+  categoryLabel  String   @default("Custom")
+  orientation    String   @default("PORTRAIT") // PORTRAIT | LANDSCAPE
+  artworkUrl     String? // Optional custom uploaded background stored in R2
+  preserveAspect Boolean  @default(true)
+  configJson     Json? // Styling, colors, typography, overlays
+  priority       Int      @default(10)
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  isSystem       Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant         Tenant                       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  assignments    BirthdayTemplateAssignment[]
+  overrides      BirthdayIndividualOverride[]
+  messages       BirthdayMessageTemplate[]
+  generatedCards BirthdayGeneratedCard[]
+
+  @@unique([tenantId, code])
+  @@index([tenantId, recipientScope, isActive])
+  @@index([tenantId, priority])
+  @@map("birthday_templates")
+}
+
+model BirthdayTemplateAssignment {
+  id             String   @id @default(uuid())
+  tenantId       String
+  templateId     String
+  recipientScope String   @default("STUDENT") // STUDENT | STAFF
+  classId        String?
+  className      String? // Normalized class label e.g. "Balvatika-1st", "1st", "6th"
+  staffCategory  String? // ALL | TEACHER | PRINCIPAL | OFFICE_STAFF | SUPPORT_STAFF
+  priority       Int      @default(10)
+  isActive       Boolean  @default(true)
+  allowOverride  Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant   Tenant           @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template BirthdayTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  class    Class?           @relation(fields: [classId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, recipientScope, isActive])
+  @@index([tenantId, templateId])
+  @@index([tenantId, classId])
+  @@index([tenantId, className])
+  @@map("birthday_template_assignments")
+}
+
+model BirthdayIndividualOverride {
+  id              String   @id @default(uuid())
+  tenantId        String
+  recipientType   String // STUDENT | STAFF
+  recipientId     String // Student.id or TenantMembership.id
+  templateId      String?
+  customMessage   String?
+  updatedByUserId String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template BirthdayTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, recipientType, recipientId])
+  @@index([tenantId, recipientType, recipientId])
+  @@index([tenantId, templateId])
+  @@map("birthday_individual_overrides")
+}
+
+model BirthdayMessageTemplate {
+  id             String   @id @default(uuid())
+  tenantId       String
+  title          String
+  recipientScope String   @default("STUDENT") // STUDENT | STAFF
+  themeKey       String?
+  templateId     String?
+  className      String?
+  staffCategory  String? // TEACHER | PRINCIPAL | OFFICE_STAFF | SUPPORT_STAFF | ALL
+  language       String   @default("EN") // EN | HI
+  body           String   @db.Text
+  isDefault      Boolean  @default(false)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant   Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template BirthdayTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, recipientScope, isActive])
+  @@index([tenantId, templateId])
+  @@map("birthday_message_templates")
+}
+
+model BirthdayAutomationSettings {
+  id                        String   @id @default(uuid())
+  tenantId                  String   @unique
+  isEnabled                 Boolean  @default(true)
+  sendTime                  String   @default("06:00") // HH:mm in timezone
+  timezone                  String   @default("Asia/Kolkata")
+  enableStudents            Boolean  @default(true)
+  enableStaff               Boolean  @default(true)
+  deliveryChannel           String   @default("WHATSAPP") // WHATSAPP | SMS | WHATSAPP_AND_SMS
+  whatsappProvider          String   @default("NONE") // META_CLOUD | CUSTOM_WEBHOOK | NONE
+  whatsappPhoneNumberId     String?
+  whatsappTokenEncrypted    String?  @db.Text
+  whatsappTemplateName      String?
+  whatsappLanguage          String   @default("en")
+  whatsappWebhookUrl        String?
+  smsProvider               String   @default("APITXT") // APITXT | CUSTOM_HTTP | NONE
+  smsApiUrl                 String?
+  smsSenderId               String?
+  smsApiKeyEncrypted        String?  @db.Text
+  smsTemplateId             String?
+  smsPeId                   String?
+  deliveryWebhookUrl        String?
+  publicMediaBaseUrl        String?
+  lockedFields              Json? // Array of locked credential field keys e.g. ["smsSenderId","whatsappToken"]
+  defaultStudentTemplateId  String?
+  defaultStaffTemplateId    String?
+  defaultMessage            String?  @db.Text
+  feb29Policy               String   @default("FEB_28") // FEB_28 | MAR_01 | SKIP
+  maxRetries                Int      @default(3)
+  rateLimitPerMinute        Int      @default(30)
+  prepHourIst               Int      @default(18) // Evening before preparation (default 18:00 IST)
+  createdAt                 DateTime @default(now())
+  updatedAt                 DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("birthday_automation_settings")
+}
+
+model BirthdayScheduledJob {
+  id               String    @id @default(uuid())
+  tenantId         String
+  jobType          String // PREPARATION | DAILY_SEND | MANUAL_BATCH
+  runDateIst       String // YYYY-MM-DD in Asia/Kolkata
+  scheduledFor     DateTime
+  startedAt        DateTime  @default(now())
+  finishedAt       DateTime?
+  status           String    @default("RUNNING") // RUNNING | COMPLETED | FAILED | SKIPPED
+  studentsEligible Int       @default(0)
+  staffEligible    Int       @default(0)
+  queuedCount      Int       @default(0)
+  sentCount        Int       @default(0)
+  failedCount      Int       @default(0)
+  skippedCount     Int       @default(0)
+  notes            String?   @db.Text
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  tenant Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  queues BirthdaySendQueue[]
+
+  @@unique([tenantId, jobType, runDateIst])
+  @@index([tenantId, scheduledFor])
+  @@index([tenantId, status])
+  @@map("birthday_scheduled_jobs")
+}
+
+model BirthdaySendQueue {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  jobId              String?
+  dedupeKey          String // LIVE:STUDENT:<id>:YYYY-MM-DD or TEST:<uuid>
+  recipientType      String // STUDENT | STAFF
+  recipientId        String
+  recipientName      String
+  recipientCode      String? // admissionNo or employeeId
+  classOrDesignation String?
+  mobileNumber       String?
+  birthdayDateIst    String // YYYY-MM-DD
+  templateId         String?
+  messageText        String?   @db.Text
+  cardId             String?
+  channel            String    @default("WHATSAPP") // WHATSAPP | SMS | WHATSAPP_AND_SMS
+  status             String    @default("QUEUED") // SCHEDULED | QUEUED | PROCESSING | SENT | DELIVERED | FAILED | SKIPPED
+  attempts           Int       @default(0)
+  maxAttempts        Int       @default(3)
+  nextRetryAt        DateTime?
+  scheduledFor       DateTime
+  lockedAt           DateTime?
+  skipOrErrorReason  String?   @db.Text
+  isTest             Boolean   @default(false)
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant Tenant                @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  job    BirthdayScheduledJob? @relation(fields: [jobId], references: [id], onDelete: SetNull)
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, status, scheduledFor])
+  @@index([tenantId, recipientType, recipientId])
+  @@index([tenantId, birthdayDateIst])
+  @@index([tenantId, templateId])
+  @@map("birthday_send_queue")
+}
+
+model BirthdayGeneratedCard {
+  id              String   @id @default(uuid())
+  tenantId        String
+  recipientType   String // STUDENT | STAFF
+  recipientId     String
+  recipientName   String
+  birthdayDateIst String // YYYY-MM-DD
+  templateId      String?
+  templateName    String
+  orientation     String   @default("PORTRAIT")
+  format          String   @default("PNG")
+  cardUrl         String   @db.Text
+  r2Key           String?
+  width           Int      @default(900)
+  height          Int      @default(1200)
+  createdAt       DateTime @default(now())
+
+  tenant    Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  template  BirthdayTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  histories BirthdaySendHistory[]
+
+  @@index([tenantId, recipientType, recipientId])
+  @@index([tenantId, birthdayDateIst])
+  @@index([tenantId, templateId])
+  @@map("birthday_generated_cards")
+}
+
+model BirthdaySendHistory {
+  id                 String    @id @default(uuid())
+  tenantId           String
+  queueId            String?
+  recipientType      String // STUDENT | STAFF
+  recipientId        String
+  recipientName      String
+  recipientCode      String?
+  classOrDesignation String?
+  mobileNumber       String?
+  birthdayDateIst    String // YYYY-MM-DD
+  templateId         String?
+  templateName       String?
+  messageText        String    @db.Text
+  cardId             String?
+  generatedCardUrl   String?   @db.Text
+  channel            String // WHATSAPP | SMS | WHATSAPP_AND_SMS | PREVIEW
+  status             String    @default("QUEUED") // SCHEDULED | QUEUED | PROCESSING | SENT | DELIVERED | FAILED | SKIPPED
+  providerName       String?
+  providerMessageId  String?
+  failureReason      String?   @db.Text
+  isManual           Boolean   @default(false)
+  isTest             Boolean   @default(false)
+  sentByUserId       String?
+  sentAt             DateTime?
+  deliveredAt        DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  tenant Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  card   BirthdayGeneratedCard? @relation(fields: [cardId], references: [id], onDelete: SetNull)
+  logs   BirthdayDeliveryLog[]
+
+  @@index([tenantId, recipientType, recipientId])
+  @@index([tenantId, birthdayDateIst])
+  @@index([tenantId, templateId])
+  @@index([tenantId, status])
+  @@map("birthday_send_history")
+}
+
+model BirthdayDeliveryLog {
+  id               String   @id @default(uuid())
+  tenantId         String
+  historyId        String
+  attemptNo        Int      @default(1)
+  channel          String
+  providerName     String
+  requestSummary   String?  @db.Text
+  providerResponse String?  @db.Text
+  httpStatus       Int?
+  status           String // SENT | DELIVERED | FAILED | SKIPPED
+  errorMessage     String?  @db.Text
+  createdAt        DateTime @default(now())
+
+  tenant  Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  history BirthdaySendHistory @relation(fields: [historyId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, historyId])
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@map("birthday_delivery_logs")
 }

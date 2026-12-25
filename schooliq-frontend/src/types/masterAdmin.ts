@@ -13,7 +13,8 @@ export type ModuleKey =
   | "sis"
   | "timetable"
   | "attendance"
-  | "library";
+  | "library"
+  | "birthday";
 
 export interface ModuleDefinition {
   key: ModuleKey;
@@ -120,6 +121,15 @@ export const PLATFORM_MODULES: ModuleDefinition[] = [
     description: "School profile, academic terms, user accounts, granular RBAC, device sessions, and integrations.",
     category: "Administration",
     iconName: "Settings",
+  },
+  {
+    key: "birthday",
+    name: "Birthday Automation",
+    shortCode: "BDAY",
+    description: "Multi-tenant Birthday Card Studio, placeholder template allocation, submodule licensing & 06:00 AM IST auto-delivery.",
+    category: "Communication",
+    iconName: "Cake",
+    isPopular: true,
   },
 ];
 
@@ -228,6 +238,12 @@ export interface SchoolTenant {
     menuVisibility?: { hiddenGroups?: string[] };
     mobileApp?: { appName?: string; apkUrl?: string; customDomain?: string };
     ai?: Record<string, unknown>;
+    birthdayControl?: {
+      allowedSubmodules?: string[];
+      allowCustomArtworkUpload?: boolean;
+      updatedAt?: string;
+      updatedBy?: string;
+    };
   } | null;
 
   // Super Admin Credentials

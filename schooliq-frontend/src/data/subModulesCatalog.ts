@@ -699,4 +699,80 @@ export const CENTRAL_MODULES_CATALOG: ParentModuleCatalog[] = [
       },
     ],
   },
+
+  // 12. BIRTHDAY AUTOMATION
+  {
+    key: "birthday",
+    name: "Birthday Automation",
+    shortCode: "BDAY",
+    category: "Communication",
+    iconName: "Cake",
+    description:
+      "Multi-tenant 06:00 AM IST personalized Birthday Card Studio, class-wise placeholder templates, custom messages & WhatsApp/SMS delivery.",
+    subModules: [
+      {
+        id: "bday-dashboard",
+        name: "Birthday Dashboard",
+        description: "Today's student & staff birthdays KPIs, pending list & automation health",
+        routePath: "/birthday/dashboard",
+        badge: "Core",
+      },
+      {
+        id: "bday-students",
+        name: "Student Birthdays",
+        description: "Filterable class/section student birthday directory with preview & manual send",
+        routePath: "/birthday/students",
+      },
+      {
+        id: "bday-staff",
+        name: "Staff Birthdays",
+        description: "Separate faculty, principal & staff birthday management with official designations",
+        routePath: "/birthday/staff",
+      },
+      {
+        id: "bday-card-studio",
+        name: "Birthday Card Studio",
+        description: "Live PNG card renderer for Master-assigned Junior, Senior, Purple, Landscape & Staff themes",
+        routePath: "/birthday/card-studio",
+        badge: "Studio",
+      },
+      {
+        id: "bday-template-assignment",
+        name: "Template Assignment",
+        description: "Class-wise student & category-wise staff template mapping with individual overrides",
+        routePath: "/birthday/template-assignment",
+      },
+      {
+        id: "bday-messages",
+        name: "Message Customization",
+        description: "Dynamic English & Hindi birthday message templates with variable validation",
+        routePath: "/birthday/messages",
+      },
+      {
+        id: "bday-scheduler",
+        name: "Auto Wish Scheduler",
+        description: "Daily 06:00 AM IST cron scheduler, evening preparation & authorized test dispatch",
+        routePath: "/birthday/scheduler",
+        badge: "06:00 AM IST",
+      },
+      {
+        id: "bday-history",
+        name: "Delivery History",
+        description: "Complete audit logs, provider receipts, retries & CSV report exports",
+        routePath: "/birthday/history",
+      },
+      {
+        id: "bday-credentials",
+        name: "Credentials Vault",
+        description: "School-isolated Meta WhatsApp Cloud API, Webhook & APITXT DLT lockable vault",
+        routePath: "/birthday/credentials",
+      },
+      {
+        id: "bday-settings",
+        name: "Birthday Settings",
+        description: "Default school branding, Feb 29 leap-year policy, rate limits & retry settings",
+        routePath: "/birthday/settings",
+      },
+    ],
+  },
 ];

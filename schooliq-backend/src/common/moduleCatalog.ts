@@ -139,6 +139,16 @@ export const PLATFORM_MODULE_CATALOG: CatalogModuleDef[] = [
     version: 'v2.1.0',
   },
   {
+    key: 'birthday',
+    name: 'Birthday Automation',
+    shortCode: 'BDAY',
+    category: 'COMMUNICATION',
+    description:
+      'Master-controlled 06:00 AM IST automated student & staff birthday cards, WhatsApp/DLT SMS dispatch & template studio.',
+    iconName: 'Cake',
+    version: 'v2.0.0',
+  },
+  {
     key: 'ai-intelligence',
     name: 'AI Intelligence',
     shortCode: 'AI',

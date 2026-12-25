@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   Building2,
   CheckCircle2,
@@ -8,6 +8,8 @@ import {
   Save,
   RotateCcw,
 } from "lucide-react";
+import { BirthdayAllocationPanel } from "@/components/master-admin/BirthdayAllocationPanel";
+import { ALL_BIRTHDAY_SUBMODULE_KEYS } from "@/lib/rbac";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import {
@@ -73,6 +75,37 @@ const ManageSchoolModalContent: React.FC<{
   const [feedbackMsg, setFeedbackMsg] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
+  // Granular Birthday submodules & placeholder template allocation
+  const [bdaySubmodules, setBdaySubmodules] = useState<string[]>([
+    ...ALL_BIRTHDAY_SUBMODULE_KEYS,
+  ]);
+  const [bdayCustomUpload, setBdayCustomUpload] = useState(false);
+  const [bdayTemplateIds, setBdayTemplateIds] = useState<string[]>([]);
+
+  useEffect(() => {
+    let active = true;
+    const raf = requestAnimationFrame(() => {
+      fetch("/api/master/birthday-control", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((json) => {
+          if (!active || !json?.success) return;
+          const hit = (json.schools || []).find(
+            (s: { tenantId: string }) => s.tenantId === school.id
+          );
+          if (hit) {
+            setBdaySubmodules(hit.allowedSubmodules || [...ALL_BIRTHDAY_SUBMODULE_KEYS]);
+            setBdayCustomUpload(Boolean(hit.allowCustomArtworkUpload));
+            setBdayTemplateIds(hit.allowedMasterTemplateIds || []);
+          }
+        })
+        .catch(() => {});
+    });
+    return () => {
+      active = false;
+      cancelAnimationFrame(raf);
+    };
+  }, [school.id]);
+
   const toggleModule = (modKey: ModuleKey) => {
     setSelectedModules((prev) =>
       prev.includes(modKey) ? prev.filter((m) => m !== modKey) : [...prev, modKey]
@@ -83,12 +116,30 @@ const ManageSchoolModalContent: React.FC<{
     setErrorMsg("");
     setSavingRemote(true);
     const res = await updateSchoolModulesRemote(school.id, selectedModules);
-    setSavingRemote(false);
     if (!res.success) {
+      setSavingRemote(false);
       setErrorMsg(res.error || "Failed to update modules in database.");
       return;
     }
-    setFeedbackMsg("Module access permissions persisted in Neon DB!");
+    try {
+      await fetch(
+        `/api/master/birthday-control/schools/${encodeURIComponent(school.id)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            moduleEnabled: selectedModules.includes("birthday"),
+            allowedSubmodules: bdaySubmodules,
+            allowCustomArtworkUpload: bdayCustomUpload,
+            allowedMasterTemplateIds: bdayTemplateIds,
+          }),
+        }
+      );
+    } catch {
+      // Non-blocking fallback
+    }
+    setSavingRemote(false);
+    setFeedbackMsg("Module, Submodule & Birthday Template permissions persisted in Neon DB!");
     onUpdated();
     setTimeout(() => setFeedbackMsg(""), 2500);
   };
@@ -334,6 +385,20 @@ const ManageSchoolModalContent: React.FC<{
                 );
               })}
             </div>
+
+            {selectedModules.includes("birthday") && (
+              <div className="pt-2">
+                <BirthdayAllocationPanel
+                  compact
+                  allowedSubmodules={bdaySubmodules}
+                  onChangeSubmodules={setBdaySubmodules}
+                  allowCustomArtworkUpload={bdayCustomUpload}
+                  onChangeCustomArtworkUpload={setBdayCustomUpload}
+                  allowedMasterTemplateIds={bdayTemplateIds}
+                  onChangeMasterTemplateIds={setBdayTemplateIds}
+                />
+              </div>
+            )}
           </div>
         )}
 

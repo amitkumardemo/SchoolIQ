@@ -1699,5 +1699,72 @@ export class SchoolStudentsService {
       })),
     };
   }
+
+  async bulkUpdateStudentPhotos(
+    tenantId: string,
+    body: { updates?: Array<{ studentId?: string; photoUrl?: string }> },
+    actorName: string
+  ) {
+    const rawUpdates = Array.isArray(body?.updates) ? body.updates : [];
+    if (rawUpdates.length === 0) {
+      throw new BadRequestException('Provide at least one student photo update.');
+    }
+    if (rawUpdates.length > 500) {
+      throw new BadRequestException('Maximum 500 photo updates allowed per batch.');
+    }
+
+    const sanitizedPairs: Array<{ studentId: string; photoUrl: string }> = [];
+    for (const item of rawUpdates) {
+      const studentId = String(item?.studentId || '').trim();
+      const photoUrl = sanitizeMediaUrl(item?.photoUrl);
+      if (studentId && photoUrl) {
+        sanitizedPairs.push({ studentId, photoUrl });
+      }
+    }
+
+    if (sanitizedPairs.length === 0) {
+      throw new BadRequestException('No valid studentId/photoUrl pairs provided.');
+    }
+
+    const uniqueStudentIds = Array.from(new Set(sanitizedPairs.map((p) => p.studentId)));
+    const validStudents = await this.prisma.student.findMany({
+      where: { tenantId, id: { in: uniqueStudentIds } },
+      select: { id: true },
+    });
+    const validIdSet = new Set(validStudents.map((s) => s.id));
+
+    const validUpdates = sanitizedPairs.filter((p) => validIdSet.has(p.studentId));
+    const skippedCount = sanitizedPairs.length - validUpdates.length;
+
+    await this.prisma.$transaction(
+      async (tx) => {
+        for (const entry of validUpdates) {
+          await tx.student.update({
+            where: { id: entry.studentId },
+            data: { photoUrl: entry.photoUrl },
+          });
+        }
+        await tx.auditLog.create({
+          data: {
+            tenantId,
+            action: 'STUDENT_BULK_PHOTOS_UPDATED',
+            resource: 'Student',
+            details: {
+              updatedCount: validUpdates.length,
+              skippedCount,
+              updatedBy: actorName,
+            },
+          },
+        });
+      },
+      { maxWait: 10000, timeout: 60000 }
+    );
+
+    return {
+      success: true,
+      updatedCount: validUpdates.length,
+      skippedCount,
+    };
+  }
 }
 

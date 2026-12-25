@@ -5,7 +5,7 @@ export const dynamic = "force-dynamic";
 
 function resolvePublicIconUrl(rawLogo: string | null | undefined, origin: string): string {
   const val = (rawLogo || "").trim();
-  if (!val) return `${origin}/icons-anv.png`;
+  if (!val) return `${origin}/schooliq-icon.png`;
   if (val.startsWith("http://") || val.startsWith("https://")) return val;
   if (val.startsWith("/")) return `${origin}${val}`;
   return `${origin}/api/media?key=${encodeURIComponent(val)}`;

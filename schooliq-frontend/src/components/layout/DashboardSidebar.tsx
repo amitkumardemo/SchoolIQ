@@ -28,6 +28,7 @@ import { resolveMediaSrc } from "@/lib/studentMappers";
 import { ModuleKey } from "@/types/masterAdmin";
 import {
   GROUP_MODULE_REQUIREMENTS,
+  isBirthdaySubmoduleAllowed,
   isGroupAllowedForRole,
   isPathAllowedForRole,
 } from "@/lib/rbac";
@@ -47,6 +48,7 @@ const GROUP_MODULE_MAP: Record<string, ModuleKey[]> = {
   library: ["operations", "library"],
   communication: ["communication"],
   "ai-intelligence": ["ai-intelligence", "reports"],
+  birthday: ["birthday"],
   operations: ["operations", "library"],
   reports: ["reports"],
   settings: [],
@@ -86,6 +88,7 @@ function findActiveGroupId(pathname: string): string | null {
   if (pathname.startsWith("/ai")) return "ai-intelligence";
   if (pathname.startsWith("/make-pass")) return "gatepass";
   if (pathname.startsWith("/gatepass")) return "gatepass";
+  if (pathname.startsWith("/birthday")) return "birthday";
   if (pathname.startsWith("/operations")) return "operations";
   if (pathname.startsWith("/reports")) return "reports";
   if (pathname.startsWith("/settings")) return "settings";
@@ -350,10 +353,10 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
         >
           <Link href="/" onClick={handleLinkClick} className={cn("block", !isOpen && "lg:hidden")}>
             <Image
-              src="/anvayrobo-logo-white.png"
-              alt="ANVAYROBO"
-              width={165}
-              height={55}
+              src="/schooliq-logo-white.png"
+              alt="SchoolIQ"
+              width={175}
+              height={36}
               className="object-contain"
               priority
             />
@@ -363,7 +366,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             <Link
               href="/"
               title="SchoolIQ Home"
-              className="hidden lg:flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 border border-white/15 text-teal-300 font-black text-xs shadow-xs hover:bg-white/15 transition-colors"
+              className="hidden lg:flex h-9 w-9 items-center justify-center rounded-xl bg-white/10 border border-white/15 text-teal-300 font-black text-xs shadow-xs hover:bg-white/15 transition-colors overflow-hidden"
             >
               {activeSession?.tenant?.branding?.logoUrl ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -376,7 +379,12 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                   className="h-7 w-7 rounded-lg object-contain bg-white p-0.5"
                 />
               ) : (
-                <School className="h-4.5 w-4.5 text-teal-300" />
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src="/schooliq-icon.png"
+                  alt="SchoolIQ"
+                  className="h-7 w-7 rounded-lg object-contain"
+                />
               )}
             </Link>
           )}
@@ -707,6 +715,18 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     isGroupAllowedForTenant(group.id)
                 )
                 .map((group: NavigationGroup) => {
+                  const visibleItems =
+                    group.id === "birthday"
+                      ? group.items.filter((item) =>
+                          isBirthdaySubmoduleAllowed(
+                            item.href,
+                            (activeSession?.tenant?.systemSettings as Record<string, unknown> | null) ||
+                              null
+                          )
+                        )
+                      : group.items;
+                  if (visibleItems.length === 0) return null;
+
                   const hasActiveChild =
                     (group.id === "attendance" &&
                       (pathname.startsWith("/attendance") ||
@@ -719,7 +739,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         pathname.startsWith("/attendance/devices") ||
                         pathname.startsWith("/academics/configuration") ||
                         pathname.startsWith("/finance/settings"))) ||
-                    group.items.some(
+                    visibleItems.some(
                       (item) =>
                         pathname === item.href ||
                         (item.href === "/admissions/overview" && pathname === "/admissions") ||
@@ -774,7 +794,7 @@ export const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                             !isOpen && "lg:my-0 lg:border-0 lg:bg-none lg:divide-y-0 lg:p-0 lg:pl-0 lg:space-y-1"
                           )}
                         >
-                          {group.items.map((item) => {
+                          {visibleItems.map((item) => {
                             const isActive =
                               pathname === item.href ||
                               (item.href === "/admissions/overview" && pathname === "/admissions") ||

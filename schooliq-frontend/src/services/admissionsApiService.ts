@@ -1159,18 +1159,37 @@ export interface BulkImportStudentRowPayload {
   fatherName?: string;
   motherName?: string;
   guardianMobile?: string;
+  fatherPhone?: string;
+  motherPhone?: string;
   guardianEmail?: string;
+  fatherEmail?: string;
+  motherEmail?: string;
   admissionNo?: string;
   rollNo?: string;
   gender?: string;
   dateOfBirth?: string;
+  admissionDate?: string;
+  measurementDate?: string;
   houseName?: string;
   category?: string;
+  caste?: string;
+  religion?: string;
+  bloodGroup?: string;
+  aadhaarNo?: string;
+  penNo?: string;
+  weightKg?: string;
+  heightCm?: string;
+  routeList?: string;
+  pickupPoint?: string;
+  address?: string;
+  discountAmt?: string;
+  rteStatus?: string;
 }
 
 export interface BulkImportStudentsResponse {
   success: boolean;
   importedCount: number;
+  updatedCount?: number;
   skippedCount: number;
   assignedToExamCount: number;
   examTitle: string | null;
@@ -1204,6 +1223,7 @@ export async function apiBulkImportSchoolStudents(payload: {
   defaultExternalSchoolName?: string;
   assignToExamId?: string;
   distributePaperSets?: boolean;
+  updateExisting?: boolean;
   sourceLabel?: string;
 }): Promise<BulkImportStudentsResponse> {
   try {

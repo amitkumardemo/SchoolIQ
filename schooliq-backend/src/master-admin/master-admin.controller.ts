@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -8,8 +9,10 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   UseGuards,
 } from '@nestjs/common';
+import type { Response } from 'express';
 import { MasterAdminService } from './master-admin.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../auth/guards/roles.guard.js';
@@ -92,6 +95,66 @@ export class MasterAdminController {
     @Param('key') key: string
   ) {
     return this.masterAdminService.runModuleCheck(user, key);
+  }
+
+  @Get('birthday-readiness')
+  async getBirthdayReadiness() {
+    return this.masterAdminService.getBirthdayReadiness();
+  }
+
+  @Get('birthday-control')
+  async getBirthdayControlOverview() {
+    return this.masterAdminService.getBirthdayControlOverview();
+  }
+
+  @Get('birthday-control/templates/:id/preview')
+  async previewMasterBirthdayTemplate(
+    @Param('id') id: string,
+    @Res() res: Response
+  ) {
+    const rendered = await this.masterAdminService.previewMasterBirthdayTemplate(id);
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'no-store');
+    res.send(rendered.pngBuffer);
+  }
+
+  @Post('birthday-control/templates')
+  @HttpCode(HttpStatus.CREATED)
+  async createMasterBirthdayTemplate(
+    @CurrentUser() user: JwtPayload,
+    @Body() body: any
+  ) {
+    return this.masterAdminService.createMasterBirthdayTemplate(user, body);
+  }
+
+  @Patch('birthday-control/templates/:id')
+  async updateMasterBirthdayTemplate(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() body: any
+  ) {
+    return this.masterAdminService.updateMasterBirthdayTemplate(user, id, body);
+  }
+
+  @Delete('birthday-control/templates/:id')
+  async deleteMasterBirthdayTemplate(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string
+  ) {
+    return this.masterAdminService.deleteMasterBirthdayTemplate(user, id);
+  }
+
+  @Patch('birthday-control/schools/:tenantId')
+  async updateSchoolBirthdayControl(
+    @CurrentUser() user: JwtPayload,
+    @Param('tenantId') tenantId: string,
+    @Body() body: any
+  ) {
+    return this.masterAdminService.updateSchoolBirthdayControl(
+      tenantId,
+      user,
+      body
+    );
   }
 }
 

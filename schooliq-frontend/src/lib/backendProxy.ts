@@ -59,7 +59,8 @@ export async function proxyToBackend(
     const contentType = res.headers.get("content-type") || "";
     if (
       contentType.includes("application/pdf") ||
-      contentType.includes("application/octet-stream")
+      contentType.includes("application/octet-stream") ||
+      contentType.includes("image/")
     ) {
       const buf = await res.arrayBuffer();
       const respHeaders = new Headers();

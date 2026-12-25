@@ -113,11 +113,11 @@ export const MasterAdminLoginView: React.FC = () => {
           {/* Top White Curved Header Area */}
           <div className="relative bg-white pt-9 pb-4 px-6 sm:px-10 text-center z-10">
             <div className="flex justify-center mb-3.5">
-              <div className="w-28 h-24 sm:w-32 sm:h-24 flex items-center justify-center">
+              <div className="w-48 h-14 sm:w-56 sm:h-16 flex items-center justify-center">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/anvayrobo-logo.png"
-                  alt="ANVAYROBO Logo"
+                  src="/schooliq-logo.png"
+                  alt="SchoolIQ Logo"
                   className="max-h-full max-w-full object-contain"
                 />
               </div>
@@ -201,12 +201,12 @@ export const MasterAdminLoginView: React.FC = () => {
             
             {/* Floating Top Circular Badge with Company Logo */}
             <div className="absolute -top-10 left-1/2 -translate-x-1/2">
-              <div className="w-20 h-20 rounded-full bg-white shadow-[0_10px_25px_rgba(4,91,158,0.2)] border-2 border-sky-200 flex items-center justify-center p-2 overflow-hidden">
+              <div className="w-20 h-20 rounded-full bg-white shadow-[0_10px_25px_rgba(4,91,158,0.2)] border-2 border-sky-200 flex items-center justify-center p-2.5 overflow-hidden">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/anvayrobo-logo.png"
-                  alt="ANVAYROBO Company Logo"
-                  className="max-w-full max-h-full object-contain scale-110"
+                  src="/schooliq-icon.png"
+                  alt="SchoolIQ Icon"
+                  className="max-w-full max-h-full object-contain"
                 />
               </div>
             </div>

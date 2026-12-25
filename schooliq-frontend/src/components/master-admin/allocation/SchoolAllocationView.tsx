@@ -16,6 +16,7 @@ import {
   ChevronUp,
   Layers,
 } from "lucide-react";
+import { BirthdayAllocationPanel } from "@/components/master-admin/BirthdayAllocationPanel";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import {
@@ -54,6 +55,70 @@ export const SchoolAllocationView: React.FC = () => {
   >({});
   const [expandAll, setExpandAll] = useState(false);
 
+  // Master Birthday Control state (granular submodules + placeholder templates per school)
+  type BirthdayControlMasterTemplate = {
+    id: string;
+    code: string;
+    name: string;
+    recipientScope: "STUDENT" | "STAFF";
+    orientation: "PORTRAIT" | "LANDSCAPE";
+    categoryLabel: string;
+    isActive: boolean;
+  };
+  type BirthdayControlSchoolData = {
+    tenantId: string;
+    allowedSubmodules: string[];
+    allowCustomArtworkUpload: boolean;
+    allowedMasterTemplateIds: string[];
+  };
+  const [bdaySubmoduleDefs, setBdaySubmoduleDefs] = useState<
+    Array<{ key: string; label: string; path: string }>
+  >([]);
+  const [bdayMasterTemplates, setBdayMasterTemplates] = useState<
+    BirthdayControlMasterTemplate[]
+  >([]);
+  const [bdaySchoolConfigs, setBdaySchoolConfigs] = useState<
+    Record<string, BirthdayControlSchoolData>
+  >({});
+  const [draftBdaySubmodules, setDraftBdaySubmodules] = useState<string[]>([]);
+  const [draftBdayTemplateIds, setDraftBdayTemplateIds] = useState<string[]>([]);
+  const [draftBdayCustomUpload, setDraftBdayCustomUpload] = useState(false);
+  const [savingBdayInline, setSavingBdayInline] = useState(false);
+
+  const loadBirthdayControl = useCallback(async (targetId?: string) => {
+    try {
+      const res = await fetch("/api/master/birthday-control", {
+        cache: "no-store",
+      });
+      const json = await res.json().catch(() => null);
+      if (res.ok && json?.success) {
+        setBdaySubmoduleDefs(json.submodules || []);
+        setBdayMasterTemplates(
+          (json.templates || []).filter(
+            (t: BirthdayControlMasterTemplate) => t.isActive
+          )
+        );
+        const byTenant: Record<string, BirthdayControlSchoolData> = {};
+        for (const s of json.schools || []) {
+          byTenant[s.tenantId] = {
+            tenantId: s.tenantId,
+            allowedSubmodules: s.allowedSubmodules || [],
+            allowCustomArtworkUpload: Boolean(s.allowCustomArtworkUpload),
+            allowedMasterTemplateIds: s.allowedMasterTemplateIds || [],
+          };
+        }
+        setBdaySchoolConfigs(byTenant);
+        if (targetId && byTenant[targetId]) {
+          setDraftBdaySubmodules(byTenant[targetId].allowedSubmodules);
+          setDraftBdayTemplateIds(byTenant[targetId].allowedMasterTemplateIds);
+          setDraftBdayCustomUpload(byTenant[targetId].allowCustomArtworkUpload);
+        }
+      }
+    } catch {
+      // Non-blocking fallback
+    }
+  }, []);
+
   const toggleSubModulesView = (modKey: string) => {
     setExpandedSubModules((prev) => ({
       ...prev,
@@ -88,16 +153,20 @@ export const SchoolAllocationView: React.FC = () => {
       const cached = getMasterSchools();
       if (cached.length > 0) {
         setSchools(cached);
-        setSelectedSchoolId((prev) => prev || cached[0].id);
+        const firstId = cached[0].id;
+        setSelectedSchoolId((prev) => prev || firstId);
         setActiveModules((prev) => (prev.length > 0 ? prev : cached[0].enabledModules));
+        void loadBirthdayControl(firstId);
       }
     });
     void syncSchoolsFromDb().then((synced) => {
       if (!active) return;
       setSchools(synced);
       if (synced.length > 0) {
-        setSelectedSchoolId((prev) => prev || synced[0].id);
+        const firstId = synced[0].id;
+        setSelectedSchoolId((prev) => prev || firstId);
         setActiveModules((prev) => (prev.length > 0 ? prev : synced[0].enabledModules));
+        void loadBirthdayControl(firstId);
       }
     });
     const handleUpdate = () => loadData();
@@ -106,7 +175,7 @@ export const SchoolAllocationView: React.FC = () => {
       active = false;
       window.removeEventListener("schooliq_tenants_updated", handleUpdate);
     };
-  }, [loadData]);
+  }, [loadData, loadBirthdayControl]);
 
   const selectedSchool =
     schools.find((s) => s.id === selectedSchoolId) || schools[0];
@@ -117,6 +186,14 @@ export const SchoolAllocationView: React.FC = () => {
     if (target) {
       setActiveModules(target.enabledModules);
       setHasUnsavedChanges(false);
+    }
+    const cfg = bdaySchoolConfigs[id];
+    if (cfg) {
+      setDraftBdaySubmodules(cfg.allowedSubmodules);
+      setDraftBdayTemplateIds(cfg.allowedMasterTemplateIds);
+      setDraftBdayCustomUpload(cfg.allowCustomArtworkUpload);
+    } else {
+      void loadBirthdayControl(id);
     }
   };
 
@@ -142,9 +219,13 @@ export const SchoolAllocationView: React.FC = () => {
 
   const applyModuleToggle = (key: ModuleKey) => {
     setActiveModules((prev) => {
-      const next = prev.includes(key)
-        ? prev.filter((m) => m !== key)
-        : [...prev, key];
+      const enabling = !prev.includes(key);
+      const next = enabling
+        ? [...prev, key]
+        : prev.filter((m) => m !== key);
+      if (key === "birthday" && enabling) {
+        setExpandedSubModules((ex) => ({ ...ex, birthday: true }));
+      }
       setHasUnsavedChanges(true);
       return next;
     });
@@ -180,12 +261,68 @@ export const SchoolAllocationView: React.FC = () => {
     setHasUnsavedChanges(true);
   };
 
+  const persistBirthdayControlForSchool = async (
+    schoolId: string,
+    moduleEnabledOverride?: boolean
+  ) => {
+    const res = await fetch(
+      `/api/master/birthday-control/schools/${encodeURIComponent(schoolId)}`,
+      {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          moduleEnabled:
+            moduleEnabledOverride !== undefined
+              ? moduleEnabledOverride
+              : activeModules.includes("birthday"),
+          allowedSubmodules: draftBdaySubmodules,
+          allowCustomArtworkUpload: draftBdayCustomUpload,
+          allowedMasterTemplateIds: draftBdayTemplateIds,
+        }),
+      }
+    );
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      throw new Error(
+        json?.message || "Failed to save Birthday submodules & templates."
+      );
+    }
+    await loadBirthdayControl(schoolId);
+  };
+
+  const handleSaveBirthdayInline = async () => {
+    if (!selectedSchool) return;
+    setSavingBdayInline(true);
+    try {
+      await persistBirthdayControlForSchool(
+        selectedSchool.id,
+        activeModules.includes("birthday")
+      );
+      setSaveSuccessMsg(
+        `Saved Birthday submodules (${draftBdaySubmodules.length}) & placeholder templates (${draftBdayTemplateIds.length}) for ${selectedSchool.name}!`
+      );
+      setTimeout(() => setSaveSuccessMsg(null), 3500);
+    } catch (e: unknown) {
+      alert((e as Error)?.message || "Failed to save Birthday configuration.");
+    } finally {
+      setSavingBdayInline(false);
+    }
+  };
+
   const handleSaveChanges = async () => {
     if (!selectedSchool) return;
     const res = await updateSchoolModulesRemote(selectedSchool.id, activeModules);
     if (!res.success) {
       alert(res.error || "Failed to save module permissions in database.");
       return;
+    }
+    try {
+      await persistBirthdayControlForSchool(
+        selectedSchool.id,
+        activeModules.includes("birthday")
+      );
+    } catch {
+      // Non-blocking if birthday payload unavailable
     }
     setHasUnsavedChanges(false);
     setSaveSuccessMsg(
@@ -462,6 +599,10 @@ export const SchoolAllocationView: React.FC = () => {
               key={mod.key}
               onClick={() => handleToggleModule(mod)}
               className={`p-4 rounded-2xl border transition-all cursor-pointer select-none flex flex-col justify-between gap-3 ${
+                mod.key === "birthday" && isSubExpanded
+                  ? "md:col-span-2 lg:col-span-3"
+                  : ""
+              } ${
                 isEnabled
                   ? "bg-white dark:bg-[#0F172A]/90 border-slate-200/90 dark:border-slate-700/70 hover:border-teal-300 dark:hover:border-teal-500/40 shadow-sm dark:shadow-none"
                   : "bg-slate-50/70 dark:bg-[#0B1120]/60 border-slate-200/80 dark:border-slate-800/70 opacity-70 hover:opacity-100"
@@ -533,7 +674,33 @@ export const SchoolAllocationView: React.FC = () => {
                 </button>
 
                 {/* Granular Sub-Modules Breakdown List */}
-                {isSubExpanded && catalogEntry && (
+                {isSubExpanded && mod.key === "birthday" && (
+                  <div className="mt-3 pt-2 border-t border-slate-200">
+                    <BirthdayAllocationPanel
+                      allowedSubmodules={draftBdaySubmodules}
+                      onChangeSubmodules={(next) => {
+                        setDraftBdaySubmodules(next);
+                        setHasUnsavedChanges(true);
+                      }}
+                      allowCustomArtworkUpload={draftBdayCustomUpload}
+                      onChangeCustomArtworkUpload={(next) => {
+                        setDraftBdayCustomUpload(next);
+                        setHasUnsavedChanges(true);
+                      }}
+                      allowedMasterTemplateIds={draftBdayTemplateIds}
+                      onChangeMasterTemplateIds={(next) => {
+                        setDraftBdayTemplateIds(next);
+                        setHasUnsavedChanges(true);
+                      }}
+                      preloadedSubmodules={bdaySubmoduleDefs}
+                      preloadedTemplates={bdayMasterTemplates}
+                      onInlineSave={() => void handleSaveBirthdayInline()}
+                      savingInline={savingBdayInline}
+                    />
+                  </div>
+                )}
+
+                {isSubExpanded && mod.key !== "birthday" && catalogEntry && (
                   <div
                     onClick={(e) => e.stopPropagation()}
                     className="mt-2.5 pt-2 border-t border-slate-100 space-y-1.5 animate-in fade-in duration-150"

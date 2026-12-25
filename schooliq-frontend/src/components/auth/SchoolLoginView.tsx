@@ -436,11 +436,11 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
                   </text>
                 </svg>
               ) : (
-                <div className="w-28 h-24 sm:w-32 sm:h-24 flex items-center justify-center">
+                <div className="w-48 h-14 sm:w-56 sm:h-16 flex items-center justify-center">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
-                    src="/anvayrobo-logo.png"
-                    alt="ANVAYROBO SchoolIQ Logo"
+                    src="/schooliq-logo.png"
+                    alt="SchoolIQ Logo"
                     className="max-h-full max-w-full object-contain"
                   />
                 </div>
@@ -552,17 +552,17 @@ export const SchoolLoginView: React.FC<SchoolLoginViewProps> = ({
                     />
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
-                      src="/anvayrobo-logo.png"
-                      alt="ANVAYROBO Company Logo"
-                      className="hidden lg:block max-w-full max-h-full object-contain scale-110"
+                      src="/schooliq-icon.png"
+                      alt="SchoolIQ Icon"
+                      className="hidden lg:block max-w-full max-h-full object-contain"
                     />
                   </>
                 ) : (
                   /* eslint-disable-next-line @next/next/no-img-element */
                   <img
-                    src="/anvayrobo-logo.png"
-                    alt="ANVAYROBO Company Logo"
-                    className="max-w-full max-h-full object-contain scale-110"
+                    src="/schooliq-icon.png"
+                    alt="SchoolIQ Icon"
+                    className="max-w-full max-h-full object-contain"
                   />
                 )}
               </div>

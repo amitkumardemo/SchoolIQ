@@ -38,6 +38,7 @@ const ALL_SCHOOL_GROUPS = [
   "ai-intelligence",
   "gatepass",
   "make-pass",
+  "birthday",
   "reports",
   "settings",
 ];
@@ -57,6 +58,7 @@ const ALL_SCHOOL_PATH_PREFIXES = [
   "/ai-intelligence",
   "/gatepass",
   "/make-pass",
+  "/birthday",
   "/reports",
   "/settings",
 ];
@@ -264,6 +266,7 @@ export const AVAILABLE_ASSIGNABLE_MODULES: AssignableModuleDefinition[] = [
   { id: "communication", label: "Communication", description: "Parent alerts, notices & circulars", prefixes: ["/communication"] },
   { id: "ai-intelligence", label: "AI Intelligence", description: "IQ Teach & AI analytics", prefixes: ["/ai", "/ai-intelligence"] },
   { id: "gatepass", label: "Gate Pass", description: "Student, visitor & staff gate passes + OTP", prefixes: ["/gatepass"] },
+  { id: "birthday", label: "Birthday Management", description: "Automated 06:00 AM IST birthday cards, studio & delivery", prefixes: ["/birthday"] },
   { id: "reports", label: "Reports & Analytics", description: "School-wide MIS & audit reports", prefixes: ["/reports"] },
   { id: "settings", label: "Settings & Admin", description: "School config, users & roles", prefixes: ["/settings"] },
 ];
@@ -297,6 +300,7 @@ export const GROUP_MODULE_REQUIREMENTS: Record<string, string[]> = {
   "ai-intelligence": ["ai-intelligence", "reports"],
   gatepass: [],
   "make-pass": [],
+  birthday: ["birthday"],
   reports: ["reports"],
   settings: [],
   support: [],
@@ -318,6 +322,7 @@ const PATH_MODULE_REQUIREMENTS: Array<{ prefix: string; modules: string[] }> = [
   { prefix: "/ai-intelligence", modules: ["ai-intelligence", "reports"] },
   { prefix: "/gatepass", modules: [] },
   { prefix: "/make-pass", modules: [] },
+  { prefix: "/birthday", modules: ["birthday"] },
   { prefix: "/reports", modules: ["reports"] },
   { prefix: "/settings/exam-branding", modules: ["examinations"] },
   { prefix: "/settings", modules: [] },
@@ -340,12 +345,63 @@ export function isGroupAllowedForTenant(
   return required.some((mod) => tenantModules.includes(mod));
 }
 
+export const ALL_BIRTHDAY_SUBMODULE_KEYS = [
+  "dashboard",
+  "students",
+  "staff",
+  "card-studio",
+  "template-assignment",
+  "messages",
+  "scheduler",
+  "history",
+  "credentials",
+  "settings",
+] as const;
+
+export function extractBirthdaySubmoduleKey(pathOrKey: string): string {
+  const clean = String(pathOrKey || "").trim().toLowerCase();
+  if (clean.startsWith("/birthday/")) {
+    return clean.slice("/birthday/".length).split(/[/?#]/)[0] || "dashboard";
+  }
+  if (clean === "/birthday") {
+    return "dashboard";
+  }
+  return clean;
+}
+
+export function isBirthdaySubmoduleAllowed(
+  pathOrKey: string,
+  systemSettings?: Record<string, unknown> | null
+): boolean {
+  const sub = extractBirthdaySubmoduleKey(pathOrKey);
+  if (
+    !ALL_BIRTHDAY_SUBMODULE_KEYS.includes(
+      sub as (typeof ALL_BIRTHDAY_SUBMODULE_KEYS)[number]
+    )
+  ) {
+    return true;
+  }
+  const ctrl =
+    systemSettings &&
+    typeof systemSettings === "object" &&
+    systemSettings.birthdayControl &&
+    typeof systemSettings.birthdayControl === "object"
+      ? (systemSettings.birthdayControl as { allowedSubmodules?: unknown })
+      : null;
+
+  if (!ctrl || !Array.isArray(ctrl.allowedSubmodules)) {
+    return true;
+  }
+  return ctrl.allowedSubmodules.map(String).includes(sub);
+}
+
 export function isPathAllowedForRole(
   rawRole: string | null | undefined,
   userType: string | null | undefined,
   pathname: string,
   enabledModules?: string[] | null,
-  customAllowedModules?: string[] | null
+  customAllowedModules?: string[] | null,
+  systemSettings?: Record<string, unknown> | null
 ): boolean {
   if (
     pathname === "/" ||
@@ -400,8 +456,19 @@ export function isPathAllowedForRole(
       (rule) => pathname === rule.prefix || pathname.startsWith(`${rule.prefix}/`)
     );
     if (matchedRule && matchedRule.modules.length > 0) {
-      return matchedRule.modules.some((m) => enabledModules.includes(m));
+      const moduleAllowed = matchedRule.modules.some((m) =>
+        enabledModules.includes(m)
+      );
+      if (!moduleAllowed) return false;
+      if (pathname.startsWith("/birthday")) {
+        return isBirthdaySubmoduleAllowed(pathname, systemSettings);
+      }
+      return true;
     }
+  }
+
+  if (userType !== "MASTER_ADMIN" && pathname.startsWith("/birthday")) {
+    return isBirthdaySubmoduleAllowed(pathname, systemSettings);
   }
 
   return true;

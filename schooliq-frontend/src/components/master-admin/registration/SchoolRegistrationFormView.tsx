@@ -49,6 +49,8 @@ import {
 } from "@/services/masterAdminStore";
 import { getAppBaseUrl } from "@/lib/utils";
 import { CENTRAL_MODULES_CATALOG } from "@/data/subModulesCatalog";
+import { BirthdayAllocationPanel } from "@/components/master-admin/BirthdayAllocationPanel";
+import { ALL_BIRTHDAY_SUBMODULE_KEYS } from "@/lib/rbac";
 
 const DRAFT_STORAGE_KEY = "schooliq_onboarding_draft";
 
@@ -132,6 +134,13 @@ export const SchoolRegistrationFormView: React.FC = () => {
   const [isUploadingLogo, setIsUploadingLogo] = useState(false);
   const [logoUploadMsg, setLogoUploadMsg] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
+
+  // Birthday Submodules & Placeholder Templates for new school registration
+  const [bdaySubmodules, setBdaySubmodules] = useState<string[]>([
+    ...ALL_BIRTHDAY_SUBMODULE_KEYS,
+  ]);
+  const [bdayCustomUpload, setBdayCustomUpload] = useState(false);
+  const [bdayTemplateIds, setBdayTemplateIds] = useState<string[]>([]);
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -788,6 +797,23 @@ export const SchoolRegistrationFormView: React.FC = () => {
           ? dbData.message.join(", ")
           : dbData.message || dbData.error || "Failed to persist school in database.";
         throw new Error(msg);
+      }
+
+      // 1b. If Birthday module selected during onboarding, also assign submodules & placeholder templates
+      if (selectedModules.includes("birthday") && dbData.tenant?.id) {
+        await fetch(
+          `/api/master/birthday-control/schools/${encodeURIComponent(dbData.tenant.id)}`,
+          {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              moduleEnabled: true,
+              allowedSubmodules: bdaySubmodules,
+              allowCustomArtworkUpload: bdayCustomUpload,
+              allowedMasterTemplateIds: bdayTemplateIds,
+            }),
+          }
+        ).catch(() => {});
       }
 
       // 2. Refresh live tenant cache from PostgreSQL
@@ -1872,6 +1898,19 @@ export const SchoolRegistrationFormView: React.FC = () => {
                   );
                 })}
               </div>
+
+              {selectedModules.includes("birthday") && (
+                <div className="pt-2">
+                  <BirthdayAllocationPanel
+                    allowedSubmodules={bdaySubmodules}
+                    onChangeSubmodules={setBdaySubmodules}
+                    allowCustomArtworkUpload={bdayCustomUpload}
+                    onChangeCustomArtworkUpload={setBdayCustomUpload}
+                    allowedMasterTemplateIds={bdayTemplateIds}
+                    onChangeMasterTemplateIds={setBdayTemplateIds}
+                  />
+                </div>
+              )}
             </div>
 
             {/* PART B: GATE SCANNER HARDWARE & BIOMETRIC IOT */}

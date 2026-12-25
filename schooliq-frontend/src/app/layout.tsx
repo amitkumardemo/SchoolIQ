@@ -23,9 +23,9 @@ export const metadata: Metadata = {
   description: "Next-generation School Operating System & Principal Intelligence Dashboard by ANVAYROBO",
   manifest: "/api/portal/manifest.webmanifest",
   icons: {
-    icon: "/icons-anv.png",
-    shortcut: "/icons-anv.png",
-    apple: "/icons-anv.png",
+    icon: "/schooliq-icon.png",
+    shortcut: "/schooliq-icon.png",
+    apple: "/schooliq-icon.png",
   },
   appleWebApp: {
     capable: true,

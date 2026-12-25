@@ -275,20 +275,62 @@ export async function parseXlsxBufferToTsv(buffer: ArrayBuffer): Promise<string>
     return "";
   }
 
-  // Convert Excel serial dates on DOB columns automatically (without touching Roll/Adm numeric IDs)
-  const headerCells = matrix[0].cells.map((h) =>
+  // Find the real header row across top 5 non-empty rows (handles merged title banners like Row 1 = "Active Students List")
+  const DATE_HEADER_NORM_HINTS = new Set([
+    "dob",
+    "dateofbirth",
+    "birthdate",
+    "admissiondate",
+    "admdate",
+    "dateofadmission",
+    "measurementdate",
+  ]);
+  let headerRowIdx = 0;
+  let bestScore = -1;
+  for (let rIdx = 0; rIdx < Math.min(5, matrix.length); rIdx += 1) {
+    const score = matrix[rIdx].cells.reduce((acc, c) => {
+      const norm = c.toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (!norm) return acc;
+      if (
+        norm === "admno" ||
+        norm === "admissionno" ||
+        norm === "firstname" ||
+        norm === "studentname" ||
+        norm === "name" ||
+        norm === "class" ||
+        norm === "section" ||
+        norm === "mobile" ||
+        DATE_HEADER_NORM_HINTS.has(norm)
+      ) {
+        return acc + 1;
+      }
+      return acc;
+    }, 0);
+    if (score > bestScore) {
+      bestScore = score;
+      headerRowIdx = rIdx;
+    }
+  }
+
+  const headerCells = matrix[headerRowIdx].cells.map((h) =>
     h.toLowerCase().replace(/[^a-z0-9]/g, "")
   );
-  const dobColIndexes = new Set<number>();
+  const dateColIndexes = new Set<number>();
   headerCells.forEach((norm, idx) => {
-    if (norm === "dob" || norm === "dateofbirth" || norm.includes("birthdate")) {
-      dobColIndexes.add(idx);
+    if (
+      DATE_HEADER_NORM_HINTS.has(norm) ||
+      norm.includes("birthdate") ||
+      norm.includes("dateofbirth") ||
+      norm.includes("admissiondate") ||
+      norm.includes("measurementdate")
+    ) {
+      dateColIndexes.add(idx);
     }
   });
 
   const tsvLines = matrix.map((row, rIdx) => {
     const formatted = row.cells.map((val, cIdx) => {
-      if (rIdx > 0 && dobColIndexes.has(cIdx) && row.numericFlags[cIdx]) {
+      if (rIdx > headerRowIdx && dateColIndexes.has(cIdx) && row.numericFlags[cIdx]) {
         const serial = Number(val);
         if (serial >= 15000 && serial <= 65000) {
           return sanitizeTsvCell(excelSerialToIsoDate(serial));
