@@ -14,11 +14,56 @@ export class Gt06TcpService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(Gt06TcpService.name);
   private server: net.Server | null = null;
   private readonly port = Number(process.env.GPS_TCP_PORT || 5023);
+  private readonly imeiTenantCache = new Map<string, string>();
 
   constructor(
     private readonly prisma: PrismaService,
     private readonly locationCache: GpsLocationCacheService
   ) {}
+
+  private async resolveDeviceByImei(imei: string) {
+    // 1. Check cached tenant first (ultra-fast for live streaming)
+    const cachedTenantId = this.imeiTenantCache.get(imei);
+    if (cachedTenantId) {
+      const db = await this.prisma.forTenant(cachedTenantId);
+      const found = await db.transportGpsDevice
+        .findUnique({ where: { imei } })
+        .catch(() => null);
+      if (found) return { device: found, db };
+      this.imeiTenantCache.delete(imei);
+    }
+
+    // 2. Check Platform DB
+    const platformDevice = await this.prisma.transportGpsDevice
+      .findUnique({ where: { imei } })
+      .catch(() => null);
+    if (platformDevice) {
+      this.imeiTenantCache.set(imei, platformDevice.tenantId);
+      return { device: platformDevice, db: this.prisma };
+    }
+
+    // 3. Scan tenants with Dedicated Neon DB enabled
+    const tenants = await this.prisma.tenant
+      .findMany({ select: { id: true, systemSettings: true } })
+      .catch(() => []);
+    for (const t of tenants) {
+      const s =
+        t.systemSettings && typeof t.systemSettings === 'object'
+          ? (t.systemSettings as Record<string, any>)
+          : {};
+      if (!s.dedicatedDb?.enabled || !s.dedicatedDb?.encryptedUrl) continue;
+      const db = await this.prisma.forTenant(t.id);
+      const found = await db.transportGpsDevice
+        .findUnique({ where: { imei } })
+        .catch(() => null);
+      if (found) {
+        this.imeiTenantCache.set(imei, found.tenantId);
+        return { device: found, db };
+      }
+    }
+
+    return null;
+  }
 
   onModuleInit() {
     if (process.env.GPS_TCP_ENABLED === 'false') {
@@ -81,6 +126,7 @@ export class Gt06TcpService implements OnModuleInit, OnModuleDestroy {
       setImei(parsed.imei);
       socket.write(buildGt06Ack(parsed.protocol, parsed.serial));
       this.logger.log(`GT06 LOGIN IMEI=${parsed.imei} (ACK sent)`);
+      await this.markDeviceHeartbeat(parsed.imei);
       return;
     }
 
@@ -109,12 +155,10 @@ export class Gt06TcpService implements OnModuleInit, OnModuleDestroy {
     batteryPct?: number,
     signalStrengthPct?: number
   ) {
-    const device = await this.prisma.transportGpsDevice
-      .findUnique({ where: { imei } })
-      .catch(() => null);
-    if (!device) return;
+    const resolved = await this.resolveDeviceByImei(imei);
+    if (!resolved) return;
 
-    const db = await this.prisma.forTenant(device.tenantId);
+    const { device, db } = resolved;
     await db.transportGpsDevice
       .update({
         where: { id: device.id },
@@ -140,21 +184,21 @@ export class Gt06TcpService implements OnModuleInit, OnModuleDestroy {
       rawHex: string;
     }
   ) {
-    const device = await this.prisma.transportGpsDevice
-      .findUnique({ where: { imei } })
-      .catch(() => null);
-    if (!device || !device.vehicleId) {
+    const resolved = await this.resolveDeviceByImei(imei);
+    if (!resolved || !resolved.device.vehicleId) {
       this.logger.log(
         `GT06 LOC unmapped IMEI=${imei} lat=${loc.latitude.toFixed(5)} lng=${loc.longitude.toFixed(5)} spd=${loc.speedKmh}`
       );
       return;
     }
 
-    const db = await this.prisma.forTenant(device.tenantId);
+    const { device, db } = resolved;
+    const vehicleId = device.vehicleId;
+    if (!vehicleId) return;
     const activeTrip = await db.transportTrip.findFirst({
       where: {
         tenantId: device.tenantId,
-        vehicleId: device.vehicleId,
+        vehicleId,
         status: 'IN_PROGRESS',
       },
       orderBy: { startedAt: 'desc' },
@@ -163,7 +207,7 @@ export class Gt06TcpService implements OnModuleInit, OnModuleDestroy {
 
     const isNewer = this.locationCache.setIfNewer({
       tenantId: device.tenantId,
-      vehicleId: device.vehicleId,
+      vehicleId,
       deviceId: device.id,
       imei: device.imei,
       tripId: activeTrip?.id || null,
@@ -180,7 +224,7 @@ export class Gt06TcpService implements OnModuleInit, OnModuleDestroy {
     await db.transportGpsPosition.create({
       data: {
         tenantId: device.tenantId,
-        vehicleId: device.vehicleId,
+        vehicleId,
         deviceId: device.id,
         tripId: activeTrip?.id || null,
         latitude: loc.latitude,
