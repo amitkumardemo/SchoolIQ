@@ -546,4 +546,156 @@ export class TransportTrackingService {
       orderBy: { name: 'asc' },
     });
   }
+
+  private haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const R = 6371;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+      Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+  }
+
+  async getFuelAndScorecard(
+    tenantId: string,
+    dateStr?: string,
+    speedLimitKmh = 60
+  ) {
+    const db = await this.prisma.forTenant(tenantId);
+    const targetDate = dateStr ? new Date(`${dateStr}T00:00:00.000Z`) : new Date();
+    const start = new Date(
+      Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate(), 0, 0, 0)
+    );
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+
+    const vehicles = await db.transportVehicle.findMany({
+      where: { tenantId, isActive: true },
+      include: { gpsDevice: true },
+      orderBy: { registrationNumber: 'asc' },
+    });
+
+    const results = await Promise.all(
+      vehicles.map(async (v) => {
+        const positions = await db.transportGpsPosition.findMany({
+          where: {
+            tenantId,
+            vehicleId: v.id,
+            recordedAt: { gte: start, lte: end },
+          },
+          orderBy: { recordedAt: 'asc' },
+          select: {
+            latitude: true,
+            longitude: true,
+            speedKmh: true,
+            recordedAt: true,
+          },
+        });
+
+        let distanceKm = 0;
+        let maxSpeedKmh = 0;
+        let overspeedCount = 0;
+        let stopCount = 0;
+        let wasStopped = false;
+
+        for (let i = 0; i < positions.length; i++) {
+          const p = positions[i];
+          if (p.speedKmh > maxSpeedKmh) maxSpeedKmh = p.speedKmh;
+          if (p.speedKmh > speedLimitKmh) overspeedCount++;
+          if (p.speedKmh <= 1) {
+            if (!wasStopped) {
+              stopCount++;
+              wasStopped = true;
+            }
+          } else {
+            wasStopped = false;
+          }
+
+          if (i > 0) {
+            const prev = positions[i - 1];
+            const seg = this.haversineKm(prev.latitude, prev.longitude, p.latitude, p.longitude);
+            // Ignore impossible GPS jumps (> 5 km per packet)
+            if (seg > 0.01 && seg < 5) {
+              distanceKm += seg;
+            }
+          }
+        }
+
+        const safetyScore = Math.max(0, 100 - overspeedCount * 5);
+
+        return {
+          vehicleId: v.id,
+          registrationNumber: v.registrationNumber,
+          imei: v.gpsDevice?.imei || null,
+          isOnline: Boolean(v.gpsDevice?.isOnline),
+          pointsCount: positions.length,
+          distanceKm: Number(distanceKm.toFixed(2)),
+          maxSpeedKmh: Number(maxSpeedKmh.toFixed(1)),
+          overspeedCount,
+          stopCount,
+          safetyScore,
+        };
+      })
+    );
+
+    return {
+      date: start.toISOString().slice(0, 10),
+      speedLimitKmh,
+      vehicles: results,
+    };
+  }
+
+  async getRoutePlayback(tenantId: string, vehicleId: string, dateStr?: string) {
+    if (!vehicleId) {
+      throw new BadRequestException('vehicleId is required.');
+    }
+    const db = await this.prisma.forTenant(tenantId);
+    const targetDate = dateStr ? new Date(`${dateStr}T00:00:00.000Z`) : new Date();
+    const start = new Date(
+      Date.UTC(targetDate.getUTCFullYear(), targetDate.getUTCMonth(), targetDate.getUTCDate(), 0, 0, 0)
+    );
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+
+    const points = await db.transportGpsPosition.findMany({
+      where: {
+        tenantId,
+        vehicleId,
+        recordedAt: { gte: start, lte: end },
+      },
+      orderBy: { recordedAt: 'asc' },
+      select: {
+        latitude: true,
+        longitude: true,
+        speedKmh: true,
+        heading: true,
+        recordedAt: true,
+      },
+      take: 2000,
+    });
+
+    return {
+      vehicleId,
+      date: start.toISOString().slice(0, 10),
+      count: points.length,
+      points: points.map((p) => ({
+        latitude: p.latitude,
+        longitude: p.longitude,
+        speedKmh: p.speedKmh,
+        heading: p.heading ?? 0,
+        recordedAt: p.recordedAt.toISOString(),
+      })),
+    };
+  }
+
+  async listAlerts(tenantId: string) {
+    const db = await this.prisma.forTenant(tenantId);
+    return db.transportEvent.findMany({
+      where: { tenantId },
+      include: { vehicle: { select: { registrationNumber: true } } },
+      orderBy: { occurredAt: 'desc' },
+      take: 100,
+    });
+  }
 }

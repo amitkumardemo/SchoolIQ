@@ -116,6 +116,38 @@ export class TransportTrackingController {
   async listProviders() {
     return this.service.listProviders();
   }
+
+  @Get('analytics/fuel')
+  async fuelAnalytics(
+    @CurrentUser() user: JwtPayload,
+    @Query('date') date?: string,
+    @Query('speedLimit') speedLimit?: string,
+    @Query('tenantId') q?: string
+  ) {
+    const tenantId = resolveSchoolTenantId(user, q);
+    return this.service.getFuelAndScorecard(
+      tenantId,
+      date,
+      speedLimit ? Number(speedLimit) : 60
+    );
+  }
+
+  @Get('analytics/playback')
+  async routePlayback(
+    @CurrentUser() user: JwtPayload,
+    @Query('vehicleId') vehicleId: string,
+    @Query('date') date?: string,
+    @Query('tenantId') q?: string
+  ) {
+    const tenantId = resolveSchoolTenantId(user, q);
+    return this.service.getRoutePlayback(tenantId, vehicleId, date);
+  }
+
+  @Get('alerts')
+  async alerts(@CurrentUser() user: JwtPayload, @Query('tenantId') q?: string) {
+    const tenantId = resolveSchoolTenantId(user, q);
+    return this.service.listAlerts(tenantId);
+  }
 }
 
 /**

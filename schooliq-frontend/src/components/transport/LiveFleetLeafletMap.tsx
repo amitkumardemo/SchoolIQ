@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Layers, Maximize2 } from "lucide-react";
+import { Layers, Maximize2, Expand, Minimize2 } from "lucide-react";
 
 export interface MapVehiclePoint {
   vehicleId: string;
@@ -45,6 +45,23 @@ export const LiveFleetLeafletMap: React.FC<LiveFleetLeafletMapProps> = ({
   const polylinesRef = useRef<Map<string, import("leaflet").Polyline>>(new Map());
 
   const [satellite, setSatellite] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const wrapperRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const onFsChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener("fullscreenchange", onFsChange);
+    return () => document.removeEventListener("fullscreenchange", onFsChange);
+  }, []);
+
+  const toggleFullscreen = async () => {
+    if (!wrapperRef.current) return;
+    if (!document.fullscreenElement) {
+      await wrapperRef.current.requestFullscreen().catch(() => {});
+    } else {
+      await document.exitFullscreen().catch(() => {});
+    }
+  };
 
   // Initialize Leaflet map once on client
   useEffect(() => {
@@ -250,10 +267,15 @@ export const LiveFleetLeafletMap: React.FC<LiveFleetLeafletMapProps> = ({
   };
 
   return (
-    <div className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 shadow-xs dark:border-slate-700/70 ${heightClass}`}>
+    <div
+      ref={wrapperRef}
+      className={`relative w-full overflow-hidden rounded-2xl border border-slate-200 shadow-xs dark:border-slate-700/70 ${
+        isFullscreen ? "h-screen rounded-none border-0" : heightClass
+      }`}
+    >
       <div ref={containerRef} className="h-full w-full z-0" />
 
-      {/* Top-Right Controls: Fit Fleet + Satellite Toggle */}
+      {/* Top-Right Controls: Fit Fleet + Satellite Toggle + Fullscreen */}
       <div className="absolute right-3 top-3 z-[400] flex items-center gap-2">
         <button
           type="button"
@@ -274,6 +296,14 @@ export const LiveFleetLeafletMap: React.FC<LiveFleetLeafletMapProps> = ({
         >
           <Layers className="h-3.5 w-3.5" />
           {satellite ? "Street View" : "Satellite View"}
+        </button>
+        <button
+          type="button"
+          onClick={toggleFullscreen}
+          title={isFullscreen ? "Exit Fullscreen" : "Fullscreen Map"}
+          className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white/95 px-2.5 py-1.5 text-[11px] font-bold text-[#06345C] shadow-md backdrop-blur-sm transition hover:bg-white"
+        >
+          {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Expand className="h-3.5 w-3.5" />}
         </button>
       </div>
     </div>

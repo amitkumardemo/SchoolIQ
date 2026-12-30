@@ -1289,6 +1289,17 @@ export const SIDEBAR_NAVIGATION: NavigationGroup[] = [
         description: "Register GPS device IMEI numbers and map them to school buses",
       },
       {
+        id: "transport-analytics",
+        label: "Fuel & Playback",
+        href: "/transport/analytics",
+        iconName: "Fuel",
+        groupId: "transport",
+        requiredPermission: "transport.vehicles.view",
+        featureEntitlement: "transport.fleet",
+        status: "active",
+        description: "Auto fuel/diesel calculator, route playback replay and driver safety scorecard",
+      },
+      {
         id: "transport-trips",
         label: "Trip Management",
         href: "/transport/trips",
