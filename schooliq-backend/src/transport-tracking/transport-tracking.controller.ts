@@ -148,6 +148,59 @@ export class TransportTrackingController {
     const tenantId = resolveSchoolTenantId(user, q);
     return this.service.listAlerts(tenantId);
   }
+
+  @Get('boarding/summary')
+  async boardingSummary(
+    @CurrentUser() user: JwtPayload,
+    @Query('vehicleId') vehicleId?: string,
+    @Query('date') date?: string,
+    @Query('tenantId') q?: string
+  ) {
+    const tenantId = resolveSchoolTenantId(user, q);
+    return this.service.getBoardingSummary(tenantId, vehicleId, date);
+  }
+
+  @Post('boarding/scan')
+  @HttpCode(HttpStatus.OK)
+  async boardingScan(@CurrentUser() user: JwtPayload, @Body() body: any) {
+    const tenantId = resolveSchoolTenantId(user, body?.tenantId);
+    return this.service.recordBoardingScan(tenantId, {
+      ...body,
+      actorName: user.name || user.email || 'Driver',
+    });
+  }
+
+  @Post('drivers/:id/set-pin')
+  @HttpCode(HttpStatus.OK)
+  async setDriverPin(
+    @CurrentUser() user: JwtPayload,
+    @Param('id') id: string,
+    @Body() body: { pin?: string; tenantId?: string }
+  ) {
+    const tenantId = resolveSchoolTenantId(user, body?.tenantId);
+    return this.service.setDriverPin(tenantId, id, String(body?.pin || ''));
+  }
+}
+
+/**
+ * Public Driver 4-Digit PIN Login Controller.
+ * Issues a restricted DRIVER JWT scoped strictly to boarding/bus routes.
+ */
+@Controller('api/v1/transport-auth')
+export class DriverPinAuthController {
+  constructor(private readonly service: TransportTrackingService) {}
+
+  @Post('driver-login')
+  @HttpCode(HttpStatus.OK)
+  async driverLogin(
+    @Body() body: { schoolCode?: string; mobile?: string; pin?: string }
+  ) {
+    return this.service.driverPinLogin(
+      String(body?.schoolCode || ''),
+      String(body?.mobile || ''),
+      String(body?.pin || '')
+    );
+  }
 }
 
 /**

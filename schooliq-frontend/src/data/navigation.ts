@@ -1300,6 +1300,17 @@ export const SIDEBAR_NAVIGATION: NavigationGroup[] = [
         description: "Auto fuel/diesel calculator, route playback replay and driver safety scorecard",
       },
       {
+        id: "transport-boarding",
+        label: "Boarding & Alerts",
+        href: "/transport/boarding",
+        iconName: "QrCode",
+        groupId: "transport",
+        requiredPermission: "transport.vehicles.view",
+        featureEntitlement: "transport.fleet",
+        status: "active",
+        description: "Morning vs return boarding scan with missing student safety alert",
+      },
+      {
         id: "transport-trips",
         label: "Trip Management",
         href: "/transport/trips",
