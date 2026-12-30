@@ -268,6 +268,7 @@ export class TransportTrackingService {
         hasGpsDevice: Boolean(v.gpsDevice),
         imei: v.gpsDevice?.imei || null,
         isOnline: Boolean(v.gpsDevice?.isOnline),
+        lastSeenAt: v.gpsDevice?.lastSeenAt?.toISOString() || null,
         location: cached
           ? {
               latitude: cached.latitude,

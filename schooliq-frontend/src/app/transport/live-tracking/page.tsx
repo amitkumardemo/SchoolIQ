@@ -26,6 +26,7 @@ interface LiveVehicle {
   hasGpsDevice: boolean;
   imei: string | null;
   isOnline: boolean;
+  lastSeenAt?: string | null;
   location: {
     latitude: number;
     longitude: number;
@@ -63,6 +64,36 @@ export default function LiveBusTrackingPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [placeNames, setPlaceNames] = useState<Record<string, string>>({});
+  const lastGeoKeyRef = React.useRef<Record<string, string>>({});
+
+  useEffect(() => {
+    vehicles.forEach((v) => {
+      if (!v.location) return;
+      const key = `${v.location.latitude.toFixed(3)},${v.location.longitude.toFixed(3)}`;
+      if (lastGeoKeyRef.current[v.vehicleId] === key) return;
+      lastGeoKeyRef.current[v.vehicleId] = key;
+
+      fetch(
+        `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${v.location.latitude}&lon=${v.location.longitude}`
+      )
+        .then((r) => (r.ok ? r.json() : null))
+        .then((data) => {
+          const addr = data?.address || {};
+          const shortName = [
+            addr.road || addr.neighbourhood || addr.suburb,
+            addr.city || addr.town || addr.village || addr.state_district,
+          ]
+            .filter(Boolean)
+            .join(", ");
+          const label = shortName || data?.display_name?.split(",").slice(0, 2).join(", ");
+          if (label) {
+            setPlaceNames((prev) => ({ ...prev, [v.vehicleId]: label }));
+          }
+        })
+        .catch(() => {});
+    });
+  }, [vehicles]);
 
   const loadData = useCallback(async (isManual = false) => {
     if (isManual) setRefreshing(true);
@@ -297,10 +328,20 @@ export default function LiveBusTrackingPage() {
                             <Phone className="h-3 w-3" /> {v.activeTrip.driverName}
                           </p>
                         )}
-                        {v.location?.recordedAt && (
+                        {v.location && (
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10.5px]">
+                            <span className="rounded-md bg-amber-100 px-1.5 py-0.5 font-mono font-bold text-amber-800 dark:bg-amber-500/20 dark:text-amber-200">
+                              {v.location.speedKmh.toFixed(1)} km/h
+                            </span>
+                            <span className="truncate font-semibold text-slate-700 dark:text-slate-200">
+                              {placeNames[v.vehicleId] || `${v.location.latitude.toFixed(4)}, ${v.location.longitude.toFixed(4)}`}
+                            </span>
+                          </div>
+                        )}
+                        {(v.location?.recordedAt || v.lastSeenAt) && (
                           <p className="mt-1 flex items-center gap-1 text-[10px] text-slate-400">
                             <Clock className="h-3 w-3" />
-                            {new Date(v.location.recordedAt).toLocaleTimeString()}
+                            Last seen: {new Date((v.location?.recordedAt || v.lastSeenAt)!).toLocaleTimeString()}
                           </p>
                         )}
                       </button>
